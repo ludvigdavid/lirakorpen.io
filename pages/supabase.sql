@@ -735,9 +735,40 @@ grant execute on function public.lk_join(text, text, text), public.lk_leave(text
   public.lk_accept(text), public.lk_decline(text), public.lk_in_group(text),
   public.lk_is_admin(), public.lk_is_banned(uuid), public.lk_is_guest(), public.lk_group_admin(text), public.lk_organises(text) to authenticated;
 
+-- ---------- remove a user (site admin) ----------
+-- Deletes the login and, through the cascades, the player and everything they own.
+-- Groups they created pass to another group admin or member first; players in their upcoming games are told.
+create or replace function public.lk_delete_user(p_user uuid) returns void
+language plpgsql security definer set search_path = public, auth as $$
+declare p lk_players; gr record; heir uuid; b record;
+begin
+  if not lk_is_admin() then raise exception 'Bara administratörer kan ta bort användare.'; end if;
+  if p_user = auth.uid() then raise exception 'Du kan inte ta bort dig själv.'; end if;
+  select * into p from lk_players where id = p_user;
+  if not found then raise exception 'Spelaren finns inte.'; end if;
+  if p.role = 'admin' then raise exception 'Administratörer kan inte tas bort.'; end if;
+  for gr in select id from lk_groups where created_by = p_user loop
+    select user_id into heir from lk_group_members where group_id = gr.id and user_id <> p_user and role <> 'pending'
+      order by (role = 'admin') desc, user_id limit 1;
+    if heir is not null then
+      update lk_groups set created_by = heir where id = gr.id;
+      update lk_group_members set role = 'admin' where group_id = gr.id and user_id = heir;
+    end if;
+  end loop;
+  for b in select distinct bk.user_id, g.code, g.data ->> 'title' as title from lk_bookings bk join lk_games g on g.id = bk.game_id
+      where g.organiser = p_user and g.status = 'open' and g.starts > now() and bk.user_id <> p_user and bk.status in ('confirmed', 'waitlisted') loop
+    perform lk_notify(b.user_id, b.title || ' är inställd: arrangören finns inte längre', '#');
+  end loop;
+  insert into lk_audit (text) values ('Tog bort användaren ' || p.name || coalesce(' (' || p.email || ')', ''));
+  delete from auth.users where id = p_user;
+  delete from lk_players where id = p_user;
+end $$;
+revoke execute on function public.lk_delete_user(uuid) from public, anon;
+grant execute on function public.lk_delete_user(uuid) to authenticated;
+
 -- ---------- schema version ----------
 -- The page compares this with the version it expects and tells admins to rerun this file when it is behind.
-create or replace function public.lk_schema_version() returns int language sql immutable as $$ select 12 $$;
+create or replace function public.lk_schema_version() returns int language sql immutable as $$ select 13 $$;
 grant execute on function public.lk_schema_version() to authenticated, anon;
 
 -- ---------- live updates ----------
