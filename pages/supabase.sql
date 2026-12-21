@@ -292,6 +292,9 @@ create trigger lk_games_swish before insert or update on public.lk_games
 update public.lk_players set swish = swish where swish <> '';
 update public.lk_games set data = data where data ? 'swish';
 
+-- 1.10: no reserved goalkeeper spots any more.
+update public.lk_games set gk_slots = 0 where gk_slots <> 0;
+
 -- ---------- row level security ----------
 alter table public.lk_players enable row level security;
 alter table public.lk_groups enable row level security;
@@ -381,15 +384,13 @@ language plpgsql security definer set search_path = public as $$
 declare g lk_games; r text; cap int; nxt lk_bookings;
 begin
   select * into g from lk_games where id = p_game;
-  foreach r in array array['gk', 'field'] loop
-    cap := case when r = 'gk' then g.gk_slots else g.capacity - g.gk_slots end;
-    loop
-      exit when (select count(*) from lk_bookings where game_id = p_game and role = r and status = 'confirmed') >= cap;
-      select * into nxt from lk_bookings where game_id = p_game and role = r and status = 'waitlisted' order by at limit 1;
-      exit when not found;
-      update lk_bookings set status = 'confirmed' where id = nxt.id;
-      perform lk_notify(nxt.user_id, 'Du flyttades upp från väntelistan till ' || (g.data ->> 'title') || coalesce(' (' || nxt.guest || ')', ''), '#g-' || g.code);
-    end loop;
+  -- 1.10: goalkeeper is only a role; everyone shares the same spots.
+  loop
+    exit when (select count(*) from lk_bookings where game_id = p_game and status = 'confirmed') >= g.capacity;
+    select * into nxt from lk_bookings where game_id = p_game and status = 'waitlisted' order by at limit 1;
+    exit when not found;
+    update lk_bookings set status = 'confirmed' where id = nxt.id;
+    perform lk_notify(nxt.user_id, 'Du flyttades upp från väntelistan till ' || (g.data ->> 'title') || coalesce(' (' || nxt.guest || ')', ''), '#g-' || g.code);
   end loop;
 end $$;
 
@@ -419,8 +420,7 @@ begin
     if n_guests >= 3 then raise exception 'Du kan ta med högst tre kompisar.'; end if;
   elsif n_self > 0 then raise exception 'Du är redan anmäld.';
   end if;
-  cap := case when p_role = 'gk' then g.gk_slots else g.capacity - g.gk_slots end;
-  st := case when (select count(*) from lk_bookings where game_id = p_game and role = p_role and status = 'confirmed') < cap then 'confirmed' else 'waitlisted' end;
+  st := case when (select count(*) from lk_bookings where game_id = p_game and status = 'confirmed') < g.capacity then 'confirmed' else 'waitlisted' end;
   insert into lk_bookings (game_id, user_id, guest, role, status, pay)
     values (p_game, me.id, p_guest, p_role, st, 'unpaid'); -- 1.9.1: goalkeepers pay like everyone else
   if g.organiser <> me.id then
@@ -444,8 +444,7 @@ begin
   late := g.status = 'open' and now() > g.starts - make_interval(hours => g.free_cancel);
   update lk_bookings set status = 'cancelled' where id = b.id;
   perform lk_promote(g.id);
-  refilled := (select count(*) from lk_bookings where game_id = g.id and role = b.role and status = 'confirmed')
-    >= case when b.role = 'gk' then g.gk_slots else g.capacity - g.gk_slots end;
+  refilled := (select count(*) from lk_bookings where game_id = g.id and status = 'confirmed') >= g.capacity;
   update lk_bookings set owes = (late and g.price > 0 and b.pay <> 'waived' and (g.refund = 'none' or not refilled)) where id = b.id;
   if g.organiser <> auth.uid() then
     perform lk_notify(g.organiser, coalesce(b.guest, (select name from lk_players where id = b.user_id)) || ' avbokade ' || (g.data ->> 'title') || case when late then ' (sent)' else '' end, '#g-' || g.code);
@@ -472,7 +471,7 @@ begin
   select * into g from lk_games where id = p_game for update;
   if not found or (g.organiser <> auth.uid() and not lk_is_admin()) then raise exception 'Bara arrangören kan ändra platser.'; end if;
   if p_cap < 2 or p_cap > 40 then raise exception 'Mellan 2 och 40 platser.'; end if;
-  if p_cap - g.gk_slots < (select count(*) from lk_bookings where game_id = p_game and role = 'field' and status = 'confirmed') then
+  if p_cap < (select count(*) from lk_bookings where game_id = p_game and status = 'confirmed') then
     raise exception 'Det är fler anmälda än så.';
   end if;
   update lk_games set capacity = p_cap where id = p_game;
@@ -586,7 +585,7 @@ grant execute on function public.lk_join(text, text, text), public.lk_leave(text
 
 -- ---------- schema version ----------
 -- The page compares this with the version it expects and tells admins to rerun this file when it is behind.
-create or replace function public.lk_schema_version() returns int language sql immutable as $$ select 6 $$;
+create or replace function public.lk_schema_version() returns int language sql immutable as $$ select 7 $$;
 grant execute on function public.lk_schema_version() to authenticated, anon;
 
 -- ---------- live updates ----------
