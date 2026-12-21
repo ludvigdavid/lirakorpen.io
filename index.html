@@ -155,10 +155,10 @@ input,select,textarea{background:var(--card);border:1px solid var(--field);box-s
 .popt{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--line);border-radius:14px;padding:10px 12px}
 .popt.top{border-color:var(--g);box-shadow:0 0 0 1px var(--g) inset}
 .pday{display:grid;min-width:76px}.pday b{font-size:15px}.pmid{flex:1;min-width:0;display:grid;gap:4px}
-.seg{display:flex;border:1px solid var(--line);border-radius:99px;overflow:hidden;margin-top:6px;width:max-content;max-width:100%}
-.seg button{border:0;background:var(--card);color:var(--ink);font:inherit;font-size:13px;font-weight:600;padding:7px 12px;min-height:36px;cursor:pointer}
-.seg button+button{border-left:1px solid var(--line)}
-.seg button.on.yes{background:var(--g);color:#fff}.seg button.on.maybe{background:var(--warnbg);color:var(--warn)}.seg button.on.no{background:var(--redbg);color:var(--red)}
+.vseg{display:flex;border:1px solid var(--line);border-radius:99px;overflow:hidden;margin-top:6px;width:max-content;max-width:100%}
+.vseg button{border:0;background:var(--card);color:var(--ink);font:inherit;font-size:13px;font-weight:600;padding:7px 12px;min-height:36px;cursor:pointer}
+.vseg button+button{border-left:1px solid var(--line)}
+.vseg button.on.yes{background:var(--g);color:#fff}.vseg button.on.maybe{background:var(--warnbg);color:var(--warn)}.vseg button.on.no{background:var(--redbg);color:var(--red)}
 form:has(#nReq:checked) .full,form:not(:has(#nReq:checked)) .reqonly{display:none!important}
 .radio{display:flex;gap:16px;flex-wrap:wrap;font-weight:400}
 .radio label,.check{display:flex;gap:8px;align-items:center;font-weight:500}
@@ -227,9 +227,10 @@ form.banf input{flex:1 1 180px}form.banf select{width:auto}
 {
 // Bump on every change, together with version.json, so the update check finds it.
 const PUSH_ON = false; // pushnotiser pausade tills vidare
-const APP_VERSION = "1.16.1";
+const APP_VERSION = "1.17.0";
 const APP_BUILT = "2026-12-21";
 const CHANGELOG = [
+  ["1.17.0", "Kontakt och hjälp under Inställningar: mejla Lirakorpen eller rapportera en spelare (även från spelarens profil). Rapporterna samlas under Admin > Rapporter. Det framgår tydligare att betalningar sköts av spelarna själva. Temat heter nu System."],
   ["1.16.1", "Spelare betygsätter inte längre varandra. Nivån är den man själv anger i profilen."],
   ["1.16.0", "Ny gruppsida: omslagsbild som admins kan byta, gruppmärke, statistik (medlemmar, spelade, kommande, mål), medlemmarnas avatarer och redigering av namn och beskrivning."],
   ["1.15.4", "Max antal spelare ändras bara under Redigera match, inte i arrangörsverktygen."],
@@ -425,6 +426,7 @@ S.settings ||= seed().settings;
 S.audit ||= [];
 S.venues ||= structuredClone(VENUES);
 S.polls ||= [];
+S.reports ||= [];
 S.votes ||= [];
 if (S.players.length && !S.players.some((p) => p.role === "admin")) S.players[0].role = "admin";
 const save = () => {
@@ -437,7 +439,7 @@ const save = () => {
 // pull and written to the lk_ tables; spot changes go through database functions.
 const SB_URL = "https://ewpphazmmvgoazbuzzho.supabase.co", SB_KEY = "sb_publishable_lWFKbW4At1jGYFqGjjnZlw_u6yk2G3r";
 const SB_LIB = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js";
-const SCHEMA_WANTED = 11; // bump together with lk_schema_version() in supabase.sql
+const SCHEMA_WANTED = 12; // bump together with lk_schema_version() in supabase.sql
 let schemaOld = false, noGuestCol = false, schemaVer = 0, mySwish = null;
 let sb = null, snap = null, dirty = false, pullT = null, queue = Promise.resolve();
 const msOf = (t) => (t ? new Date(t).getTime() : null), isoOf = (n) => new Date(n).toISOString();
@@ -454,6 +456,7 @@ const SPECS = [
   { t: "lk_audit", pk: ["id"], rows: () => S.audit.map((a) => ({ id: a.id, by_user: a.by, text: a.text, at: isoOf(a.at) })) },
   { t: "lk_polls", pk: ["id"], del: true, rows: () => (schemaVer >= 11 ? S.polls.map((p) => ({ id: p.id, group_id: p.group, created_by: p.by, data: { title: p.title, options: p.options, gameId: p.gameId || null }, closed: !!p.closed, at: isoOf(p.at) })) : []) },
   { t: "lk_poll_votes", pk: ["poll_id", "user_id", "opt"], del: true, rows: () => (schemaVer >= 11 ? S.votes.map((v) => ({ poll_id: v.poll, user_id: v.user, opt: v.opt, answer: v.answer })) : []) },
+  { t: "lk_reports", pk: ["id"], del: true, rows: () => (schemaVer >= 12 ? S.reports.map((r) => ({ id: r.id, reporter: r.by, reported: r.user, reason: r.reason, game_id: r.game || null, handled: !!r.handled, at: isoOf(r.at) })) : []) },
   { t: "lk_venues", pk: ["id"], del: true, rows: () => (schemaVer >= 5 ? S.venues.map(({ id, area, ...data }) => ({ id, area, data })) : []) },
 ];
 const snapshot = () => SPECS.map((sp) => new Map(sp.rows().map((row) => [sp.pk.map((k) => row[k]).join("|"), JSON.stringify(row)])));
@@ -506,6 +509,7 @@ async function pull() {
   const admin = players.some((p) => p.id === uid && p.role === "admin");
   const audit = admin ? await q(sb.from("lk_audit").select("*").order("at", { ascending: false }).limit(300)) : [];
   const polls = schemaVer >= 11 ? await q(sb.from("lk_polls").select("*").order("at")) : [];
+  const reports = schemaVer >= 12 ? await q(sb.from("lk_reports").select("*").order("at", { ascending: false }).limit(300)) : [];
   const votes = schemaVer >= 11 ? await q(sb.from("lk_poll_votes").select("*")) : [];
   const venues = schemaVer >= 5 ? (await q(sb.from("lk_venues").select("*").order("created_at"))).map((v) => ({ id: v.id, area: v.area, ...v.data })) : structuredClone(VENUES);
   if (dirty) return;
@@ -522,6 +526,7 @@ async function pull() {
     notifs: notifs.map((n) => ({ id: n.id, user: n.user_id, text: n.text, link: n.link, at: msOf(n.at), read: n.read })),
     audit: audit.map((a) => ({ id: a.id, by: a.by_user, text: a.text, at: msOf(a.at) })), venues,
     polls: polls.map((p) => ({ id: p.id, group: p.group_id, by: p.created_by, title: p.data?.title || "", options: p.data?.options || [], gameId: p.data?.gameId || null, closed: p.closed, at: msOf(p.at) })),
+    reports: reports.map((r) => ({ id: r.id, by: r.reporter, user: r.reported, reason: r.reason, game: r.game_id, handled: r.handled, at: msOf(r.at) })),
     votes: votes.map((v) => ({ poll: v.poll_id, user: v.user_id, opt: v.opt, answer: v.answer })),
   };
   snap = snapshot(); mySwish = me()?.swish ?? null;
@@ -838,7 +843,7 @@ let toastT;
 function toast(msg) { const t = $("#toast"); t.textContent = msg; t.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => (t.style.opacity = 0), 2800); }
 const spotsText = (n) => (n === 1 ? "1 plats kvar" : `${n} platser kvar`);
 const ui = { confirmLeave: false, guestOpen: false, confirmCancel: false, confirmRemove: null, menu: false, filter: { inout: "", level: "", when: "" }, update: null, confirmReset: false };
-const resetUi = () => Object.assign(ui, { gmenu: false, proofView: null, banFor: null, admCancel: null, confirmLeave: false, guestOpen: false, confirmCancel: false, confirmRemove: null, menu: false, confirmReset: false, venueEdit: null, confirmDel: null, grpKick: null, pollForm: false, confirmPollDel: null, groupForm: false, grpEdit: false });
+const resetUi = () => Object.assign(ui, { gmenu: false, proofView: null, banFor: null, admCancel: null, confirmLeave: false, guestOpen: false, confirmCancel: false, confirmRemove: null, menu: false, confirmReset: false, venueEdit: null, confirmDel: null, grpKick: null, pollForm: false, confirmPollDel: null, groupForm: false, grpEdit: false, reportFor: null });
 const plink = (pid, name) => `<a href="#p-${esc(pid)}">${esc(name)}</a>`;
 
 function gameCard(g) {
@@ -993,7 +998,7 @@ function gameView(g) {
         <div class="sub">Till ${esc(phoneFmt(g.swish))} (${esc(org.name)})</div><div class="sub">Meddelande: ${esc(msg)}</div>${g.split && g.pitchCost && Date.now() < lockAt(g) ? `<div class="tiny" style="margin-top:4px">Priset kan sjunka om fler anmäler sig. Det låses ${esc(kickoff(new Date(lockAt(g)).toISOString()))}, vänta gärna med att betala tills dess.</div>` : ""}${myLate ? `<div class="chip wn" style="margin-top:6px">Sen avbokning</div>` : ""}</div>
         ${qr ? `<div style="text-align:center"><div class="qr">${qr}</div><div class="tiny">Skanna med Swish-appen</div></div>` : ""}</div>
         <a class="btn sw w big" style="margin-top:12px" href="${swishLink(g.swish, due, msg)}">Öppna Swish</a>
-        <p class="tiny" style="margin:10px 0 0">Arrangören bockar av när pengarna kommit.${DEMO ? ` I demon kan du byta till ${esc(org.name)} och göra det.` : ""}</p></section>`;
+        <p class="tiny" style="margin:10px 0 0">Betalningen sker direkt mellan dig och arrangören, Lirakorpen hanterar inga pengar. Arrangören bockar av när pengarna kommit.${DEMO ? ` I demon kan du byta till ${esc(org.name)} och göra det.` : ""}</p></section>`;
     }
   }
 
@@ -1096,7 +1101,8 @@ function gameView(g) {
   ${plan ? "" : `<section class="card"><h2>Regler</h2>
     <div class="stack" style="gap:8px;font-size:15px">
     <div><b>Avbokning.</b> Senast 24 timmar före avspark (${esc(kickoff(deadline.toISOString()))}).${priceOf(g) ? " Avbokar du senare får du pengarna tillbaka om någon tar din plats." : ""}</div>
-    ${priceOf(g) ? `<div><b>Återbetalning.</b> Full återbetalning om matchen ställs in eller om ni kommer överens i gruppen.</div>` : ""}</div></section>`}
+    ${priceOf(g) ? `<div><b>Återbetalning.</b> Full återbetalning om matchen ställs in eller om ni kommer överens i gruppen.</div>
+    <div><b>Betalning.</b> Du swishar direkt till arrangören. Lirakorpen hanterar inga pengar och ansvarar inte för betalningar eller återbetalningar, det sköter spelarna och arrangören själva.</div>` : ""}</div></section>`}
   <section class="card"><h2>Dela matchen</h2><div class="inline">
     <button class="btn" data-a="copyLink">Kopiera länk</button><button class="btn" data-a="copyPost">Kopiera forumtext</button>${!myB ? `<button class="btn" data-a="ics">Lägg till i kalendern</button>` : ""}</div></section>
   ${chat}`;
@@ -1132,7 +1138,7 @@ function pollCard(p, grp, member, admin) {
     const who = [...c.yes.map((x) => player(x.user)?.name), ...c.maybe.map((x) => (player(x.user)?.name || "?") + " (kanske)")].filter(Boolean);
     return `<div class="popt ${best > 0 && pts[i] === best ? "top" : ""}"><div class="pday"><b>${esc(fmt({ weekday: "short", day: "numeric", month: "short" }).format(new Date(iso)))}</b><span class="tiny">kl ${esc(time(iso))}</span></div>
       <div class="pmid"><div><span class="ok">${c.yes.length} kan</span>${c.maybe.length ? ` · ${c.maybe.length} kanske` : ""}${c.no.length ? ` · <span class="tiny">${c.no.length} kan inte</span>` : ""}${best > 0 && pts[i] === best ? ` <span class="chip">Bäst</span>` : ""}</div>${who.length ? `<div class="tiny">${who.map(esc).join(", ")}</div>` : ""}
-      ${member && !p.closed ? `<div class="seg">${Object.entries(ANS).map(([k, l]) => `<button class="${mine === k ? "on " + k : ""}" data-a="vote" data-id="${p.id}" data-opt="${i}" data-ans="${k}" aria-pressed="${mine === k}">${l}</button>`).join("")}</div>` : ""}
+      ${member && !p.closed ? `<div class="vseg">${Object.entries(ANS).map(([k, l]) => `<button class="${mine === k ? "on " + k : ""}" data-a="vote" data-id="${p.id}" data-opt="${i}" data-ans="${k}" aria-pressed="${mine === k}">${l}</button>`).join("")}</div>` : ""}
       ${admin && !p.closed ? `<button class="btn sm ${best > 0 && pts[i] === best ? "p" : ""}" data-a="pollGame" data-id="${p.id}" data-opt="${i}" style="margin-top:8px">Skapa match den här dagen</button>` : ""}</div></div>`;
   };
   return `<section class="card poll"><div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1"><h2 style="margin:0">${esc(p.title || "Vilken dag kan ni?")}</h2>
@@ -1236,6 +1242,7 @@ function profileView(pid) {
   <section class="card"><div class="status">${avatar(p.name, "l")}<div><h1 style="font-size:26px">${esc(p.name)}${guestChip(p)}</h1><div class="sub">${esc(POSITIONS[p.position] || "Ingen position")} · ${S.groups.filter((g) => isMember(g, pid)).map((g) => esc(g.name)).join(", ") || "Ingen grupp"}</div></div></div>
     <div style="margin-top:14px"><div class="tiny">Nivå</div>${p.level ? `<b>${levelName(p.level)}</b>` : "–"}</div></section>
   ${isSiteAdmin() && !own ? adminCard(p) : ""}
+  ${!own && S.me ? (ui.reportFor === pid ? `<section class="card"><h2>Rapportera ${esc(p.name)}</h2>${reportForm(pid)}</section>` : `<p style="margin:0;text-align:right"><button class="btn sm d" data-a="reportOpen" data-id="${esc(pid)}">Rapportera spelaren</button></p>`) : ""}
   <div class="g3">${[[s.played, "Matcher"], [s.goals, "Mål"], [s.assists, "Assist"], ...(seesReliability(pid) ? [[`${s.reliability} %`, "Pålitlighet"], [s.noShows, "No-shows"], [s.late, "Sena avbokn."]] : [])].map(([v, l]) => `<div class="card kpi"><b>${v}</b><span class="tiny">${l}</span></div>`).join("")}</div>
   ${games ? `<section class="card"><h2>Resultat</h2><div class="bars">${[["Vinster", s.w], ["Oavgjort", s.d], ["Förluster", s.l]].map(([l, v]) => `<div class="b"><span>${l}</span><div class="t"><i style="width:${(v / games) * 100}%"></i></div><span class="tiny" style="text-align:right">${v}</span></div>`).join("")}</div>
     <p class="tiny" style="margin:8px 0 0">${Math.round((s.w / games) * 100)} % vinster${s.fav ? ` · Mest spelat på ${esc(s.fav)}` : ""}${own ? ` · ${s.spent} kr betalat via appen` : ""}</p></section>` : ""}
@@ -1271,7 +1278,8 @@ function adminCard(p) {
 function adminView() {
   if (!isSiteAdmin()) return `<a class="back" href="#">${ic("left")} Tillbaka</a><p class="card">Bara administratörer har tillgång hit.</p>`;
   const tab = ui.adminTab || "overview", now = Date.now();
-  const tabs = [["overview", "Översikt"], ["players", "Spelare"], ["games", "Matcher"], ["payments", "Betalningar"], ["chat", "Chatt"], ["log", "Logg"]];
+  const openReports = S.reports.filter((r) => !r.handled);
+  const tabs = [["overview", "Översikt"], ["reports", `Rapporter${openReports.length ? ` (${openReports.length})` : ""}`], ["players", "Spelare"], ["games", "Matcher"], ["payments", "Betalningar"], ["chat", "Chatt"], ["log", "Logg"]];
   const head = `<h1>Admin</h1><p class="sub" style="margin-top:-6px">Allt som finns i appen. Bara administratörer ser den här sidan.</p>
     <div class="seg" role="tablist" style="margin-bottom:14px">${tabs.map(([k, l]) => `<button data-a="adminTab" data-id="${k}" class="${tab === k ? "on" : ""}">${l}</button>`).join("")}</div>`;
   const stats = Object.fromEntries(S.players.map((p) => [p.id, playerStats(p.id)]));
@@ -1287,11 +1295,19 @@ function adminView() {
     const upcoming = S.games.filter((g) => !isPast(g) && g.status === "open").length;
     body = `<div class="g3">${[[S.players.length, "Spelare"], [banned.length, "Avstängda"], [upcoming, "Kommande matcher"], [S.bookings.filter((b) => active(b) && game(b.game) && !isPast(game(b.game))).length, "Kommande bokningar"], [`${paid} kr`, "Inbetalt"], [`${owed} kr`, "Obetalt"], [S.groups.length, "Grupper"], [S.messages.length, "Chattmeddelanden"], [S.players.reduce((s, p) => s + stats[p.id].noShows, 0), "No-shows"]].map(([v, l]) => `<div class="card kpi"><b>${v}</b><span class="tiny">${l}</span></div>`).join("")}</div>
     <section class="card"><h2>Behöver uppmärksamhet</h2>
+      ${openReports.length ? `<div class="row"><span class="chip rd">${openReports.length}</span><span style="flex:1">${openReports.length === 1 ? "ny rapport" : "nya rapporter"} om spelare</span><button class="btn sm" data-a="adminTab" data-id="reports">Visa</button></div>` : ""}
       ${banned.map((p) => `<div class="row"><span class="chip rd">Avstängd</span><span style="flex:1">${pName(p.id)} <span class="tiny">${esc(banText(banOf(p.id)))}</span></span>${banButtons(p)}</div>`).join("")}
       ${lowRel.map((p) => `<div class="row"><span class="chip wn">${stats[p.id].reliability} %</span><span style="flex:1">${pName(p.id)} <span class="tiny">${stats[p.id].noShows} no-shows, ${stats[p.id].late} sena avbokningar</span></span>${ui.banFor === p.id ? "" : banButtons(p)}</div>${ui.banFor === p.id ? banForm(p.id) : ""}`).join("")}
       ${S.players.filter((p) => debtOf(p.id) >= 200).map((p) => `<div class="row"><span class="chip wn">${debtOf(p.id)} kr</span><span style="flex:1">${pName(p.id)} <span class="tiny">obetalt</span></span></div>`).join("")}
-      ${!banned.length && !lowRel.length ? `<p class="sub" style="margin:0">Allt ser lugnt ut.</p>` : ""}</section>
+      ${!banned.length && !lowRel.length && !openReports.length ? `<p class="sub" style="margin:0">Allt ser lugnt ut.</p>` : ""}</section>
     <section class="card"><h2>All data</h2><p class="sub" style="margin:0 0 10px">Spelare, matcher, bokningar, betalningar, grupper, chattar och adminloggen i en fil.</p><button class="btn" data-a="exportAll">Ladda ner allt (JSON)</button></section>`;
+  } else if (tab === "reports") {
+    const list = [...S.reports].sort((a, b) => (a.handled - b.handled) || b.at - a.at);
+    body = `<section class="card"><h2>Rapporter</h2><p class="sub" style="margin:0 0 6px">Spelare som andra har rapporterat. Den rapporterade ser inte vem som rapporterade.</p>
+      ${list.length ? list.map((r) => { const p = player(r.user); return `<div class="row" style="flex-wrap:wrap;align-items:flex-start;${r.handled ? "opacity:.6" : ""}"><div class="nm" style="flex:1 1 220px"><div><b>${pName(r.user)}</b> ${r.handled ? `<span class="chip">Hanterad</span>` : `<span class="chip rd">Ny</span>`}${p && banOf(p.id) ? ` <span class="chip rd">Avstängd</span>` : ""}</div>
+        <div style="white-space:pre-line;margin:4px 0">${esc(r.reason)}</div><div class="tiny">Från ${pName(r.by)} · ${esc(ago(r.at))}</div></div>
+        <div class="inline" style="gap:6px;justify-content:flex-end">${r.handled ? `<button class="btn sm" data-a="reportUndo" data-id="${r.id}">Öppna igen</button>` : `<button class="btn sm p" data-a="reportDone" data-id="${r.id}">Hanterad</button>`}${p && !banOf(p.id) && p.role !== "admin" ? (ui.banFor === p.id ? "" : `<button class="btn sm d" data-a="banAsk" data-id="${p.id}">Stäng av</button>`) : ""}</div>
+        ${p && ui.banFor === p.id ? `<div style="flex-basis:100%">${banForm(p.id)}</div>` : ""}</div>`; }).join("") : `<p class="sub" style="margin:0">Inga rapporter.</p>`}</section>`;
   } else if (tab === "players") {
     const f = ui.admFilter || "all";
     const list = S.players.filter((p) => f === "all" || (f === "banned" ? banOf(p.id) : f === "low" ? lowRel.includes(p) : debtOf(p.id) > 0));
@@ -1337,7 +1353,7 @@ function settingsView() {
   const upd = !u ? "" : u.state === "checking" ? `<span class="tiny">Söker…</span>` : u.state === "latest" ? `<span class="chip">Du har senaste versionen</span>`
     : u.state === "new" ? `<span class="chip wn">Version ${esc(u.version)} finns</span> <button class="btn sm p" data-a="reload">Uppdatera nu</button>` : `<span class="tiny">Kunde inte söka efter uppdatering (${esc(u.msg)})</span>`;
   return `<a class="back" href="#">${ic("left")} Tillbaka</a><h1>Inställningar</h1>
-  <section class="card"><h2>Utseende</h2><div class="seg" role="group" aria-label="Tema">${[["system", "Som telefonen"], ["light", "Ljust"], ["dark", "Mörkt"]].map(([v, l]) => `<button data-a="theme" data-id="${v}" class="${s.theme === v ? "on" : ""}">${l}</button>`).join("")}</div>
+  <section class="card"><h2>Utseende</h2><div class="seg" role="group" aria-label="Tema">${[["system", "System"], ["light", "Ljust"], ["dark", "Mörkt"]].map(([v, l]) => `<button data-a="theme" data-id="${v}" class="${s.theme === v ? "on" : ""}">${l}</button>`).join("")}</div>
     <div class="set" style="margin-top:8px"><span style="flex:1"><b style="font-weight:600">Språk</b><span class="tiny">${DEMO ? "Engelska finns i riktiga appen" : "Fler språk kommer"}</span></span><select style="width:auto" aria-label="Språk"><option>Svenska</option></select></div></section>
   <section class="card"><h2>Aviseringar</h2>
     ${DEMO ? sw("push", "Push-notiser", "På telefonen, även när appen är stängd") + sw("email", "E-post", "") : (PUSH_ON ? pushRow() : "")}
@@ -1352,6 +1368,10 @@ function settingsView() {
     <div class="set"><span style="flex:1"><b style="font-weight:600">${p.guest ? "Gästkonto" : "Inloggad"}</b><span class="tiny">${p.guest ? "Finns bara i den här webbläsaren" : esc(p.email)}</span></span><span class="acts">${p.guest ? `<button class="btn sm p" data-a="linkGoogle">Logga in med Google</button>` : ""}<button class="btn sm" data-a="logout">Logga ut</button></span></div>
     <div class="set"><span style="flex:1"><b style="font-weight:600">Mina data</b><span class="tiny">Profil, bokningar och meddelanden som en fil</span></span><button class="btn sm" data-a="export">Ladda ner</button></div>
     ${DEMO ? `<div class="set"><span style="flex:1"><b style="font-weight:600">${DEMO ? "Börja om demon" : "Radera all data på den här enheten"}</b><span class="tiny">${DEMO ? "Tar bort allt du ändrat" : "Alla konton, matcher och chattar i den här webbläsaren"}</span></span>${ui.confirmReset ? `<button class="btn sm dd" data-a="doReset">Ja, börja om</button>` : `<button class="btn sm d" data-a="askReset">Börja om</button>`}</div>` : ""}</section>
+  <section class="card"><h2>Kontakt och hjälp</h2>
+    <div class="set"><span style="flex:1"><b style="font-weight:600">Mejla Lirakorpen</b><span class="tiny">Frågor, idéer eller något som inte funkar</span></span><a class="btn sm" href="mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent("Lirakorpen")}">Mejla</a></div>
+    <div class="set" style="display:block"><b style="font-weight:600">Rapportera en spelare</b><span class="tiny" style="display:block">Till exempel om någon inte betalar, inte dyker upp eller beter sig illa.</span>${reportForm(null)}</div>
+    <p class="tiny" style="margin:8px 0 0">Betalningar sker direkt mellan spelarna och arrangören. Lirakorpen hanterar inga pengar och kan inte gå in i betalningar eller återbetalningar.</p></section>
   <section class="card"><h2>Om Lirakorpen</h2>
     <div class="set"><span style="flex:1"><b style="font-weight:600">Version ${APP_VERSION}</b><span class="tiny">Byggd ${APP_BUILT}${DEMO ? " · demo" : ""}</span></span>${isSiteAdmin() ? `<button class="btn sm" data-a="checkUpdate">Sök efter uppdatering</button>` : ""}</div>
     ${isSiteAdmin() ? `<div style="min-height:24px">${upd}</div>
@@ -1425,6 +1445,11 @@ function render() {
   if (keep && document.getElementById(keep)) document.getElementById(keep).focus();
   save();
 }
+const CONTACT_EMAIL = "ludvigcorneliusson@gmail.com"; // public on privacy.html and terms.html at Ludvig's request
+const reportForm = (pid) => `<form data-f="report" class="stack" style="margin-top:10px">${pid ? `<input type="hidden" id="rpWho" value="${esc(pid)}">` : `<select id="rpWho" required aria-label="Spelare"><option value="">Välj spelare</option>${S.players.filter((p) => p.id !== S.me).sort((a, b) => a.name.localeCompare(b.name, "sv")).map((p) => `<option value="${p.id}">${esc(p.name)}</option>`).join("")}</select>`}
+  <textarea id="rpWhy" required maxlength="1000" rows="3" placeholder="Vad har hänt? T.ex. betalade inte, kom inte, otrevlig i chatten"></textarea>
+  <div class="inline"><button class="btn p sm">Skicka rapport</button>${pid ? `<button type="button" class="btn sm" data-a="reportClose">Avbryt</button>` : ""}</div>
+  <p class="tiny" style="margin:0">Rapporten går bara till Lirakorpens administratörer. Den du rapporterar får inte veta vem som rapporterade.</p></form>`;
 const PRIVACY_URL = DEMO ? "../privacy.html" : "privacy.html";
 const privacyLink = (txt = "Integritetspolicy") => `<a href="${PRIVACY_URL}" target="_blank" rel="noreferrer">${txt}</a>`;
 const termsLink = (txt = "Användarvillkor") => `<a href="${PRIVACY_URL.replace("privacy", "terms")}" target="_blank" rel="noreferrer">${txt}</a>`;
@@ -1546,6 +1571,9 @@ document.body.addEventListener("click", async (e) => {
   if (a === "reload") return location.reload();
   if (a === "askReset") { ui.confirmReset = true; return render(); }
   if (a === "doReset") return resetDemo();
+  if (a === "reportOpen") { ui.reportFor = id; return render(); }
+  if (a === "reportClose") { ui.reportFor = null; return render(); }
+  if (a === "reportDone" || a === "reportUndo") return act(() => { const r = S.reports.find((x) => x.id === id); if (r) r.handled = a === "reportDone"; }, a === "reportDone" ? "Markerad som hanterad" : "Öppen igen");
   if (a === "grpEditOpen") { ui.grpEdit = true; return render(); }
   if (a === "grpEditClose") { ui.grpEdit = false; return render(); }
   if (a === "grpImgDel") { const grp = currentGroup(); if (!grp) return; return act(() => { grp.image = ""; ui.grpEdit = false; }, "Bilden är borttagen"); }
@@ -1762,6 +1790,15 @@ $("#app").addEventListener("submit", async (e) => {
     // Games you organise that haven't been played yet use the new number.
     S.games.filter((g) => g.organiser === p.id && !isPast(g) && g.status === "open" && g.swish !== sw).forEach((g) => (g.swish = sw));
     save(); render(); return toast("Sparat!");
+  }
+  if (f === "report") {
+    const who = $("#rpWho").value, why = $("#rpWhy").value.trim(); if (!who || !why) return toast("Välj spelare och skriv vad som hänt.");
+    if (who === S.me) return;
+    return act(() => {
+      S.reports.push({ id: uid(), by: S.me, user: who, reason: why, game: null, handled: false, at: Date.now() });
+      S.players.filter((p) => p.role === "admin" && p.id !== S.me).forEach((p) => notify(p.id, `Ny rapport om ${player(who)?.name || "en spelare"}`, "#admin"));
+      ui.reportFor = null; $("#rpWhy").value = "";
+    }, "Tack! Rapporten har skickats till admin.");
   }
   if (f === "grpEdit") {
     const grp = currentGroup(); if (!grp || !(isAdmin(grp, S.me) || isSiteAdmin())) return;
