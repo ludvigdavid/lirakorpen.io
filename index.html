@@ -3,8 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lirakorpen demo</title>
-<meta name="claude:search" content="Klickbar demo av en bokningsapp för amatörfotboll. Du loggar in, skapar matcher, anmäler dig, hamnar på väntelista, betalar med Swish, chattar, går med i grupper, delar upp lag efter nivå och ser statistik. Du kan byta mellan låtsasspelare för att se både spelarens och arrangörens vy.">
+<title>Lirakorpen</title>
+<meta name="description" content="Boka och anmäl dig till amatörfotboll: matcher, väntelista, Swish, chatt och planer i Göteborg.">
+<meta property="og:title" content="Lirakorpen">
+<meta property="og:description" content="Boka och anmäl dig till amatörfotboll: matcher, väntelista, Swish, chatt och planer i Göteborg.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -196,9 +198,10 @@ form.banf input{flex:1 1 180px}form.banf select{width:auto}
 <script>
 {
 // Bump on every change, together with version.json, so the update check finds it.
-const APP_VERSION = "1.8.0";
+const APP_VERSION = "1.8.1";
 const APP_BUILT = "2026-12-21";
 const CHANGELOG = [
+  ["1.8.1", "Webbfliken heter Lirakorpen, och sista demotexterna är borttagna."],
   ["1.8.0", "Matchstorlek: arrangören anger minst och max antal spelare (max kan lämnas tomt). Matchen visar live hur lagen blir, till exempel 5 mot 5 + 1 avbytare. Planhyran delas på alla utespelare som kommer och priset låses vid gränsen för gratis avbokning. Admin nås bara via namnmenyn."],
   ["1.7.1", "Användarvillkor, länkade på inloggningssidan, längst ner i profilen och under Om."],
   ["1.7.0", "Ny flik Planer: kommunens konstgräsplaner och fotbollshallar i Göteborg med länkar för bokning, karta och en knapp för att skapa en match där. Admin kan lägga till, ändra och ta bort planer. Inställningar ligger i namnmenyn under Min profil. Fixat: Redigera match syntes inte i ljust läge. Ny integritetspolicy, länkad längst ner i profilen och på inloggningssidan."],
@@ -882,7 +885,7 @@ function gameView(g) {
         <div class="sub">Till ${esc(phoneFmt(g.swish))} (${esc(org.name)})</div><div class="sub">Meddelande: ${esc(msg)}</div>${g.split && g.pitchCost && Date.now() < lockAt(g) ? `<div class="tiny" style="margin-top:4px">Priset kan sjunka om fler anmäler sig. Det låses ${esc(kickoff(new Date(lockAt(g)).toISOString()))}, vänta gärna med att betala tills dess.</div>` : ""}${myLate ? `<div class="chip wn" style="margin-top:6px">Sen avbokning</div>` : ""}</div>
         ${qr ? `<div style="text-align:center"><div class="qr">${qr}</div><div class="tiny">Skanna med Swish-appen</div></div>` : ""}</div>
         <a class="btn sw w big" style="margin-top:12px" href="${swishLink(g.swish, due, msg)}">Öppna Swish</a>
-        <p class="tiny" style="margin:10px 0 0">Arrangören bockar av när pengarna kommit. I demon kan du byta till ${esc(org.name)} och göra det.</p></section>`;
+        <p class="tiny" style="margin:10px 0 0">Arrangören bockar av när pengarna kommit.${DEMO ? ` I demon kan du byta till ${esc(org.name)} och göra det.` : ""}</p></section>`;
     }
   }
 
