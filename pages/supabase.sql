@@ -775,10 +775,36 @@ grant execute on function public.lk_delete_user(uuid) to authenticated;
 -- ---------- public view for visitors who aren't signed in ----------
 -- Games that aren't members-only (from two weeks back), spot counts without names, organiser names,
 -- groups with a member count, and the pitch list. Nothing else is readable without signing in.
+-- Signed-out visitors only get a teaser: that games and groups exist, never what, where, who or the share codes.
 create or replace function public.lk_public() returns jsonb
 language sql stable security definer set search_path = public as $$
+  select jsonb_build_object(
+    'games', coalesce((select jsonb_agg(jsonb_build_object(
+        'day', to_char(g.starts at time zone 'Europe/Stockholm', 'YYYY-MM-DD'),
+        'tbd', coalesce((g.data ->> 'dateTbd')::boolean, false),
+        'inout', coalesce(g.data ->> 'inout', case when g.data ->> 'surface' = 'indoor' then 'indoor' else 'outdoor' end),
+        'level', g.data ->> 'level',
+        'planning', g.data ->> 'stage' = 'planning',
+        'area', (select v.area from lk_venues v where v.data ->> 'name' = g.data ->> 'venue' limit 1),
+        'capacity', g.capacity, 'min', g.min_players, 'nomax', coalesce((g.data ->> 'noMax')::boolean, false),
+        'signed', (select count(*) from lk_bookings b where b.game_id = g.id and b.status = 'confirmed'))
+      order by g.starts)
+      from lk_games g
+      where g.status = 'open' and g.starts > now() and coalesce(g.data ->> 'visibility', 'public') = 'public'
+        and not coalesce((g.data ->> 'membersOnly')::boolean, false)), '[]'),
+    'groups', coalesce((select jsonb_agg(jsonb_build_object(
+        'members', (select count(*) from lk_group_members m where m.group_id = gr.id and m.role <> 'pending'),
+        'upcoming', (select count(*) from lk_games g where g.group_id = gr.id and g.status = 'open' and g.starts > now())) order by gr.created_at)
+      from lk_groups gr), '[]'),
+    'venues', coalesce((select jsonb_agg(jsonb_build_object('id', v.id, 'area', v.area, 'data', v.data) order by v.created_at) from lk_venues v), '[]'));
+$$;
+revoke execute on function public.lk_public() from public;
+grant execute on function public.lk_public() to anon, authenticated;
+-- Someone who has a game's or group's own link (shared in a forum or chat) sees that one, without names of who has signed up.
+create or replace function public.lk_public_item(p_code text) returns jsonb
+language sql stable security definer set search_path = public as $$
   with gs as (
-    select * from lk_games g where not coalesce((g.data ->> 'membersOnly')::boolean, false) and g.starts > now() - interval '14 days'
+    select * from lk_games g where g.code = p_code and not coalesce((g.data ->> 'membersOnly')::boolean, false)
   )
   select jsonb_build_object(
     'games', coalesce((select jsonb_agg(to_jsonb(gs) - 'created_at') from gs), '[]'),
@@ -786,11 +812,10 @@ language sql stable security definer set search_path = public as $$
       from lk_bookings b join gs on gs.id = b.game_id where b.status in ('confirmed', 'waitlisted')), '[]'),
     'players', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name)) from lk_players p where p.id in (select organiser from gs)), '[]'),
     'groups', coalesce((select jsonb_agg(jsonb_build_object('id', gr.id, 'code', gr.code, 'data', gr.data, 'priority_hours', gr.priority_hours,
-      'members', (select count(*) from lk_group_members m where m.group_id = gr.id and m.role <> 'pending'))) from lk_groups gr), '[]'),
-    'venues', coalesce((select jsonb_agg(jsonb_build_object('id', v.id, 'area', v.area, 'data', v.data) order by v.created_at) from lk_venues v), '[]'));
+      'members', (select count(*) from lk_group_members m where m.group_id = gr.id and m.role <> 'pending'))) from lk_groups gr where gr.code = p_code), '[]'));
 $$;
-revoke execute on function public.lk_public() from public;
-grant execute on function public.lk_public() to anon, authenticated;
+revoke execute on function public.lk_public_item(text) from public;
+grant execute on function public.lk_public_item(text) to anon, authenticated;
 
 -- ---------- conversations: support (player <-> admins) and direct messages ----------
 -- thread = 'support:<player id>' or 'dm:<smaller id>:<larger id>'.
@@ -1012,7 +1037,7 @@ create policy lk_messages_insert on public.lk_messages for insert to authenticat
 
 -- ---------- schema version ----------
 -- The page compares this with the version it expects and tells admins to rerun this file when it is behind.
-create or replace function public.lk_schema_version() returns int language sql immutable as $$ select 18 $$;
+create or replace function public.lk_schema_version() returns int language sql immutable as $$ select 19 $$;
 grant execute on function public.lk_schema_version() to authenticated, anon;
 
 -- ---------- live updates ----------
