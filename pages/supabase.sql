@@ -422,7 +422,7 @@ begin
   cap := case when p_role = 'gk' then g.gk_slots else g.capacity - g.gk_slots end;
   st := case when (select count(*) from lk_bookings where game_id = p_game and role = p_role and status = 'confirmed') < cap then 'confirmed' else 'waitlisted' end;
   insert into lk_bookings (game_id, user_id, guest, role, status, pay)
-    values (p_game, me.id, p_guest, p_role, st, case when p_role = 'gk' and g.price > 0 then 'waived' else 'unpaid' end);
+    values (p_game, me.id, p_guest, p_role, st, 'unpaid'); -- 1.9.1: goalkeepers pay like everyone else
   if g.organiser <> me.id then
     perform lk_notify(g.organiser, coalesce(p_guest, me.name) || case when st = 'confirmed' then ' anmälde sig till ' else ' ställde sig på väntelistan till ' end || (g.data ->> 'title'), '#g-' || g.code);
   end if;
@@ -586,7 +586,7 @@ grant execute on function public.lk_join(text, text, text), public.lk_leave(text
 
 -- ---------- schema version ----------
 -- The page compares this with the version it expects and tells admins to rerun this file when it is behind.
-create or replace function public.lk_schema_version() returns int language sql immutable as $$ select 5 $$;
+create or replace function public.lk_schema_version() returns int language sql immutable as $$ select 6 $$;
 grant execute on function public.lk_schema_version() to authenticated, anon;
 
 -- ---------- live updates ----------
