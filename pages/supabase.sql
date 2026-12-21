@@ -485,7 +485,7 @@ begin
   select * into g from lk_games where id = p_game for update;
   if not found or (g.organiser <> auth.uid() and not lk_is_admin()) then raise exception 'Bara arrangören kan ställa in matchen.'; end if;
   if g.status = 'cancelled' then return; end if;
-  update lk_games set status = 'cancelled' where id = p_game;
+  update lk_games set status = 'cancelled', data = data || jsonb_build_object('cancelledAt', now()) where id = p_game;
   update lk_bookings set owes = false where game_id = p_game;
   for b in select distinct user_id from lk_bookings where game_id = p_game and status in ('confirmed', 'waitlisted') and user_id <> auth.uid() loop
     perform lk_notify(b.user_id, (g.data ->> 'title') || ' ' || to_char(g.starts at time zone 'Europe/Stockholm', 'DD/MM HH24:MI') || ' är inställd' || coalesce(': ' || p_reason, ''), '#g-' || g.code);
@@ -503,7 +503,7 @@ begin
   for g in select * from lk_games where status = 'open' and min_players > 0 and starts > now()
       and now() > starts - make_interval(hours => free_cancel)
       and (select count(*) from lk_bookings where game_id = lk_games.id and status = 'confirmed') < min_players for update skip locked loop
-    update lk_games set status = 'cancelled' where id = g.id;
+    update lk_games set status = 'cancelled', data = data || jsonb_build_object('cancelledAt', now()) where id = g.id;
     update lk_bookings set owes = false where game_id = g.id;
     for b in select distinct user_id from lk_bookings where game_id = g.id and status in ('confirmed', 'waitlisted') loop
       perform lk_notify(b.user_id, (g.data ->> 'title') || ' är inställd: för få anmälda', '#g-' || g.code);
@@ -585,7 +585,7 @@ grant execute on function public.lk_join(text, text, text), public.lk_leave(text
 
 -- ---------- schema version ----------
 -- The page compares this with the version it expects and tells admins to rerun this file when it is behind.
-create or replace function public.lk_schema_version() returns int language sql immutable as $$ select 7 $$;
+create or replace function public.lk_schema_version() returns int language sql immutable as $$ select 8 $$;
 grant execute on function public.lk_schema_version() to authenticated, anon;
 
 -- ---------- live updates ----------
