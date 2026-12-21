@@ -75,7 +75,12 @@ h3{font-size:15px;margin:14px 0 4px}
 .chip.bl{background:var(--bluebg);color:var(--blue);border-color:light-dark(#c6d7fb,#2c4370)}
 .chip.rd{background:var(--redbg);color:var(--red);border-color:light-dark(#f3c4bf,#5a2a25)}
 .top{padding:0;overflow:hidden}
-.top .head{background:linear-gradient(140deg,#1b8452,#0f3d29);color:#fff;padding:20px}
+.top{overflow:visible}.top .head{background:linear-gradient(140deg,#1b8452,#0f3d29);color:#fff;padding:20px;position:relative;border-radius:inherit;border-bottom-left-radius:0;border-bottom-right-radius:0}
+.top .head.acts h1,.top .head.acts .meta{padding-right:96px}
+.hacts{position:absolute;top:12px;right:12px;display:flex;gap:6px;z-index:3}
+.ibtn{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:#ffffff1f;color:#fff;border:0;cursor:pointer;text-decoration:none}
+.ibtn:hover,.ibtn[aria-expanded="true"]{background:#ffffff38}
+.hacts .menu{top:46px;min-width:220px}.menu .dg{color:var(--red)}.menu .dg:hover{background:var(--redbg)}
 .top .meta{font-size:13px;color:#bfe9d1;font-weight:600}
 .top .head p{margin:4px 0 0;color:#e2f6ea}
 .top .head a{color:#fff}
@@ -191,9 +196,10 @@ form.banf input{flex:1 1 180px}form.banf select{width:auto}
 <script>
 {
 // Bump on every change, together with version.json, so the update check finds it.
-const APP_VERSION = "1.3.3";
+const APP_VERSION = "1.4.0";
 const APP_BUILT = "2026-12-21";
 const CHANGELOG = [
+  ["1.4.0", "Redigera, ställ in och avboka ligger nu i matchkortets övre högra hörn."],
   ["1.3.3", "Bannern om att appen är under uppbyggnad är borttagen, och demoversionen är nedtagen."],
   ["1.3.2", "Inställningar på mobil: knappar och text kan inte längre hamna ovanpå varandra."],
   ["1.3.1", "Ny, renare design: alla emojis är utbytta mot enkla linjeikoner."],
@@ -234,6 +240,9 @@ const ICONS = {
   pin: '<path d="M12 17v5M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>',
   left: '<path d="m12 19-7-7 7-7M19 12H5"/>',
   right: '<path d="M5 12h14M12 5l7 7-7 7"/>',
+  more: '<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',
+  cancel: '<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/>',
+  leave: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
 };
 const ic = (n, s = 18) => `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]}</svg>`;
 // Any N v N from 2 to 20 (capacity tops out at 40 spots).
@@ -680,7 +689,7 @@ let toastT;
 function toast(msg) { const t = $("#toast"); t.textContent = msg; t.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => (t.style.opacity = 0), 2800); }
 const spotsText = (n) => (n === 1 ? "1 plats kvar" : `${n} platser kvar`);
 const ui = { confirmLeave: false, guestOpen: false, confirmCancel: false, confirmRemove: null, menu: false, filter: { format: "", level: "", when: "" }, update: null, confirmReset: false };
-const resetUi = () => Object.assign(ui, { proofView: null, banFor: null, admCancel: null, confirmLeave: false, guestOpen: false, confirmCancel: false, confirmRemove: null, menu: false, confirmReset: false });
+const resetUi = () => Object.assign(ui, { gmenu: false, proofView: null, banFor: null, admCancel: null, confirmLeave: false, guestOpen: false, confirmCancel: false, confirmRemove: null, menu: false, confirmReset: false });
 const plink = (pid, name) => `<a href="#p-${esc(pid)}">${esc(name)}</a>`;
 
 function gameCard(g) {
@@ -801,7 +810,7 @@ function gameView(g) {
         <div class="inline"><button class="btn" data-a="ics" style="flex:1">Lägg till i kalendern</button><a class="btn" href="${maps}" target="_blank" rel="noreferrer" style="flex:1">Vägbeskrivning</a></div>
         ${ui.confirmLeave ? `<div class="warnbox">${inGame && isLate ? (g.refund === "none" ? "Du är inom avbokningsfönstret och betalar din del även om någon tar platsen." : "Du är inom avbokningsfönstret. Om ingen tar din plats betalar du ändå din del.") : "Säker? Avbokningen går inte att ångra."}
             <div class="inline" style="margin-top:10px"><button class="btn dd" data-a="leave" data-id="${myB.id}">Avboka</button><button class="btn" data-a="noLeave">Behåll platsen</button></div></div>`
-          : `<button class="btn d" data-a="confirmLeave">Avboka</button>`}
+          : ""}
       </section>`;
     }
   }
@@ -856,8 +865,7 @@ function gameView(g) {
     ${cancelled ? "" : `<form class="inline" data-f="pin" style="margin-top:14px"><input id="pinBody" maxlength="200" placeholder="Viktigt till alla, t.ex. Vi är på plan 3"><button class="btn">Skicka</button></form>
       <div class="inline" style="margin-top:12px;align-items:flex-end">
       <label class="f" style="width:120px">Antal platser<input id="cap" type="number" min="2" max="40" value="${g.capacity}"></label>
-      <button class="btn" data-a="cap">Spara</button><span style="flex:1"></span>
-      ${ui.confirmCancel ? `<button class="btn dd" data-a="cancelGame">Ja, ställ in</button><button class="btn" data-a="noCancel">Nej</button>` : `<button class="btn d" data-a="askCancel">Ställ in matchen</button>`}</div>`}
+      <button class="btn" data-a="cap">Spara</button></div>`}
   </section>`;
 
   let after = "";
@@ -883,9 +891,17 @@ function gameView(g) {
   const chat = `<section class="card"><h2>Chatt</h2>${member ? chatBody(msgs, "chat") : `<p class="sub" style="margin:0">Chatten är öppen för spelare i matchen.</p>`}</section>`;
 
   const canEdit = (isOrg || isSiteAdmin()) && !cancelled && !past;
+  const canLeave = myB && !past && !cancelled && !started;
+  // Actions live in the header's top-right corner: a pencil for organisers and a menu for the rest.
+  const mItems = [
+    canEdit ? `<a href="#edit-${g.code}">${ic("pencil", 16)}Redigera match</a>` : "",
+    canLeave ? `<button data-a="leaveFromMenu">${ic("leave", 16)}Avboka min plats</button>` : "",
+    canEdit ? (ui.confirmCancel ? `<button class="dg" data-a="cancelGame">${ic("cancel", 16)}Ja, ställ in matchen</button><button data-a="noCancel">Avbryt</button>` : `<button class="dg" data-a="askCancel">${ic("cancel", 16)}Ställ in matchen</button>`) : "",
+  ].filter(Boolean);
+  const hacts = !mItems.length ? "" : `<div class="hacts">${canEdit ? `<a class="ibtn" href="#edit-${g.code}" aria-label="Redigera match" title="Redigera match">${ic("pencil", 18)}</a>` : ""}
+    <button class="ibtn" data-a="gmenu" aria-label="Fler val" aria-expanded="${!!ui.gmenu}">${ic("more", 20)}</button><div class="menu ${ui.gmenu ? "open" : ""}">${mItems.join("")}</div></div>`;
   return `<a class="back" href="${grp ? "#grp-" + grp.code : "#"}">${ic("left")} ${grp ? esc(grp.name) : "Alla matcher"}</a>
-    ${canEdit ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin:-4px 0 12px"><a class="btn sm p" href="#edit-${g.code}">${ic("pencil", 15)}Redigera match</a></div>` : ""}
-  <section class="card top"><div class="head">
+  <section class="card top"><div class="head ${hacts ? "acts" : ""}">${hacts}
     <div class="meta">${esc(FORMATS[g.format])} · ${esc(SURFACES[g.surface])} · ${esc(LEVELS[g.level])} · ${g.duration} min${g.series ? " · Varje vecka" : ""}${g.visibility !== "public" ? " · Privat, bara via länk" : ""}</div>
     <h1 style="margin-top:4px">${esc(g.title)}</h1>
     <p>${esc(kickoff(g.starts))}–${esc(time(end))}</p>
@@ -1182,12 +1198,17 @@ addEventListener("hashchange", () => { resetUi(); render(); scrollTo(0, 0); });
 if (!DEMO) $(".demo").remove();
 else $(".demo").insertAdjacentHTML("beforeend", ` · <a href="../">Till riktiga versionen</a>`);
 $("#reset")?.addEventListener("click", resetDemo);
-document.addEventListener("click", (e) => { if (ui.menu && !e.target.closest(".acct")) { ui.menu = false; render(); } });
+document.addEventListener("click", (e) => {
+  if (ui.menu && !e.target.closest(".acct")) { ui.menu = false; render(); }
+  if (ui.gmenu && !e.target.closest(".hacts")) { ui.gmenu = false; ui.confirmCancel = false; render(); }
+});
 
 document.body.addEventListener("click", async (e) => {
   const el = e.target.closest("[data-a]"); if (!el) return;
   const a = el.dataset.a, id = el.dataset.id, g = currentGame();
   const b = id && S.bookings.find((x) => x.id === id);
+  if (a === "gmenu") { ui.gmenu = !ui.gmenu; ui.menu = false; return render(); }
+  if (a === "leaveFromMenu") { ui.gmenu = false; ui.confirmLeave = true; render(); return document.querySelector(".warnbox")?.scrollIntoView({ behavior: "smooth", block: "center" }); }
   if (a === "menu") { ui.menu = !ui.menu; return render(); }
   if (a === "switch") { S.me = id; resetUi(); save(); render(); return toast(`Inloggad som ${me().name}`); }
   if (a === "logout" && !DEMO) { await sb.auth.signOut(); location.hash = ""; return location.reload(); }
@@ -1222,9 +1243,9 @@ document.body.addEventListener("click", async (e) => {
   if (a === "askRemove") { ui.confirmRemove = id; return render(); }
   if (a === "remove") { ui.confirmRemove = null; return act(() => removePlayer(id), "Spelaren är borttagen"); }
   if (a === "cap") return act(() => setCapacity(g.id, Math.max(2, Math.min(40, +$("#cap").value))), "Antal platser sparat");
-  if (a === "askCancel") { ui.confirmCancel = true; return render(); }
-  if (a === "noCancel") { ui.confirmCancel = false; return render(); }
-  if (a === "cancelGame") { ui.confirmCancel = false; return act(() => cancelGame(g), "Matchen är inställd. Alla har fått en avisering."); }
+  if (a === "askCancel") { ui.confirmCancel = true; ui.gmenu = true; return render(); }
+  if (a === "noCancel") { ui.confirmCancel = false; ui.gmenu = false; return render(); }
+  if (a === "cancelGame") { ui.confirmCancel = false; ui.gmenu = false; return act(() => cancelGame(g), "Matchen är inställd. Alla har fått en avisering."); }
   if (a === "balance") return act(() => balance(g), "Lagen är uppdelade");
   if (a === "shuffle") return act(() => balance(g, true), "Nya lag");
   if (a === "rate") return act(() => { const p = player(id), v = +el.dataset.v; p.ratings = p.ratings.filter((r) => !(r.by === S.me && r.game === g.id)); p.ratings.push({ by: S.me, value: v, game: g.id }); });
