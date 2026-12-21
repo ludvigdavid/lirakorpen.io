@@ -248,9 +248,10 @@ form.banf input{flex:1 1 180px}form.banf select{width:auto}
 {
 // Bump on every change, together with version.json, so the update check finds it.
 const PUSH_ON = false; // pushnotiser pausade tills vidare
-const APP_VERSION = "1.22.3";
+const APP_VERSION = "1.22.4";
 const APP_BUILT = "2026-12-21";
 const CHANGELOG = [
+  ["1.22.4", "Utloggad hamnar du alltid på matchlistan, även om du senast var på inloggningssidan. Laddningsskärmen visas tills namnet har animerats klart."],
   ["1.22.3", "Laddningsskärmen visar också namnet Lirakorpen, som hoppar in bokstav för bokstav."],
   ["1.22.2", "Laddningsskärmen visar appikonen med en liten gungande animation."],
   ["1.22.1", "Ny appikon: en vit fotbollssko med limegrön sula på grön bakgrund. Syns i webbfliken, i sidhuvudet och på hemskärmen."],
@@ -628,6 +629,8 @@ async function pullPublic() {
 async function startSession(session) {
   if (!session) {
     S.me = null;
+    // Signed out: start on the games list, not on a sign-in page left over from last time.
+    if (location.hash === "#login") history.replaceState(null, "", location.pathname);
     const ver = await sb.rpc("lk_schema_version"); schemaVer = ver.error ? 0 : ver.data;
     if (schemaVer >= 16) await pullPublic().catch((e) => console.error(e));
     S.loading = false; return render();
@@ -1551,14 +1554,14 @@ function render() {
   autoCancel();
   const h = location.hash.slice(1);
   const sp = $("#splash"); if (sp && isEn()) sp.querySelector("p").textContent = "Loading…";
-  if (sp && !(!DEMO && S.loading && !S.offline)) { sp.classList.add("gone"); setTimeout(() => sp.remove(), 300); }
+  if (sp && !sp.dataset.going && !(!DEMO && S.loading && !S.offline)) { sp.dataset.going = 1; setTimeout(() => { sp.classList.add("gone"); setTimeout(() => sp.remove(), 300); }, Math.max(0, 1400 - performance.now())); }
   if (!DEMO && (S.loading || S.offline)) {
     $("#headNav").innerHTML = ""; $("#tabs").innerHTML = "";
     $("#app").innerHTML = S.offline ? `<section class="card"><h2>Något gick fel</h2><p class="sub">Lirakorpen kunde inte laddas just nu. Försök igen om en liten stund.</p><details><summary class="tiny">Teknisk info</summary><p class="tiny">${esc(S.offline)}</p></details><button class="btn p" data-a="reload">Försök igen</button></section>` : `<p class="sub" style="text-align:center;margin-top:40px">Laddar…</p>`; // shown under the splash
     return;
   }
   // Signed-out visitors can browse games, groups and pitches; everything else asks them to sign in first.
-  if (!S.me && h !== "login" && !(!h || h === "groups" || h === "venues" || h.startsWith("g-") || h.startsWith("grp-"))) { ui.after = "#" + h; location.replace("#login"); return; }
+  if (!S.me && h !== "login" && !(!h || h === "groups" || h === "venues" || h.startsWith("g-") || h.startsWith("grp-"))) { if (/^(ok-|dm-|msgs$|cal$|new$)/.test(h)) { ui.after = "#" + h; location.replace("#login"); } else location.replace("#"); return; }
   $("#headNav").innerHTML = header();
   $("#headNav").style.cssText = "display:flex;align-items:center;gap:2px";
   $("#tabs").innerHTML = S.me || h !== "login" ? [["#", ic("calendar", 22), "Matcher", !h || h.startsWith("g-") || h === "new" || h === "cal"], ["#groups", ic("users", 22), "Grupper", h.startsWith("gr")], ["#venues", ic("field", 22), "Planer", h === "venues"]].map(([href, i, l, on]) => `<a href="${href}" class="${on ? "on" : ""}"><span>${i}</span>${l}</a>`).join("") : "";
@@ -1844,10 +1847,10 @@ document.body.addEventListener("click", async (e) => {
     ui.confirmDelMe = false;
     try { await deleteUser(S.me); } catch (err) { if (err instanceof Rule) { render(); return toast(err.message); } throw err; }
     if (!DEMO) { await disablePush().catch(() => {}); await sb.auth.signOut().catch(() => {}); try { localStorage.removeItem("lk.auth"); } catch {} location.hash = ""; return location.reload(); }
-    S.me = null; resetUi(); save(); toast("Ditt konto är raderat"); return go("#login");
+    S.me = null; resetUi(); save(); toast("Ditt konto är raderat"); return go(DEMO ? "#login" : "#");
   }
   if (a === "logout" && !DEMO) { await disablePush().catch(() => {}); await sb.auth.signOut(); location.hash = ""; return location.reload(); }
-  if (a === "logout") { S.me = null; resetUi(); save(); return go("#login"); }
+  if (a === "logout") { S.me = null; resetUi(); save(); return go(DEMO ? "#login" : "#"); }
   if (a === "chooser") { ui.chooser = true; return render(); }
   if (a === "guestLogin") { ui.guestLogin = true; render(); return $("#guestLoginName")?.focus(); }
   if (a === "linkGoogle") {
