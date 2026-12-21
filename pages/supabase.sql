@@ -139,6 +139,17 @@ alter table public.lk_group_members add constraint lk_group_members_role_check c
 alter table public.lk_bookings drop constraint if exists lk_bookings_status_check;
 alter table public.lk_bookings add constraint lk_bookings_status_check check (status in ('confirmed', 'waitlisted', 'cancelled', 'removed', 'declined'));
 
+-- Added in 1.17: reports about players. Only admins (and the reporter) can read them.
+create table if not exists public.lk_reports (
+  id text primary key,
+  reporter uuid not null default auth.uid() references public.lk_players (id) on delete cascade,
+  reported uuid not null references public.lk_players (id) on delete cascade,
+  reason text not null check (length(reason) between 1 and 1000),
+  game_id text references public.lk_games (id) on delete set null,
+  handled boolean not null default false,
+  at timestamptz not null default now()
+);
+
 -- Added in 1.15: date polls in groups. data = {title, options: [start times], gameId}.
 create table if not exists public.lk_polls (
   id text primary key,
@@ -341,6 +352,7 @@ alter table public.lk_audit enable row level security;
 alter table public.lk_venues enable row level security;
 alter table public.lk_push_subs enable row level security;
 alter table public.lk_polls enable row level security;
+alter table public.lk_reports enable row level security;
 alter table public.lk_poll_votes enable row level security;
 revoke all on public.lk_push_subs from anon, authenticated;
 alter table public.lk_contact enable row level security;
@@ -348,7 +360,7 @@ alter table public.lk_game_secret enable row level security;
 revoke all on public.lk_contact, public.lk_game_secret from anon, authenticated;
 
 do $$ declare t text; p record; begin
-  foreach t in array array['lk_players','lk_groups','lk_group_members','lk_games','lk_bookings','lk_messages','lk_notifs','lk_ratings','lk_audit','lk_venues','lk_polls','lk_poll_votes'] loop
+  foreach t in array array['lk_players','lk_groups','lk_group_members','lk_games','lk_bookings','lk_messages','lk_notifs','lk_ratings','lk_audit','lk_venues','lk_polls','lk_poll_votes','lk_reports'] loop
     for p in select policyname from pg_policies where schemaname = 'public' and tablename = t loop
       execute format('drop policy %I on public.%I', p.policyname, t);
     end loop;
@@ -357,7 +369,7 @@ end $$;
 
 -- Nothing is readable without signing in.
 revoke all on public.lk_players, public.lk_groups, public.lk_group_members, public.lk_games, public.lk_bookings,
-  public.lk_messages, public.lk_notifs, public.lk_ratings, public.lk_audit, public.lk_venues, public.lk_polls, public.lk_poll_votes from anon;
+  public.lk_messages, public.lk_notifs, public.lk_ratings, public.lk_audit, public.lk_venues, public.lk_polls, public.lk_poll_votes, public.lk_reports from anon;
 
 -- E-mail addresses are hidden from other players: only admins see them, through lk_emails().
 revoke select on public.lk_players from authenticated;
@@ -439,6 +451,12 @@ create policy lk_votes_insert on public.lk_poll_votes for insert to authenticate
   user_id = auth.uid() and public.lk_in_group((select group_id from public.lk_polls where id = poll_id)));
 create policy lk_votes_update on public.lk_poll_votes for update to authenticated using (user_id = auth.uid());
 create policy lk_votes_delete on public.lk_poll_votes for delete to authenticated using (user_id = auth.uid());
+
+create policy lk_reports_read on public.lk_reports for select to authenticated using (reporter = auth.uid() or public.lk_is_admin());
+create policy lk_reports_insert on public.lk_reports for insert to authenticated with check (
+  reporter = auth.uid() and reported <> auth.uid() and handled = false and not public.lk_is_banned());
+create policy lk_reports_update on public.lk_reports for update to authenticated using (public.lk_is_admin());
+create policy lk_reports_delete on public.lk_reports for delete to authenticated using (public.lk_is_admin());
 
 create policy lk_audit_read on public.lk_audit for select to authenticated using (public.lk_is_admin());
 create policy lk_audit_insert on public.lk_audit for insert to authenticated with check (public.lk_is_admin() and by_user = auth.uid());
@@ -719,7 +737,7 @@ grant execute on function public.lk_join(text, text, text), public.lk_leave(text
 
 -- ---------- schema version ----------
 -- The page compares this with the version it expects and tells admins to rerun this file when it is behind.
-create or replace function public.lk_schema_version() returns int language sql immutable as $$ select 11 $$;
+create or replace function public.lk_schema_version() returns int language sql immutable as $$ select 12 $$;
 grant execute on function public.lk_schema_version() to authenticated, anon;
 
 -- ---------- live updates ----------
