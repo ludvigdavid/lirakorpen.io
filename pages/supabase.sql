@@ -338,6 +338,12 @@ create table if not exists public.lk_push_subs (
   created_at timestamptz not null default now()
 );
 alter table public.lk_notifs add column if not exists pushed boolean not null default false;
+-- The contact form writes here too: kind 'question' or 'bug' has no reported player.
+alter table public.lk_reports add column if not exists kind text not null default 'report';
+alter table public.lk_reports alter column reported drop not null;
+do $$ begin
+  alter table public.lk_reports add constraint lk_reports_kind_check check (kind in ('report', 'question', 'bug') and (kind <> 'report' or reported is not null));
+exception when duplicate_object then null; end $$;
 
 -- ---------- row level security ----------
 alter table public.lk_players enable row level security;
@@ -454,7 +460,7 @@ create policy lk_votes_delete on public.lk_poll_votes for delete to authenticate
 
 create policy lk_reports_read on public.lk_reports for select to authenticated using (reporter = auth.uid() or public.lk_is_admin());
 create policy lk_reports_insert on public.lk_reports for insert to authenticated with check (
-  reporter = auth.uid() and reported <> auth.uid() and handled = false and not public.lk_is_banned());
+  reporter = auth.uid() and reported is distinct from auth.uid() and handled = false and not public.lk_is_banned());
 create policy lk_reports_update on public.lk_reports for update to authenticated using (public.lk_is_admin());
 create policy lk_reports_delete on public.lk_reports for delete to authenticated using (public.lk_is_admin());
 
@@ -768,7 +774,7 @@ grant execute on function public.lk_delete_user(uuid) to authenticated;
 
 -- ---------- schema version ----------
 -- The page compares this with the version it expects and tells admins to rerun this file when it is behind.
-create or replace function public.lk_schema_version() returns int language sql immutable as $$ select 13 $$;
+create or replace function public.lk_schema_version() returns int language sql immutable as $$ select 14 $$;
 grant execute on function public.lk_schema_version() to authenticated, anon;
 
 -- ---------- live updates ----------
