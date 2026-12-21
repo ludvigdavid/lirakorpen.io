@@ -159,6 +159,16 @@ input,select,textarea{background:var(--card);border:1px solid light-dark(#cfd8d1
 .filters{display:flex;gap:8px;flex-wrap:wrap}.filters select{width:auto;flex:1 1 130px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 @media(max-width:560px){h1{font-size:26px}.g3{gap:6px}.kpi b{font-size:22px}.bars .b{grid-template-columns:90px minmax(0,1fr) 46px}}
+.ad{border-radius:12px;padding:12px 14px;font-size:14px;font-weight:600;background:var(--redbg);color:var(--red)}
+.tw{overflow-x:auto;margin:0 -4px}
+table.tbl{width:100%;border-collapse:collapse;font-size:14px}
+.tbl th{text-align:left;font-size:12px;font-weight:700;color:var(--mute);padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+.tbl td{padding:8px;border-bottom:1px solid var(--line);vertical-align:middle}
+.tbl td.n{text-align:right;white-space:nowrap}.tbl tr.ban td{opacity:.75}
+.tbl .acts{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}
+.swipe{display:none}@media(max-width:700px){.swipe{display:block;margin:0 0 6px}}
+form.banf{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px;border-radius:12px;background:var(--redbg);margin:6px 0}
+form.banf input{flex:1 1 180px}form.banf select{width:auto}
 </style>
 </head>
 <body>
@@ -176,9 +186,10 @@ input,select,textarea{background:var(--card);border:1px solid light-dark(#cfd8d1
 <script>
 {
 // Bump on every change, together with version.json, so the update check finds it.
-const APP_VERSION = "0.2.1";
+const APP_VERSION = "0.3.0";
 const APP_BUILT = "2026-12-21";
 const CHANGELOG = [
+  ["0.3.0", "Adminpanel: översikt över alla spelare, matcher, betalningar och chattar, avstängning med anledning och tid, adminlogg och export av all data. Pålitlighet och no-shows syns nu bara för arrangören, admin och spelaren själv."],
   ["0.2.1", "Antal platser följer formatet: 5 mot 5 ger 10 platser, 7 mot 7 ger 14, 9 mot 9 ger 18 och 11 mot 11 ger 22. Exempelmatcherna är rättade."],
   ["0.2.0", "Inloggning med Google, grupper med förtur och gruppchatt, lagdelning efter nivå, statistik och betyg, närvaro och resultat, målvaktsplatser, minsta antal spelare, återkommande matcher, aviseringar, kalender och inställningar."],
   ["0.1.0", "Första demon: matcher, anmälan, väntelista, kompisar, Swish, chatt och arrangörsverktyg."],
@@ -234,6 +245,7 @@ function seed() {
     P("Nils Ek", "nils.ek@gmail.com", 1, "any"), P("Fredrik Sjö", "fsjo@gmail.com", 3, "goalkeeper"),
   ];
   const [lu, an, er, sa, jo, ma, os, le, id, al, ni, fr] = players.map((p) => p.id);
+  players[0].role = "admin";
   const groups = [
     { id: uid(), code: uid().slice(0, 6), name: "Tisdagsgänget Majorna", desc: "Spelar 7 mot 7 på Heden varje tisdag sedan 2019. Blandad nivå, bra stämning.", priorityHours: 48,
       members: [[lu, "admin"], [an, "admin"], [er, "member"], [sa, "member"], [jo, "member"], [ma, "member"], [os, "member"], [id, "member"], [ni, "member"]].map(([user, role]) => ({ user, role })) },
@@ -288,13 +300,15 @@ function seed() {
     N(lu, "Extrapass Kviberg är spelad. Fyll i resultatet!", "#g-" + yest.code, 300),
     N(er, "Du står som nummer 1 på väntelistan till Inomhus 5 mot 5", "#g-" + g3.code, 400),
   ];
-  return { players, me: lu, groups, games: [past2, past1, yest, g1, g1b, g2, g3, g4], bookings, messages, notifs,
+  return { players, me: lu, groups, games: [past2, past1, yest, g1, g1b, g2, g3, g4], bookings, messages, notifs, audit: [],
     settings: { theme: "system", push: true, email: true, remind24: true, remind2: true, waitlist: true, chat: false, showLevel: true, showStats: true, autoBalance: false } };
 }
 let S;
 try { S = JSON.parse(localStorage.getItem(KEY)); } catch { S = null; }
 if (!S || !S.players) S = seed();
 S.settings ||= seed().settings;
+S.audit ||= [];
+if (!S.players.some((p) => p.role === "admin")) S.players[0].role = "admin";
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
 const applyTheme = () => { const t = S.settings.theme; if (t === "system") delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t; };
 
@@ -312,6 +326,13 @@ const isPast = (g) => new Date(g.starts).getTime() + g.duration * 6e4 < Date.now
 const fieldCap = (g) => g.capacity - (g.gkSlots || 0);
 const isMember = (grp, u) => !!grp?.members.some((m) => m.user === u);
 const isAdmin = (grp, u) => !!grp?.members.some((m) => m.user === u && m.role === "admin");
+// Site-wide admin (whoever runs the app), not the same as a group admin.
+const isSiteAdmin = (u = S.me) => player(u)?.role === "admin";
+const banOf = (u) => { const b = player(u)?.ban; return b && (b.until == null || b.until > Date.now()) ? b : null; };
+const banText = (b) => (b.until == null ? "tills vidare" : `till ${fmt({ day: "numeric", month: "short" }).format(new Date(b.until)).replace(/\.$/, "")}`);
+function guardBan() { const b = banOf(S.me); if (b) throw new Rule(`Ditt konto är avstängt ${banText(b)}.${b.reason ? " Anledning: " + b.reason : ""}`); }
+// Reliability is only shown to the player, organisers they have played for, and admins.
+const seesReliability = (pid, g) => pid === S.me || isSiteAdmin() || (g ? g.organiser === S.me : S.bookings.some((b) => b.user === pid && game(b.game)?.organiser === S.me));
 const peerLevel = (p) => (p.ratings.length ? p.ratings.reduce((s, r) => s + r.value, 0) / p.ratings.length : null);
 const levelOf = (p) => { const pl = peerLevel(p); return pl ? (p.level ? (p.level + pl * 2) / 3 : pl) : p.level || 3; };
 const initials = (n) => n.split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("");
@@ -365,6 +386,7 @@ function priorityBlocked(g) {
 }
 function join(gid, { guest = null, role = "field" } = {}) {
   const g = game(gid);
+  guardBan();
   if (g.status !== "open") throw new Rule("Matchen är inställd.");
   if (new Date(g.starts) <= new Date()) throw new Rule("Matchen har redan börjat.");
   const blocked = priorityBlocked(g); if (blocked) throw new Rule(`Gruppens medlemmar har förtur. Öppnar för alla ${kickoff(blocked)}.`);
@@ -405,6 +427,31 @@ function autoCancel() {
     if (g.status !== "open" || !g.minPlayers || isPast(g)) continue;
     if (Date.now() > new Date(g.starts) - g.freeCancel * H && confirmedOf(g.id).length < g.minPlayers) cancelGame(g, "för få anmälda");
   }
+}
+
+// ---------- admin ----------
+function logAdmin(text) { S.audit.push({ id: uid(), by: S.me, text, at: Date.now() }); }
+function banPlayer(pid, days, reason) {
+  const p = player(pid);
+  if (pid === S.me) throw new Rule("Du kan inte stänga av dig själv.");
+  p.ban = { until: days ? Date.now() + days * D : null, reason, by: S.me, at: Date.now() };
+  let n = 0;
+  for (const b of S.bookings.filter((x) => x.user === pid && active(x))) {
+    const g = game(b.game); if (!g || isPast(g) || g.status !== "open") continue;
+    b.status = "removed"; n++;
+    if (!b.guest) notify(g.organiser, `${p.name} är avstängd och togs bort från ${g.title}`, "#g-" + g.code);
+    promote(g.id);
+  }
+  notify(pid, `Ditt konto är avstängt ${banText(p.ban)}.${reason ? " Anledning: " + reason : ""}`, "#");
+  logAdmin(`Stängde av ${p.name} ${banText(p.ban)}${reason ? ` (${reason})` : ""}${n ? `, togs bort från ${n} ${n === 1 ? "bokning" : "bokningar"}` : ""}`);
+}
+function unbanPlayer(pid) { const p = player(pid); p.ban = null; notify(pid, "Din avstängning är hävd. Välkommen tillbaka!", "#"); logAdmin(`Hävde avstängningen för ${p.name}`); }
+// What a player still owes organisers: unpaid spots in open games plus late cancels.
+function debtOf(pid) {
+  return S.bookings.filter((b) => b.user === pid && b.role !== "gk" && b.pay === "unpaid").reduce((sum, b) => {
+    const g = game(b.game); if (!g || !g.price || g.organiser === pid || g.status !== "open") return sum;
+    return b.status === "confirmed" || b.owes ? sum + g.price : sum;
+  }, 0);
 }
 
 // ---------- teams ----------
@@ -450,7 +497,7 @@ let toastT;
 function toast(msg) { const t = $("#toast"); t.textContent = msg; t.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => (t.style.opacity = 0), 2800); }
 const spotsText = (n) => (n === 1 ? "1 plats kvar" : `${n} platser kvar`);
 const ui = { confirmLeave: false, guestOpen: false, confirmCancel: false, confirmRemove: null, menu: false, filter: { format: "", level: "", when: "" }, update: null, confirmReset: false };
-const resetUi = () => Object.assign(ui, { confirmLeave: false, guestOpen: false, confirmCancel: false, confirmRemove: null, menu: false, confirmReset: false });
+const resetUi = () => Object.assign(ui, { banFor: null, admCancel: null, confirmLeave: false, guestOpen: false, confirmCancel: false, confirmRemove: null, menu: false, confirmReset: false });
 const plink = (pid, name) => `<a href="#p-${esc(pid)}">${esc(name)}</a>`;
 
 function gameCard(g) {
@@ -583,7 +630,7 @@ function gameView(g) {
   const row = (b, i, withPay) => {
     const p = player(b.user);
     const st = b.guest ? null : playerStats(b.user);
-    const info = b.guest ? `gäst till ${esc(p?.name ?? "?")}` : [POSITIONS[p?.position] && p.position !== "any" ? POSITIONS[p.position] : "", st.played ? `${st.reliability} % pålitlig` : "Ny spelare"].filter(Boolean).map(esc).join(" · ");
+    const info = b.guest ? `gäst till ${esc(p?.name ?? "?")}` : [POSITIONS[p?.position] && p.position !== "any" ? POSITIONS[p.position] : "", !seesReliability(b.user, g) ? "" : st.played ? `${st.reliability} % pålitlig` : "Ny spelare"].filter(Boolean).map(esc).join(" · ");
     const showPay = withPay && g.price > 0 && !orgSelf(b) && b.role !== "gk";
     let ctl = "";
     if (isOrg && !past) {
@@ -730,7 +777,8 @@ function profileView(pid) {
   return `<a class="back" href="#">← Tillbaka</a>
   <section class="card"><div class="status">${avatar(p.name, "l")}<div><h1 style="font-size:26px">${esc(p.name)}</h1><div class="sub">${esc(POSITIONS[p.position] || "Ingen position")} · ${S.groups.filter((g) => isMember(g, pid)).map((g) => esc(g.name)).join(", ") || "Ingen grupp"}</div></div></div>
     <div class="g2" style="margin-top:14px"><div><div class="tiny">Egen nivå</div>${p.level ? `${lvlDots(p.level)} <b>${p.level}</b>` : "–"}</div><div><div class="tiny">Andras betyg (${p.ratings.length})</div>${pl ? `${lvlDots(pl)} <b>${pl.toFixed(1)}</b>` : "<span class='tiny'>Inga betyg än</span>"}</div></div></section>
-  <div class="g3">${[[s.played, "Matcher"], [s.goals, "Mål"], [s.assists, "Assist"], [`${s.reliability} %`, "Pålitlighet"], [s.noShows, "No-shows"], [s.late, "Sena avbokn."]].map(([v, l]) => `<div class="card kpi"><b>${v}</b><span class="tiny">${l}</span></div>`).join("")}</div>
+  ${isSiteAdmin() && !own ? adminCard(p) : ""}
+  <div class="g3">${[[s.played, "Matcher"], [s.goals, "Mål"], [s.assists, "Assist"], ...(seesReliability(pid) ? [[`${s.reliability} %`, "Pålitlighet"], [s.noShows, "No-shows"], [s.late, "Sena avbokn."]] : [])].map(([v, l]) => `<div class="card kpi"><b>${v}</b><span class="tiny">${l}</span></div>`).join("")}</div>
   ${games ? `<section class="card"><h2>Resultat</h2><div class="bars">${[["Vinster", s.w], ["Oavgjort", s.d], ["Förluster", s.l]].map(([l, v]) => `<div class="b"><span>${l}</span><div class="t"><i style="width:${(v / games) * 100}%"></i></div><span class="tiny" style="text-align:right">${v}</span></div>`).join("")}</div>
     <p class="tiny" style="margin:8px 0 0">${Math.round((s.w / games) * 100)} % vinster${s.fav ? ` · Mest spelat på ${esc(s.fav)}` : ""}${own ? ` · ${s.spent} kr betalat via appen` : ""}</p></section>` : ""}
   ${history.length ? `<section class="card"><h2>Senaste matcherna</h2>${history.map((b) => { const g = game(b.game); return `<a class="row" href="#g-${g.code}" style="text-decoration:none"><span style="flex:1"><b>${esc(g.title)}</b><br><span class="tiny">${esc(kickoff(g.starts))}${b.goals ? ` · ${b.goals} mål` : ""}</span></span>${res(b)}</a>`; }).join("")}</section>` : ""}
@@ -740,6 +788,78 @@ function profileView(pid) {
     <p class="tiny" style="margin:-4px 0 0">1 = nybörjare, 3 = spelar regelbundet, 5 = har spelat i serie. Andras betyg väger tyngre när de finns.</p>
     <label class="f">Swish-nummer (för matcher du arrangerar)<input id="pSwish" inputmode="tel" value="${esc(p.swish)}" placeholder="070 123 45 67"></label>
     <button class="btn p">Spara profil</button></form></section>` : ""}`;
+}
+
+function banForm(pid) {
+  return `<form class="banf" data-f="ban" data-id="${pid}"><input id="banReason" maxlength="120" placeholder="Anledning (syns för spelaren)" aria-label="Anledning"><select id="banDays" aria-label="Hur länge"><option value="7">7 dagar</option><option value="30">30 dagar</option><option value="0">Tills vidare</option></select><button class="btn sm dd">Stäng av</button><button type="button" class="btn sm" data-a="banCancel">Avbryt</button></form>`;
+}
+function banButtons(p) {
+  if (p.id === S.me) return `<span class="tiny">Du</span>`;
+  const b = banOf(p.id);
+  return b ? `<button class="btn sm" data-a="unban" data-id="${p.id}">Häv avstängning</button>` : `<button class="btn sm dd" data-a="banAsk" data-id="${p.id}">Stäng av</button>`;
+}
+function adminCard(p) {
+  const b = banOf(p.id), s = playerStats(p.id), debt = debtOf(p.id);
+  return `<section class="card" style="border-color:var(--red)"><h2>Admin</h2>
+    ${b ? `<div class="ad">Avstängd ${esc(banText(b))}${b.reason ? `: ${esc(b.reason)}` : ""}<br><span class="tiny">Av ${esc(player(b.by)?.name ?? "?")}, ${esc(ago(b.at))}</span></div>` : ""}
+    <div class="g2" style="margin:10px 0"><div><div class="tiny">E-post</div>${esc(p.email)}</div><div><div class="tiny">Swish</div>${p.swish ? esc(phoneFmt(p.swish)) : "–"}</div>
+      <div><div class="tiny">Roll</div>${p.role === "admin" ? "Administratör" : "Spelare"}</div><div><div class="tiny">Skuld till arrangörer</div>${debt ? `<b class="wn">${debt} kr</b>` : "0 kr"}</div>
+      <div><div class="tiny">Bokningar totalt</div>${S.bookings.filter((x) => x.user === p.id && !x.guest).length}</div><div><div class="tiny">Arrangerat</div>${S.games.filter((g) => g.organiser === p.id).length} matcher</div></div>
+    ${ui.banFor === p.id ? banForm(p.id) : `<div class="inline">${banButtons(p)}<button class="btn sm" data-a="toggleAdmin" data-id="${p.id}">${p.role === "admin" ? "Ta bort som admin" : "Gör till admin"}</button></div>`}
+    <p class="tiny" style="margin:8px 0 0">Bara administratörer ser det här kortet. ${s.played} spelade, ${s.reliability} % pålitlighet.</p></section>`;
+}
+
+function adminView() {
+  if (!isSiteAdmin()) return `<a class="back" href="#">← Tillbaka</a><p class="card">Bara administratörer har tillgång hit.</p>`;
+  const tab = ui.adminTab || "overview", now = Date.now();
+  const tabs = [["overview", "Översikt"], ["players", "Spelare"], ["games", "Matcher"], ["payments", "Betalningar"], ["chat", "Chatt"], ["log", "Logg"]];
+  const head = `<h1>Admin</h1><p class="sub" style="margin-top:-6px">Allt som finns i appen. Bara administratörer ser den här sidan.</p>
+    <div class="seg" role="tablist" style="margin-bottom:14px">${tabs.map(([k, l]) => `<button data-a="adminTab" data-id="${k}" class="${tab === k ? "on" : ""}">${l}</button>`).join("")}</div>`;
+  const stats = Object.fromEntries(S.players.map((p) => [p.id, playerStats(p.id)]));
+  const paidRows = S.bookings.filter((b) => b.role !== "gk" && game(b.game)?.price && game(b.game).organiser !== b.user);
+  const paid = paidRows.filter((b) => b.pay === "paid").reduce((s, b) => s + game(b.game).price, 0);
+  const owed = S.players.reduce((s, p) => s + debtOf(p.id), 0);
+  const banned = S.players.filter((p) => banOf(p.id));
+  const lowRel = S.players.filter((p) => stats[p.id].noShows + stats[p.id].late > 0 && stats[p.id].reliability < 90);
+  const pName = (pid) => (player(pid) ? plink(pid, player(pid).name) : "?");
+  const tbl = (cols, rows) => `<p class="tiny swipe">Svep i sidled för fler kolumner →</p><div class="tw"><table class="tbl"><thead><tr>${cols.map((c) => `<th${c.startsWith(">") ? ' style="text-align:right"' : ""}>${esc(c.replace(/^>/, ""))}</th>`).join("")}</tr></thead><tbody>${rows.join("") || `<tr><td colspan="${cols.length}" class="tiny">Inget här.</td></tr>`}</tbody></table></div>`;
+  let body = "";
+  if (tab === "overview") {
+    const upcoming = S.games.filter((g) => !isPast(g) && g.status === "open").length;
+    body = `<div class="g3">${[[S.players.length, "Spelare"], [banned.length, "Avstängda"], [upcoming, "Kommande matcher"], [S.bookings.filter((b) => active(b) && game(b.game) && !isPast(game(b.game))).length, "Kommande bokningar"], [`${paid} kr`, "Inbetalt"], [`${owed} kr`, "Obetalt"], [S.groups.length, "Grupper"], [S.messages.length, "Chattmeddelanden"], [S.players.reduce((s, p) => s + stats[p.id].noShows, 0), "No-shows"]].map(([v, l]) => `<div class="card kpi"><b>${v}</b><span class="tiny">${l}</span></div>`).join("")}</div>
+    <section class="card"><h2>Behöver uppmärksamhet</h2>
+      ${banned.map((p) => `<div class="row"><span class="chip rd">Avstängd</span><span style="flex:1">${pName(p.id)} <span class="tiny">${esc(banText(banOf(p.id)))}</span></span>${banButtons(p)}</div>`).join("")}
+      ${lowRel.map((p) => `<div class="row"><span class="chip wn">${stats[p.id].reliability} %</span><span style="flex:1">${pName(p.id)} <span class="tiny">${stats[p.id].noShows} no-shows, ${stats[p.id].late} sena avbokningar</span></span>${ui.banFor === p.id ? "" : banButtons(p)}</div>${ui.banFor === p.id ? banForm(p.id) : ""}`).join("")}
+      ${S.players.filter((p) => debtOf(p.id) >= 200).map((p) => `<div class="row"><span class="chip wn">${debtOf(p.id)} kr</span><span style="flex:1">${pName(p.id)} <span class="tiny">obetalt</span></span></div>`).join("")}
+      ${!banned.length && !lowRel.length ? `<p class="sub" style="margin:0">Allt ser lugnt ut.</p>` : ""}</section>
+    <section class="card"><h2>All data</h2><p class="sub" style="margin:0 0 10px">Spelare, matcher, bokningar, betalningar, grupper, chattar och adminloggen i en fil.</p><button class="btn" data-a="exportAll">Ladda ner allt (JSON)</button></section>`;
+  } else if (tab === "players") {
+    const f = ui.admFilter || "all";
+    const list = S.players.filter((p) => f === "all" || (f === "banned" ? banOf(p.id) : f === "low" ? lowRel.includes(p) : debtOf(p.id) > 0));
+    body = `<div class="seg" style="margin-bottom:10px">${[["all", "Alla"], ["banned", "Avstängda"], ["low", "Låg pålitlighet"], ["debt", "Obetalt"]].map(([k, l]) => `<button data-a="admFilter" data-id="${k}" class="${f === k ? "on" : ""}">${l}</button>`).join("")}</div>
+    <section class="card">${tbl(["Spelare", ">Matcher", ">Pålitlig", ">No-shows", ">Sena", ">Obetalt", "Status", ""], list.map((p) => { const s = stats[p.id], b = banOf(p.id); return `<tr class="${b ? "ban" : ""}"><td>${pName(p.id)}${p.role === "admin" ? ` <span class="chip bl">Admin</span>` : ""}<br><span class="tiny">${esc(p.email)}</span></td><td class="n">${s.played}</td><td class="n">${s.reliability} %</td><td class="n">${s.noShows}</td><td class="n">${s.late}</td><td class="n">${debtOf(p.id)} kr</td><td>${b ? `<span class="chip rd">Avstängd</span><br><span class="tiny">${esc(banText(b))}</span>` : `<span class="chip">Aktiv</span>`}</td><td><div class="acts">${banButtons(p)}</div></td></tr>${ui.banFor === p.id ? `<tr><td colspan="8">${banForm(p.id)}</td></tr>` : ""}`; }))}</section>`;
+  } else if (tab === "games") {
+    const list = [...S.games].sort((a, b) => new Date(b.starts) - new Date(a.starts));
+    body = `<section class="card">${tbl(["Match", "Arrangör", ">Platser", ">Betalt", "Status", ""], list.map((g) => {
+      const c = confirmedOf(g.id).length, w = waitOf(g.id).length, payers = confirmedOf(g.id).filter((b) => b.role !== "gk" && b.user !== g.organiser && g.price);
+      const st = g.status === "cancelled" ? `<span class="chip rd">Inställd</span>` : isPast(g) ? `<span class="chip bl">${g.recorded ? "Spelad" : "Ej rapporterad"}</span>` : `<span class="chip">Öppen</span>`;
+      const act = g.status === "open" && !isPast(g) ? (ui.admCancel === g.id ? `<button class="btn sm dd" data-a="admCancelGo" data-id="${g.id}">Ställ in?</button>` : `<button class="btn sm" data-a="admCancel" data-id="${g.id}">Ställ in</button>`) : "";
+      return `<tr><td><a href="#g-${g.code}"><b>${esc(g.title)}</b></a><br><span class="tiny">${esc(kickoff(g.starts))} · ${esc(g.venue)} · ${FORMATS[g.format]}</span></td><td>${pName(g.organiser)}</td><td class="n">${c}/${g.capacity}${w ? `<br><span class="tiny">+${w} väntar</span>` : ""}</td><td class="n">${g.price ? `${payers.filter((b) => b.pay === "paid").length}/${payers.filter((b) => b.pay !== "waived").length}` : "Gratis"}</td><td>${st}</td><td><div class="acts">${act}</div></td></tr>`;
+    }))}</section>`;
+  } else if (tab === "payments") {
+    const rows = paidRows.filter((b) => (b.status === "confirmed" || b.owes || b.pay !== "unpaid") && b.pay !== "waived").sort((a, b) => (a.pay === "unpaid" ? 0 : 1) - (b.pay === "unpaid" ? 0 : 1) || new Date(game(a.game).starts) - new Date(game(b.game).starts));
+    body = `<div class="g3"><div class="card kpi"><b>${paid} kr</b><span class="tiny">Inbetalt</span></div><div class="card kpi"><b>${owed} kr</b><span class="tiny">Obetalt</span></div><div class="card kpi"><b>${paidRows.filter((b) => b.pay === "refunded").length}</b><span class="tiny">Återbetalningar</span></div></div>
+    <section class="card">${tbl(["Spelare", "Match", "Mottagare", ">Belopp", "Status", ""], rows.map((b) => { const g = game(b.game); return `<tr><td>${b.guest ? `${esc(b.guest)} <span class="tiny">gäst till ${esc(player(b.user)?.name ?? "?")}</span>` : pName(b.user)}</td><td><a href="#g-${g.code}">${esc(g.title)}</a><br><span class="tiny">${esc(kickoff(g.starts))}${b.owes ? " · sen avbokning" : ""}${g.status === "cancelled" ? " · inställd" : ""}</span></td><td>${pName(g.organiser)}</td><td class="n">${g.price} kr</td><td><span class="chip ${b.pay === "paid" ? "" : b.pay === "unpaid" ? "wn" : "bl"}">${PAY[b.pay]}</span></td><td><div class="acts">${b.pay === "unpaid" ? `<button class="btn sm" data-a="admPay" data-id="${b.id}">Markera betald</button>` : ""}</div></td></tr>`; }))}
+    <p class="tiny" style="margin:8px 0 0">Pengarna går direkt till arrangörens Swish. Appen håller bara koll på vem som betalat.</p></section>`;
+  } else if (tab === "chat") {
+    const list = [...S.messages].sort((a, b) => b.at - a.at);
+    body = `<section class="card">${list.map((m) => { const where = m.game ? game(m.game) : group(m.group); const href = m.game ? "#g-" + where?.code : "#grp-" + where?.code;
+      return `<div class="row" style="align-items:flex-start">${avatar(player(m.user)?.name ?? "?", "s")}<div class="nm" style="flex:1"><div>${pName(m.user)} <span class="tiny">i <a href="${href}">${esc(where?.title || where?.name || "?")}</a> · ${esc(ago(m.at))}${m.pin ? " · fäst" : ""}</span></div><div style="white-space:pre-line">${esc(m.body)}</div></div><button class="btn sm" data-a="delMsg" data-id="${m.id}">Ta bort</button></div>`; }).join("") || `<p class="sub">Inga meddelanden.</p>`}</section>`;
+  } else {
+    const list = [...S.audit].sort((a, b) => b.at - a.at);
+    body = `<section class="card"><h2>Adminlogg</h2>${list.map((x) => `<div class="row"><span style="flex:1"><b style="font-weight:600">${esc(x.text)}</b><br><span class="tiny">${esc(player(x.by)?.name ?? "?")} · ${esc(ago(x.at))}</span></span></div>`).join("") || `<p class="sub" style="margin:0">Inga adminåtgärder än. Allt du gör här loggas.</p>`}</section>`;
+  }
+  return `<a class="back" href="#">← Tillbaka</a>${head}${body}`;
 }
 
 function notifView() {
@@ -798,12 +918,12 @@ function header() {
   if (!S.me) return `<a class="nav" href="#login">Logga in</a>`;
   const p = me();
   const on = (c) => (c ? "on" : "");
-  return `<a class="nav t ${on(!h || h.startsWith("g-"))}" href="#">Matcher</a><a class="nav t ${on(h.startsWith("gr"))}" href="#groups">Grupper</a><a class="nav t ${on(h === "new")}" href="#new">Ny match</a>
+  return `<a class="nav t ${on(!h || h.startsWith("g-"))}" href="#">Matcher</a><a class="nav t ${on(h.startsWith("gr"))}" href="#groups">Grupper</a><a class="nav t ${on(h === "new")}" href="#new">Ny match</a>${isSiteAdmin() ? `<a class="nav t ${on(h === "admin")}" href="#admin">Admin</a>` : ""}
     <a class="nav bell" href="#notifs" aria-label="Aviseringar">🔔${unread ? `<b>${unread}</b>` : ""}</a>
     <a class="nav" href="#settings" aria-label="Inställningar" style="font-size:19px">⚙︎</a>
     <div class="acct"><button type="button" data-a="menu" aria-expanded="${ui.menu}" aria-label="${esc(p.name)}">${avatar(p.name, "s")}<span>${esc(p.name)}</span></button>
-      <div class="menu ${ui.menu ? "open" : ""}"><a href="#p-${p.id}">Min profil och statistik</a><a href="#settings">Inställningar</a><hr><div class="lbl">Byt spelare (demo)</div>
-      ${S.players.filter((x) => x.id !== S.me).map((x) => `<button data-a="switch" data-id="${x.id}">${avatar(x.name, "s")}${esc(x.name)}</button>`).join("")}<hr><button data-a="logout">Logga ut</button></div></div>`;
+      <div class="menu ${ui.menu ? "open" : ""}"><a href="#p-${p.id}">Min profil och statistik</a>${isSiteAdmin() ? `<a href="#admin">Admin</a>` : ""}<a href="#settings">Inställningar</a><hr><div class="lbl">Byt spelare (demo)</div>
+      ${S.players.filter((x) => x.id !== S.me).map((x) => `<button data-a="switch" data-id="${x.id}">${avatar(x.name, "s")}${esc(x.name)}${x.role === "admin" ? " · admin" : banOf(x.id) ? " · avstängd" : ""}</button>`).join("")}<hr><button data-a="logout">Logga ut</button></div></div>`;
 }
 function render() {
   applyTheme();
@@ -812,17 +932,20 @@ function render() {
   if (!S.me && h !== "login") { location.replace("#login"); return; }
   $("#headNav").innerHTML = header();
   $("#headNav").style.cssText = "display:flex;align-items:center;gap:2px";
-  $("#tabs").innerHTML = S.me ? [["#", "⚽", "Matcher", !h || h.startsWith("g-")], ["#groups", "👥", "Grupper", h.startsWith("gr")], ["#new", "＋", "Ny match", h === "new"], ["#p-" + S.me, "📊", "Profil", h.startsWith("p-")]].map(([href, i, l, on]) => `<a href="${href}" class="${on ? "on" : ""}"><span>${i}</span>${l}</a>`).join("") : "";
+  $("#tabs").innerHTML = S.me ? [["#", "⚽", "Matcher", !h || h.startsWith("g-")], ["#groups", "👥", "Grupper", h.startsWith("gr")], ["#new", "＋", "Ny match", h === "new"], ["#p-" + S.me, "📊", "Profil", h.startsWith("p-")], ...(isSiteAdmin() ? [["#admin", "🛡️", "Admin", h === "admin"]] : [])].map(([href, i, l, on]) => `<a href="${href}" class="${on ? "on" : ""}"><span>${i}</span>${l}</a>`).join("") : "";
   let html;
   if (h === "login") html = loginView();
   else if (h === "new") html = newView();
   else if (h === "groups") html = groupsView();
   else if (h === "notifs") html = notifView();
   else if (h === "settings") html = settingsView();
+  else if (h === "admin") html = adminView();
   else if (h.startsWith("p-")) html = profileView(h.slice(2));
   else if (h.startsWith("grp-")) { const g = S.groups.find((x) => x.code === h.slice(4)); html = g ? groupView(g) : `<p class="card">Gruppen finns inte.</p>`; }
   else if (h.startsWith("g-")) { const g = S.games.find((x) => x.code === h.slice(2)); html = g ? gameView(g) : `<p class="card">Matchen finns inte.</p>`; }
   else html = home();
+  const myBan = S.me && h !== "login" ? banOf(S.me) : null;
+  if (myBan) html = `<div class="ad" style="margin-bottom:12px">Ditt konto är avstängt ${esc(banText(myBan))}.${myBan.reason ? ` Anledning: ${esc(myBan.reason)}.` : ""} Du kan se matcher men inte anmäla dig, chatta eller skapa matcher.</div>` + html;
   const keep = document.activeElement?.id;
   $("#app").innerHTML = html;
   const m = $("#msgs"); if (m) m.scrollTop = m.scrollHeight;
@@ -883,9 +1006,21 @@ document.body.addEventListener("click", async (e) => {
     return copy(a === "copyLink" ? link : `${g.title}\n${kickoff(g.starts)}, ${g.venue}\n${FORMATS[g.format]} · ${g.price ? g.price + " kr" : "Gratis"} · ${left ? spotsText(left) : "Fullt"}\n${link}`);
   }
   if (a === "invite") return copy(location.href.split("#")[0] + "#grp-" + currentGroup().code, "Inbjudningslänk kopierad");
-  if (a === "joinGroup") return act(() => { const grp = group(id); grp.members.push({ user: S.me, role: "member" }); grp.members.filter((m) => m.role === "admin").forEach((m) => notify(m.user, `${me().name} gick med i ${grp.name}`, "#grp-" + grp.code)); }, "Du är med i gruppen!");
+  if (a === "joinGroup") return act(() => { guardBan(); const grp = group(id); grp.members.push({ user: S.me, role: "member" }); grp.members.filter((m) => m.role === "admin").forEach((m) => notify(m.user, `${me().name} gick med i ${grp.name}`, "#grp-" + grp.code)); }, "Du är med i gruppen!");
   if (a === "leaveGroup") return act(() => { const grp = group(id); grp.members = grp.members.filter((m) => m.user !== S.me); }, "Du har lämnat gruppen");
   if (a === "newInGroup") { ui.newGroup = id; return go("#new"); }
+  if (["adminTab", "admFilter", "banAsk", "unban", "toggleAdmin", "admCancel", "admCancelGo", "admPay", "delMsg", "exportAll"].includes(a) && !isSiteAdmin()) return toast("Bara administratörer kan göra det.");
+  if (a === "adminTab") { ui.adminTab = id; ui.banFor = null; return render(); }
+  if (a === "admFilter") { ui.admFilter = id; return render(); }
+  if (a === "banAsk") { ui.banFor = id; render(); return $("#banReason")?.focus(); }
+  if (a === "banCancel") { ui.banFor = null; return render(); }
+  if (a === "unban") return act(() => unbanPlayer(id), "Avstängningen är hävd");
+  if (a === "toggleAdmin") return act(() => { const p = player(id); p.role = p.role === "admin" ? null : "admin"; logAdmin(`${p.role === "admin" ? "Gjorde" : "Tog bort"} ${p.name} ${p.role === "admin" ? "till" : "som"} admin`); }, "Sparat");
+  if (a === "admCancel") { ui.admCancel = id; return render(); }
+  if (a === "admCancelGo") { ui.admCancel = null; return act(() => { const x = game(id); cancelGame(x, "inställd av admin"); notify(x.organiser, `${x.title} ${kickoff(x.starts)} ställdes in av admin`, "#g-" + x.code); logAdmin(`Ställde in ${x.title} ${kickoff(x.starts)}`); }, "Matchen är inställd"); }
+  if (a === "admPay") return act(() => { const x = S.bookings.find((y) => y.id === id); x.pay = "paid"; logAdmin(`Markerade ${nameOf(x)} som betald för ${game(x.game).title}`); }, "Markerad som betald");
+  if (a === "delMsg") return act(() => { const m = S.messages.find((y) => y.id === id); S.messages = S.messages.filter((y) => y.id !== id); logAdmin(`Tog bort ett meddelande från ${player(m.user)?.name ?? "?"}: "${m.body.slice(0, 40)}${m.body.length > 40 ? "…" : ""}"`); }, "Meddelandet är borttaget");
+  if (a === "exportAll") { download("lirakorpen-all-data.json", JSON.stringify({ exporterad: new Date().toISOString(), version: APP_VERSION, spelare: S.players, matcher: S.games, bokningar: S.bookings, grupper: S.groups, meddelanden: S.messages, adminlogg: S.audit }, null, 2), "application/json"); return toast("All data är nedladdad"); }
   if (a === "export") { download("mina-data.json", JSON.stringify({ profil: me(), bokningar: S.bookings.filter((x) => x.user === S.me), meddelanden: S.messages.filter((m) => m.user === S.me) }, null, 2), "application/json"); return toast("Dina data är nedladdade"); }
 });
 
@@ -904,6 +1039,13 @@ $("#app").addEventListener("submit", (e) => {
   e.preventDefault();
   const f = e.target.dataset.f, g = currentGame();
   if (f === "email") return toast("I demon loggar du in med Google-knappen.");
+  const myBan = banOf(S.me);
+  if (myBan && ["guest", "chat", "gchat", "pin", "new", "newGroup"].includes(f)) return toast(`Ditt konto är avstängt ${banText(myBan)}.`);
+  if (f === "ban") {
+    if (!isSiteAdmin()) return;
+    const pid = e.target.dataset.id; ui.banFor = null;
+    return act(() => banPlayer(pid, +$("#banDays").value, $("#banReason").value.trim()), `${player(pid).name} är avstängd`);
+  }
   if (f === "guest") { const n = $("#guestName").value.trim(); if (!n) return; ui.guestOpen = false; return act(() => join(g.id, { guest: n }), (s) => (s === "confirmed" ? `${n} är med!` : `${n} står på väntelistan`)); }
   if (f === "chat" || f === "gchat") {
     const body = $("#chatBody").value.trim(); if (!body) return;
