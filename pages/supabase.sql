@@ -132,6 +132,29 @@ create table if not exists public.lk_bookings (
 create unique index if not exists lk_bookings_one_self on public.lk_bookings (game_id, user_id)
   where guest is null and status in ('confirmed', 'waitlisted');
 create index if not exists lk_bookings_game on public.lk_bookings (game_id);
+-- Added in 1.15: 'pending' = asked to join a group; a group admin lets them in or says no.
+alter table public.lk_group_members drop constraint if exists lk_group_members_role_check;
+alter table public.lk_group_members add constraint lk_group_members_role_check check (role in ('member', 'admin', 'pending'));
+-- Added in 1.15: 'declined' = a group member said "Kan inte" to a game. It holds no spot.
+alter table public.lk_bookings drop constraint if exists lk_bookings_status_check;
+alter table public.lk_bookings add constraint lk_bookings_status_check check (status in ('confirmed', 'waitlisted', 'cancelled', 'removed', 'declined'));
+
+-- Added in 1.15: date polls in groups. data = {title, options: [start times], gameId}.
+create table if not exists public.lk_polls (
+  id text primary key,
+  group_id text not null references public.lk_groups (id) on delete cascade,
+  created_by uuid not null default auth.uid() references public.lk_players (id) on delete cascade,
+  data jsonb not null default '{}',
+  closed boolean not null default false,
+  at timestamptz not null default now()
+);
+create table if not exists public.lk_poll_votes (
+  poll_id text not null references public.lk_polls (id) on delete cascade,
+  user_id uuid not null default auth.uid() references public.lk_players (id) on delete cascade,
+  opt int not null check (opt between 0 and 9),
+  answer text not null check (answer in ('yes', 'maybe', 'no')),
+  primary key (poll_id, user_id, opt)
+);
 
 create table if not exists public.lk_messages (
   id text primary key default substr(md5(random()::text || clock_timestamp()::text), 1, 10),
@@ -317,13 +340,15 @@ alter table public.lk_ratings enable row level security;
 alter table public.lk_audit enable row level security;
 alter table public.lk_venues enable row level security;
 alter table public.lk_push_subs enable row level security;
+alter table public.lk_polls enable row level security;
+alter table public.lk_poll_votes enable row level security;
 revoke all on public.lk_push_subs from anon, authenticated;
 alter table public.lk_contact enable row level security;
 alter table public.lk_game_secret enable row level security;
 revoke all on public.lk_contact, public.lk_game_secret from anon, authenticated;
 
 do $$ declare t text; p record; begin
-  foreach t in array array['lk_players','lk_groups','lk_group_members','lk_games','lk_bookings','lk_messages','lk_notifs','lk_ratings','lk_audit','lk_venues'] loop
+  foreach t in array array['lk_players','lk_groups','lk_group_members','lk_games','lk_bookings','lk_messages','lk_notifs','lk_ratings','lk_audit','lk_venues','lk_polls','lk_poll_votes'] loop
     for p in select policyname from pg_policies where schemaname = 'public' and tablename = t loop
       execute format('drop policy %I on public.%I', p.policyname, t);
     end loop;
@@ -332,7 +357,7 @@ end $$;
 
 -- Nothing is readable without signing in.
 revoke all on public.lk_players, public.lk_groups, public.lk_group_members, public.lk_games, public.lk_bookings,
-  public.lk_messages, public.lk_notifs, public.lk_ratings, public.lk_audit, public.lk_venues from anon;
+  public.lk_messages, public.lk_notifs, public.lk_ratings, public.lk_audit, public.lk_venues, public.lk_polls, public.lk_poll_votes from anon;
 
 -- E-mail addresses are hidden from other players: only admins see them, through lk_emails().
 revoke select on public.lk_players from authenticated;
@@ -350,7 +375,7 @@ create policy lk_groups_delete on public.lk_groups for delete to authenticated u
 create policy lk_members_read on public.lk_group_members for select to authenticated using (true);
 create policy lk_members_insert on public.lk_group_members for insert to authenticated with check (
   public.lk_is_admin() or public.lk_group_admin(group_id)
-  or (user_id = auth.uid() and not public.lk_is_banned() and (role = 'member'
+  or (user_id = auth.uid() and not public.lk_is_banned() and (role = 'pending'
       or exists (select 1 from public.lk_groups g where g.id = group_id and g.created_by = auth.uid()))));
 -- Group admins manage members (several admins allowed), but only a site admin can touch the group's creator.
 create policy lk_members_update on public.lk_group_members for update to authenticated using (public.lk_is_admin()
@@ -362,7 +387,7 @@ create policy lk_members_delete on public.lk_group_members for delete to authent
 create or replace function public.lk_can_see_game(g public.lk_games) returns boolean
 language sql stable security definer set search_path = public as $$
   select not coalesce((g.data ->> 'membersOnly')::boolean, false) or g.group_id is null or g.organiser = auth.uid() or lk_is_admin()
-    or exists (select 1 from lk_group_members m where m.group_id = g.group_id and m.user_id = auth.uid())
+    or exists (select 1 from lk_group_members m where m.group_id = g.group_id and m.user_id = auth.uid() and m.role <> 'pending')
 $$;
 create policy lk_games_read on public.lk_games for select to authenticated using (public.lk_can_see_game(lk_games));
 create policy lk_games_insert on public.lk_games for insert to authenticated with check (
@@ -396,6 +421,24 @@ create policy lk_venues_insert on public.lk_venues for insert to authenticated w
 create policy lk_venues_update on public.lk_venues for update to authenticated using (public.lk_is_admin());
 create policy lk_venues_delete on public.lk_venues for delete to authenticated using (public.lk_is_admin());
 
+-- 1.15: group members start date polls and vote; the poll's creator and group admins close or remove it.
+create or replace function public.lk_in_group(g text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from lk_group_members where group_id = g and user_id = auth.uid() and role <> 'pending')
+$$;
+create policy lk_polls_read on public.lk_polls for select to authenticated using (true);
+create policy lk_polls_insert on public.lk_polls for insert to authenticated with check (
+  created_by = auth.uid() and not public.lk_is_banned() and public.lk_in_group(group_id));
+create policy lk_polls_update on public.lk_polls for update to authenticated using (
+  created_by = auth.uid() or public.lk_group_admin(group_id) or public.lk_is_admin());
+create policy lk_polls_delete on public.lk_polls for delete to authenticated using (
+  created_by = auth.uid() or public.lk_group_admin(group_id) or public.lk_is_admin());
+create policy lk_votes_read on public.lk_poll_votes for select to authenticated using (true);
+create policy lk_votes_insert on public.lk_poll_votes for insert to authenticated with check (
+  user_id = auth.uid() and public.lk_in_group((select group_id from public.lk_polls where id = poll_id)));
+create policy lk_votes_update on public.lk_poll_votes for update to authenticated using (user_id = auth.uid());
+create policy lk_votes_delete on public.lk_poll_votes for delete to authenticated using (user_id = auth.uid());
+
 create policy lk_audit_read on public.lk_audit for select to authenticated using (public.lk_is_admin());
 create policy lk_audit_insert on public.lk_audit for insert to authenticated with check (public.lk_is_admin() and by_user = auth.uid());
 
@@ -428,7 +471,7 @@ begin
   if g.starts <= now() then raise exception 'Matchen har redan börjat.'; end if;
   if p_role not in ('field', 'gk') then raise exception 'Okänd roll.'; end if;
   if not lk_can_see_game(g) then raise exception 'Matchen är bara för gruppens medlemmar.'; end if;
-  if g.group_id is not null and not exists (select 1 from lk_group_members where group_id = g.group_id and user_id = me.id) then
+  if g.group_id is not null and not exists (select 1 from lk_group_members where group_id = g.group_id and user_id = me.id and role <> 'pending') then
     select * into grp from lk_groups where id = g.group_id;
     opens := g.starts - make_interval(hours => grp.priority_hours);
     if now() < opens then raise exception 'Gruppens medlemmar har förtur. Öppnar för alla %.', to_char(opens at time zone 'Europe/Stockholm', 'DD/MM HH24:MI'); end if;
@@ -443,8 +486,9 @@ begin
   elsif n_self > 0 then raise exception 'Du är redan anmäld.';
   end if;
   st := case when (select count(*) from lk_bookings where game_id = p_game and status = 'confirmed') < g.capacity then 'confirmed' else 'waitlisted' end;
-  insert into lk_bookings (game_id, user_id, guest, role, status, pay)
-    values (p_game, me.id, p_guest, p_role, st, 'unpaid'); -- 1.9.1: goalkeepers pay like everyone else
+  -- 1.15: joining means accepting the game's current terms (plan, time, price).
+  insert into lk_bookings (game_id, user_id, guest, role, status, pay, data)
+    values (p_game, me.id, p_guest, p_role, st, 'unpaid', jsonb_build_object('ok', coalesce((g.data ->> 'terms')::int, 0))); -- 1.9.1: goalkeepers pay like everyone else
   if g.organiser <> me.id then
     perform lk_notify(g.organiser, coalesce(p_guest, me.name) || case when st = 'confirmed' then ' anmälde sig till ' else ' ställde sig på väntelistan till ' end || (g.data ->> 'title'), '#g-' || g.code);
   end if;
@@ -463,7 +507,9 @@ begin
   if b.guest is null then
     update lk_bookings set status = 'cancelled' where game_id = g.id and user_id = b.user_id and guest is not null and status in ('confirmed', 'waitlisted');
   end if;
-  late := g.status = 'open' and now() > g.starts - make_interval(hours => g.free_cancel);
+  -- 1.15: the late-cancel rule starts once the pitch is booked (proof uploaded) and only for players who accepted the terms.
+  late := g.status = 'open' and now() > g.starts - make_interval(hours => g.free_cancel)
+    and (not (g.data ? 'stage') or g.data ? 'proof') and coalesce((b.data ->> 'ok')::int, 0) >= coalesce((g.data ->> 'terms')::int, 0);
   update lk_bookings set status = 'cancelled' where id = b.id;
   perform lk_promote(g.id);
   refilled := (select count(*) from lk_bookings where game_id = g.id and status = 'confirmed') >= g.capacity;
@@ -522,7 +568,16 @@ create or replace function public.lk_auto_cancel() returns void
 language plpgsql security definer set search_path = public as $$
 declare g lk_games; b record;
 begin
-  for g in select * from lk_games where status = 'open' and min_players > 0 and starts > now()
+  -- 1.15: players who never accepted changed terms lose their spot at the cancel deadline.
+  for b in select bk.id, bk.user_id, bk.guest, bk.game_id, gm.code, gm.data ->> 'title' as title from lk_bookings bk join lk_games gm on gm.id = bk.game_id
+      where gm.status = 'open' and gm.starts > now() and now() > gm.starts - make_interval(hours => gm.free_cancel)
+        and bk.status in ('confirmed', 'waitlisted') and bk.user_id <> gm.organiser
+        and coalesce((bk.data ->> 'ok')::int, 0) < coalesce((gm.data ->> 'terms')::int, 0) loop
+    update lk_bookings set status = 'removed', owes = false where id = b.id;
+    if b.guest is null then perform lk_notify(b.user_id, 'Du godkände inte de nya villkoren för ' || b.title || ', så platsen gick vidare', '#g-' || b.code); end if;
+    perform lk_promote(b.game_id);
+  end loop;
+  for g in select * from lk_games where status = 'open' and min_players > 0 and starts > now() and coalesce(data ->> 'stage', '') <> 'planning'
       and now() > starts - make_interval(hours => free_cancel)
       and (select count(*) from lk_bookings where game_id = lk_games.id and status = 'confirmed') < min_players for update skip locked loop
     update lk_games set status = 'cancelled', data = data || jsonb_build_object('cancelledAt', now()) where id = g.id;
@@ -531,6 +586,32 @@ begin
       perform lk_notify(b.user_id, (g.data ->> 'title') || ' är inställd: för få anmälda', '#g-' || g.code);
     end loop;
   end loop;
+end $$;
+
+-- 1.15: one tap on "Godkänn" accepts the game's current terms for you and your friends.
+create or replace function public.lk_accept(p_game text) returns void
+language plpgsql security definer set search_path = public as $$
+declare g lk_games;
+begin
+  select * into g from lk_games where id = p_game;
+  if not found then raise exception 'Matchen finns inte.'; end if;
+  update lk_bookings set data = data || jsonb_build_object('ok', coalesce((g.data ->> 'terms')::int, 0))
+    where game_id = p_game and user_id = auth.uid() and status in ('confirmed', 'waitlisted');
+end $$;
+
+-- 1.15: "Kan inte": leaves the game (free when the terms are new to you) and shows you under Kan inte.
+create or replace function public.lk_decline(p_game text) returns void
+language plpgsql security definer set search_path = public as $$
+declare g lk_games; b lk_bookings;
+begin
+  if auth.uid() is null then raise exception 'Logga in först.'; end if;
+  select * into g from lk_games where id = p_game;
+  if not found or not lk_can_see_game(g) then raise exception 'Matchen finns inte.'; end if;
+  if g.status <> 'open' then raise exception 'Matchen är inställd.'; end if;
+  select * into b from lk_bookings where game_id = p_game and user_id = auth.uid() and guest is null and status in ('confirmed', 'waitlisted');
+  if found then perform lk_leave(b.id); end if;
+  delete from lk_bookings where game_id = p_game and user_id = auth.uid() and status = 'declined';
+  insert into lk_bookings (game_id, user_id, status, pay) values (p_game, auth.uid(), 'declined', 'unpaid');
 end $$;
 
 -- ---------- admin ----------
@@ -632,11 +713,12 @@ revoke execute on function public.lk_promote(text), public.lk_notify(uuid, text,
 grant execute on function public.lk_join(text, text, text), public.lk_leave(text), public.lk_remove(text), public.lk_set_capacity(text, int),
   public.lk_cancel_game(text, text), public.lk_auto_cancel(), public.lk_ban(uuid, int, text), public.lk_unban(uuid), public.lk_emails(),
   public.lk_contacts(), public.lk_game_swish(), public.lk_set_swish(text), public.lk_save_push(text, text, text), public.lk_drop_push(text),
+  public.lk_accept(text), public.lk_decline(text), public.lk_in_group(text),
   public.lk_is_admin(), public.lk_is_banned(uuid), public.lk_is_guest(), public.lk_group_admin(text), public.lk_organises(text) to authenticated;
 
 -- ---------- schema version ----------
 -- The page compares this with the version it expects and tells admins to rerun this file when it is behind.
-create or replace function public.lk_schema_version() returns int language sql immutable as $$ select 10 $$;
+create or replace function public.lk_schema_version() returns int language sql immutable as $$ select 11 $$;
 grant execute on function public.lk_schema_version() to authenticated, anon;
 
 -- ---------- live updates ----------
@@ -645,7 +727,7 @@ do $$ declare t text; begin
   if exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'lk_players') then
     alter publication supabase_realtime drop table public.lk_players;
   end if;
-  foreach t in array array['lk_groups','lk_group_members','lk_games','lk_bookings','lk_messages','lk_notifs','lk_ratings','lk_venues'] loop
+  foreach t in array array['lk_groups','lk_group_members','lk_games','lk_bookings','lk_messages','lk_notifs','lk_ratings','lk_venues','lk_polls','lk_poll_votes'] loop
     if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t) then
       execute format('alter publication supabase_realtime add table public.%I', t);
     end if;

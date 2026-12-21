@@ -141,6 +141,15 @@ input,select,textarea{background:var(--card);border:1px solid var(--field);box-s
 .due li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 12px;border-radius:10px;margin-top:6px;background:var(--warnbg);font-size:14px}
 .toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:#10261a;color:#fff;padding:11px 16px;border-radius:12px;font-weight:600;font-size:14px;box-shadow:0 6px 20px #0004;transition:opacity .2s;max-width:90vw;z-index:9;pointer-events:none}
 .back{background:none;border:0;color:var(--mute);font-weight:600;cursor:pointer;padding:6px 0;align-self:flex-start;min-height:40px;text-decoration:none;display:inline-flex;align-items:center}
+.popts{display:grid;gap:8px;margin-top:12px}
+.popt{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.popt.top{border-color:var(--g);box-shadow:0 0 0 1px var(--g) inset}
+.pday{display:grid;min-width:76px}.pday b{font-size:15px}.pmid{flex:1;min-width:0;display:grid;gap:4px}
+.seg{display:flex;border:1px solid var(--line);border-radius:99px;overflow:hidden;margin-top:6px;width:max-content;max-width:100%}
+.seg button{border:0;background:var(--card);color:var(--ink);font:inherit;font-size:13px;font-weight:600;padding:7px 12px;min-height:36px;cursor:pointer}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button.on.yes{background:var(--g);color:#fff}.seg button.on.maybe{background:var(--warnbg);color:var(--warn)}.seg button.on.no{background:var(--redbg);color:var(--red)}
+form:has(#nReq:checked) .full,form:not(:has(#nReq:checked)) .reqonly{display:none!important}
 .radio{display:flex;gap:16px;flex-wrap:wrap;font-weight:400}
 .radio label,.check{display:flex;gap:8px;align-items:center;font-weight:500}
 .radio input,.check input{width:20px;min-height:20px;accent-color:var(--g)}
@@ -208,9 +217,10 @@ form.banf input{flex:1 1 180px}form.banf select{width:auto}
 {
 // Bump on every change, together with version.json, so the update check finds it.
 const PUSH_ON = false; // pushnotiser pausade tills vidare
-const APP_VERSION = "1.14.1";
+const APP_VERSION = "1.15.0";
 const APP_BUILT = "2026-12-21";
 const CHANGELOG = [
+  ["1.15.0", "Planera ihop: datumomröstning i grupper (Kan, Kanske, Kan inte) och match direkt från bästa dagen. Matcher kan börja som en förfrågan och går sedan Planeras, Bekräftad och Bokad. Nya villkor godkänns med ett tryck, Swish öppnar när planen är bokad, och i gruppmatcher syns vem som inte kan och vem som inte svarat. Att gå med i en grupp är nu en förfrågan som gruppens admins godkänner eller nekar."],
   ["1.14.1", "Pushnotiser är pausade tills vidare: inställningen är dold."],
   ["1.14.0", "Pushnotiser: slå på under Inställningar, så får du en notis när en match ställs in, du får en plats från väntelistan eller en gruppmatch skapas. Lirakorpen kan läggas till på hemskärmen som en app."],
   ["1.13.0", "Grupper: flera admins, admins kan ta bort medlemmar, gruppmatcher kan vara bara för medlemmarna, och när någon går med syns det i gruppchatten."],
@@ -396,6 +406,8 @@ if (!DEMO) { try { S.settings = { ...DEFAULT_SETTINGS(), ...JSON.parse(localStor
 S.settings ||= seed().settings;
 S.audit ||= [];
 S.venues ||= structuredClone(VENUES);
+S.polls ||= [];
+S.votes ||= [];
 if (S.players.length && !S.players.some((p) => p.role === "admin")) S.players[0].role = "admin";
 const save = () => {
   try { if (DEMO) localStorage.setItem(KEY, JSON.stringify(S)); else localStorage.setItem("lk.settings", JSON.stringify(S.settings)); } catch {}
@@ -407,7 +419,7 @@ const save = () => {
 // pull and written to the lk_ tables; spot changes go through database functions.
 const SB_URL = "https://ewpphazmmvgoazbuzzho.supabase.co", SB_KEY = "sb_publishable_lWFKbW4At1jGYFqGjjnZlw_u6yk2G3r";
 const SB_LIB = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js";
-const SCHEMA_WANTED = 10; // bump together with lk_schema_version() in supabase.sql
+const SCHEMA_WANTED = 11; // bump together with lk_schema_version() in supabase.sql
 let schemaOld = false, noGuestCol = false, schemaVer = 0, mySwish = null;
 let sb = null, snap = null, dirty = false, pullT = null, queue = Promise.resolve();
 const msOf = (t) => (t ? new Date(t).getTime() : null), isoOf = (n) => new Date(n).toISOString();
@@ -415,13 +427,15 @@ const GAME_COLS = { id: "id", code: "code", organiser: "organiser", status: "sta
 const SPECS = [
   { t: "lk_players", pk: ["id"], ins: false, rows: () => S.players.map((p) => ({ id: p.id, name: p.name, level: p.level || null, position: p.position || "any", ...(schemaVer >= 4 ? {} : { swish: p.swish || "" }), role: p.role || null, ban: p.ban || null })) },
   { t: "lk_groups", pk: ["id"], rows: () => S.groups.map((g) => ({ id: g.id, code: g.code, priority_hours: g.priorityHours ?? 48, data: { name: g.name, desc: g.desc } })) },
-  { t: "lk_group_members", pk: ["group_id", "user_id"], del: true, rows: () => S.groups.flatMap((g) => g.members.map((m) => ({ group_id: g.id, user_id: m.user, role: m.role }))) },
+  { t: "lk_group_members", pk: ["group_id", "user_id"], del: true, rows: () => S.groups.flatMap((g) => [...g.members.map((m) => ({ group_id: g.id, user_id: m.user, role: m.role })), ...(g.pending || []).map((u) => ({ group_id: g.id, user_id: u, role: "pending" }))]) },
   { t: "lk_games", pk: ["id"], rows: () => S.games.map((g) => { const row = { data: {} }; for (const [k, v] of Object.entries(g)) GAME_COLS[k] ? (row[GAME_COLS[k]] = v) : (row.data[k] = v); return row; }) },
-  { t: "lk_bookings", pk: ["id"], rows: () => S.bookings.map((b) => ({ id: b.id, game_id: b.game, user_id: b.user, guest: b.guest, role: b.role, status: b.status, pay: b.pay, owes: !!b.owes, at: isoOf(b.at), data: { attended: b.attended ?? null, goals: b.goals || 0, assists: b.assists || 0 } })) },
+  { t: "lk_bookings", pk: ["id"], rows: () => S.bookings.map((b) => ({ id: b.id, game_id: b.game, user_id: b.user, guest: b.guest, role: b.role, status: b.status, pay: b.pay, owes: !!b.owes, at: isoOf(b.at), data: { attended: b.attended ?? null, goals: b.goals || 0, assists: b.assists || 0, ok: b.ok || 0 } })) },
   { t: "lk_messages", pk: ["id"], del: true, rows: () => S.messages.map((m) => ({ id: m.id, game_id: m.game || null, group_id: m.group || null, user_id: m.user, body: m.body, pin: !!m.pin, at: isoOf(m.at) })) },
   { t: "lk_ratings", pk: ["by_user", "to_user", "game_id"], del: true, rows: () => S.players.flatMap((p) => p.ratings.map((x) => ({ by_user: x.by, to_user: p.id, game_id: x.game, value: x.value }))) },
   { t: "lk_notifs", pk: ["id"], rows: () => S.notifs.map((n) => ({ id: n.id, user_id: n.user, text: n.text, link: n.link || null, at: isoOf(n.at), read: !!n.read })) },
   { t: "lk_audit", pk: ["id"], rows: () => S.audit.map((a) => ({ id: a.id, by_user: a.by, text: a.text, at: isoOf(a.at) })) },
+  { t: "lk_polls", pk: ["id"], del: true, rows: () => (schemaVer >= 11 ? S.polls.map((p) => ({ id: p.id, group_id: p.group, created_by: p.by, data: { title: p.title, options: p.options, gameId: p.gameId || null }, closed: !!p.closed, at: isoOf(p.at) })) : []) },
+  { t: "lk_poll_votes", pk: ["poll_id", "user_id", "opt"], del: true, rows: () => (schemaVer >= 11 ? S.votes.map((v) => ({ poll_id: v.poll, user_id: v.user, opt: v.opt, answer: v.answer })) : []) },
   { t: "lk_venues", pk: ["id"], del: true, rows: () => (schemaVer >= 5 ? S.venues.map(({ id, area, ...data }) => ({ id, area, data })) : []) },
 ];
 const snapshot = () => SPECS.map((sp) => new Map(sp.rows().map((row) => [sp.pk.map((k) => row[k]).join("|"), JSON.stringify(row)])));
@@ -473,6 +487,8 @@ async function pull() {
   const gsw = schemaVer >= 4 ? Object.fromEntries((await q(sb.rpc("lk_game_swish"))).map((x) => [x.game_id, x.swish])) : null;
   const admin = players.some((p) => p.id === uid && p.role === "admin");
   const audit = admin ? await q(sb.from("lk_audit").select("*").order("at", { ascending: false }).limit(300)) : [];
+  const polls = schemaVer >= 11 ? await q(sb.from("lk_polls").select("*").order("at")) : [];
+  const votes = schemaVer >= 11 ? await q(sb.from("lk_poll_votes").select("*")) : [];
   const venues = schemaVer >= 5 ? (await q(sb.from("lk_venues").select("*").order("created_at"))).map((v) => ({ id: v.id, area: v.area, ...v.data })) : structuredClone(VENUES);
   if (dirty) return;
   if (!players.some((p) => p.id === uid)) { await sb.auth.signOut(); return location.reload(); }
@@ -481,12 +497,14 @@ async function pull() {
   S = { ...S,
     players: players.map((p) => ({ id: p.id, name: p.name, email: em[p.id] || "", level: p.level, position: p.position, swish: psw ? psw[p.id] || "" : p.swish, role: p.role, ban: p.ban, guest: !!p.guest, joined: msOf(p.joined),
       ratings: ratings.filter((x) => x.to_user === p.id).map((x) => ({ by: x.by_user, value: x.value, game: x.game_id })) })),
-    groups: groups.map((g) => ({ id: g.id, code: g.code, name: g.data?.name || "", desc: g.data?.desc || "", priorityHours: g.priority_hours, createdBy: g.created_by, members: members.filter((m) => m.group_id === g.id).map((m) => ({ user: m.user_id, role: m.role })) })),
+    groups: groups.map((g) => ({ id: g.id, code: g.code, name: g.data?.name || "", desc: g.data?.desc || "", priorityHours: g.priority_hours, createdBy: g.created_by, members: members.filter((m) => m.group_id === g.id && m.role !== "pending").map((m) => ({ user: m.user_id, role: m.role })), pending: members.filter((m) => m.group_id === g.id && m.role === "pending").map((m) => m.user_id) })),
     games: games.map((row) => { const g = { ...row.data }; for (const [k, c] of Object.entries(GAME_COLS)) g[k] = row[c]; if (gsw) { if (row.id in gsw) g.swish = gsw[row.id]; else delete g.swish; } return g; }),
-    bookings: bookings.map((b) => ({ id: b.id, game: b.game_id, user: b.user_id, guest: b.guest, role: b.role, status: b.status, pay: b.pay, owes: b.owes, at: msOf(b.at), attended: b.data?.attended ?? null, goals: b.data?.goals || 0, assists: b.data?.assists || 0 })),
+    bookings: bookings.map((b) => ({ id: b.id, game: b.game_id, user: b.user_id, guest: b.guest, role: b.role, status: b.status, pay: b.pay, owes: b.owes, at: msOf(b.at), attended: b.data?.attended ?? null, goals: b.data?.goals || 0, assists: b.data?.assists || 0, ok: b.data?.ok || 0 })),
     messages: messages.reverse().map((m) => ({ id: m.id, game: m.game_id, group: m.group_id, user: m.user_id, body: m.body, pin: m.pin, at: msOf(m.at) })),
     notifs: notifs.map((n) => ({ id: n.id, user: n.user_id, text: n.text, link: n.link, at: msOf(n.at), read: n.read })),
     audit: audit.map((a) => ({ id: a.id, by: a.by_user, text: a.text, at: msOf(a.at) })), venues,
+    polls: polls.map((p) => ({ id: p.id, group: p.group_id, by: p.created_by, title: p.data?.title || "", options: p.data?.options || [], gameId: p.data?.gameId || null, closed: p.closed, at: msOf(p.at) })),
+    votes: votes.map((v) => ({ poll: v.poll_id, user: v.user_id, opt: v.opt, answer: v.answer })),
   };
   snap = snapshot(); mySwish = me()?.swish ?? null;
   if (!S.loading) liveRender();
@@ -556,6 +574,17 @@ const nameOf = (b) => b.guest || player(b.user)?.name || "?";
 const isPast = (g) => new Date(g.starts).getTime() + g.duration * 6e4 < Date.now();
 // Goalkeeper is only a role players pick; everyone shares the same spots.
 const fieldCap = (g) => g.capacity;
+// 1.15: games go Planeras (a request, details open) -> Bekräftad (plan, time and price set) -> Bokad (booking proof uploaded).
+// Games made before 1.15 have no stage and keep the old flow.
+const STAGES = { planning: "Planeras", set: "Bekräftad", booked: "Bokad" };
+const stageOf = (g) => (!g.stage ? null : g.stage === "planning" ? "planning" : g.proof ? "booked" : "set");
+const planning = (g) => g.stage === "planning";
+// Has this player still to accept the organiser's latest plan, time and price?
+const needsOk = (b, g) => !!g.stage && !planning(g) && b.user !== g.organiser && (b.ok || 0) < (g.terms || 0);
+const stageChip = (g) => { const st = stageOf(g); return st ? ` <span class="chip ${st === "planning" ? "wn" : st === "set" ? "bl" : ""}">${STAGES[st]}</span>` : ""; };
+// Swish only once the pitch is booked; before that nobody pays.
+const payOpen = (g) => !g.stage || !!g.proof;
+const declinedOf = (gid) => { const act = new Set(bookingsOf(gid).filter((b) => active(b) && !b.guest).map((b) => b.user)); return [...new Set(bookingsOf(gid).filter((b) => b.status === "declined" && !act.has(b.user)).map((b) => b.user))]; };
 const capText = (g) => (g.noMax ? "inget max" : `max ${g.capacity}`);
 // Live team size from who has signed up: 11 players = 5 mot 5 + 1 avbytare.
 function sizeLabel(g) {
@@ -663,16 +692,31 @@ function join(gid, { guest = null, role = "field" } = {}) {
     if (mine.filter((b) => b.guest).length >= 3) throw new Rule("Du kan ta med högst tre kompisar.");
   } else if (mine.some((b) => !b.guest)) throw new Rule("Du är redan anmäld.");
   const status = confirmedOf(gid).length < g.capacity ? "confirmed" : "waitlisted";
-  S.bookings.push({ id: uid(), game: gid, user: S.me, guest, role, status, pay: "unpaid", owes: false, attended: null, goals: 0, assists: 0, at: Date.now() });
-  if (g.organiser !== S.me) notify(g.organiser, `${guest || me().name} ${status === "confirmed" ? "anmälde sig till" : "ställde sig på väntelistan till"} ${g.title}`, "#g-" + g.code);
+  S.bookings.push({ id: uid(), game: gid, user: S.me, guest, role, status, pay: "unpaid", owes: false, attended: null, goals: 0, assists: 0, ok: g.terms || 0, at: Date.now() });
+  if (g.organiser !== S.me) notify(g.organiser, `${guest || me().name} ${planning(g) ? "är intresserad av" : status === "confirmed" ? "anmälde sig till" : "ställde sig på väntelistan till"} ${g.title}`, "#g-" + g.code);
   return status;
+}
+// One tap: accept the organiser's plan, time and price (for you and your friends).
+function accept(gid) {
+  if (!DEMO) return rpc("lk_accept", { p_game: gid });
+  const g = game(gid); bookingsOf(gid).filter((b) => b.user === S.me && active(b)).forEach((b) => (b.ok = g.terms || 0));
+}
+// "Kan inte": leave (free if the terms are new to you) and show up under Kan inte.
+function decline(gid) {
+  if (!DEMO) return rpc("lk_decline", { p_game: gid });
+  const g = game(gid); guardBan();
+  if (g.status !== "open") throw new Rule("Matchen är inställd.");
+  const mine = bookingsOf(gid).find((b) => b.user === S.me && !b.guest && active(b));
+  if (mine) leave(mine.id);
+  S.bookings = S.bookings.filter((b) => !(b.game === gid && b.user === S.me && b.status === "declined"));
+  S.bookings.push({ id: uid(), game: gid, user: S.me, guest: null, role: "field", status: "declined", pay: "unpaid", owes: false, attended: null, goals: 0, assists: 0, ok: 0, at: Date.now() });
 }
 function leave(bid) {
   if (!DEMO) return rpc("lk_leave", { p_booking: bid });
   const b = S.bookings.find((x) => x.id === bid), g = game(b.game);
   if (b.status === "waitlisted") { b.status = "cancelled"; return; }
   if (!b.guest) for (const x of bookingsOf(g.id)) if (x.user === b.user && x.guest && active(x)) x.status = "cancelled";
-  const late = g.status === "open" && Date.now() > new Date(g.starts) - g.freeCancel * H;
+  const late = g.status === "open" && Date.now() > new Date(g.starts) - g.freeCancel * H && payOpen(g) && !needsOk(b, g);
   b.status = "cancelled";
   promote(g.id);
   const refilled = confirmedOf(g.id).length >= g.capacity;
@@ -694,7 +738,14 @@ function cancelGame(g, reason) {
 function autoCancel() {
   if (!DEMO) return;
   for (const g of S.games) {
-    if (g.status !== "open" || !g.minPlayers || isPast(g)) continue;
+    if (g.status !== "open" || isPast(g) || Date.now() < new Date(g.starts) - g.freeCancel * H) continue;
+    // Players who never accepted new terms lose their spot at the cancel deadline.
+    for (const b of bookingsOf(g.id).filter((b) => active(b) && needsOk(b, g))) {
+      b.status = "removed"; b.owes = false;
+      if (!b.guest) notify(b.user, `Du godkände inte de nya villkoren för ${g.title}, så platsen gick vidare`, "#g-" + g.code);
+      promote(g.id);
+    }
+    if (!g.minPlayers || planning(g)) continue;
     if (Date.now() > new Date(g.starts) - g.freeCancel * H && confirmedOf(g.id).length < g.minPlayers) cancelGame(g, "för få anmälda");
   }
 }
@@ -768,7 +819,7 @@ let toastT;
 function toast(msg) { const t = $("#toast"); t.textContent = msg; t.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => (t.style.opacity = 0), 2800); }
 const spotsText = (n) => (n === 1 ? "1 plats kvar" : `${n} platser kvar`);
 const ui = { confirmLeave: false, guestOpen: false, confirmCancel: false, confirmRemove: null, menu: false, filter: { inout: "", level: "", when: "" }, update: null, confirmReset: false };
-const resetUi = () => Object.assign(ui, { gmenu: false, proofView: null, banFor: null, admCancel: null, confirmLeave: false, guestOpen: false, confirmCancel: false, confirmRemove: null, menu: false, confirmReset: false, venueEdit: null, confirmDel: null, grpKick: null });
+const resetUi = () => Object.assign(ui, { gmenu: false, proofView: null, banFor: null, admCancel: null, confirmLeave: false, guestOpen: false, confirmCancel: false, confirmRemove: null, menu: false, confirmReset: false, venueEdit: null, confirmDel: null, grpKick: null, pollForm: false, confirmPollDel: null, groupForm: false });
 const plink = (pid, name) => `<a href="#p-${esc(pid)}">${esc(name)}</a>`;
 
 function gameCard(g) {
@@ -777,12 +828,13 @@ function gameCard(g) {
   const mine = bookingsOf(g.id).find((b) => b.user === S.me && !b.guest && active(b));
   const grp = group(g.group);
   const badge = g.organiser === S.me ? `<span class="chip">Arrangör</span>` : mine?.status === "waitlisted" ? `<span class="chip wn">Väntelista</span>` : mine ? `<span class="chip">Anmäld</span>` : "";
-  const right = g.status === "cancelled" ? `<span class="rd">Inställd</span>` : isPast(g) ? `<span class="tiny">${g.result ? `${g.result.light}–${g.result.dark}` : "Spelad"}</span>` : g.noMax ? `<span class="${on ? "ok" : ""}">${c} anmälda</span>` : left ? `<span class="ok">${spotsText(left)}</span>` : `<span class="wn">Fullt${w ? `<br><span class="tiny">${w} på väntelistan</span>` : ""}</span>`;
-  const minNote = g.minPlayers && c < g.minPlayers && g.status === "open" && !isPast(g) ? ` · <span class="wn">${g.minPlayers - c} till behövs</span>` : "";
+  const right = g.status === "cancelled" ? `<span class="rd">Inställd</span>` : planning(g) ? `<span>${c} ${c === 1 ? "intresserad" : "intresserade"}</span>` : isPast(g) ? `<span class="tiny">${g.result ? `${g.result.light}–${g.result.dark}` : "Spelad"}</span>` : g.noMax ? `<span class="${on ? "ok" : ""}">${c} anmälda</span>` : left ? `<span class="ok">${spotsText(left)}</span>` : `<span class="wn">Fullt${w ? `<br><span class="tiny">${w} på väntelistan</span>` : ""}</span>`;
+  const minNote = g.minPlayers && !planning(g) && c < g.minPlayers && g.status === "open" && !isPast(g) ? ` · <span class="wn">${g.minPlayers - c} till behövs</span>` : "";
   return `<a class="card gc" href="#g-${esc(g.code)}">
-    <div class="date"><span>${esc(fmt({ weekday: "short" }).format(d))}</span><b>${esc(fmt({ day: "numeric" }).format(d))}</b></div>
-    <div class="mid"><h3>${esc(g.title)} ${badge} <span class="chip ${inoutOf(g) === "indoor" ? "bl" : ""}">${INOUT[inoutOf(g)]}</span>${g.visibility !== "public" ? ` <span class="chip bl" title="Syns bara för den som har länken">Privat</span>` : ""}</h3><div class="sub">${esc(kickoff(g.starts))} · ${esc(g.venue)}</div>
-    <div class="tiny">${on ? esc(sizeLabel(g)) + " · " : ""}${esc(LEVELS[g.level])} · ${priceOf(g) ? `${g.split ? "ca " : ""}${priceOf(g)} kr` : "Gratis"}${grp ? ` · ${esc(grp.name)}` : ""}${minNote}</div></div>
+    <div class="date">${g.dateTbd ? `<span>Dag</span><b>?</b>` : `<span>${esc(fmt({ weekday: "short" }).format(d))}</span><b>${esc(fmt({ day: "numeric" }).format(d))}</b>`}</div>
+    <div class="mid"><h3>${esc(g.title)} ${badge}${stageChip(g)}${planning(g) ? "" : ` <span class="chip ${inoutOf(g) === "indoor" ? "bl" : ""}">${INOUT[inoutOf(g)]}</span>`}${g.visibility !== "public" ? ` <span class="chip bl" title="Syns bara för den som har länken">Privat</span>` : ""}</h3>
+    <div class="sub">${planning(g) ? `${g.dateTbd ? "Dag ej bestämd" : "Förslag: " + esc(kickoff(g.starts))} · ${g.venue ? esc(g.venue) : "plan ej bestämd"}` : `${esc(kickoff(g.starts))} · ${esc(g.venue)}`}</div>
+    <div class="tiny">${planning(g) ? `Pris bestäms senare${grp ? ` · ${esc(grp.name)}` : ""}` : `${on ? esc(sizeLabel(g)) + " · " : ""}${esc(LEVELS[g.level])} · ${priceOf(g) ? `${g.split ? "ca " : ""}${priceOf(g)} kr` : "Gratis"}${grp ? ` · ${esc(grp.name)}` : ""}${minNote}`}</div></div>
     <div class="right">${right}</div></a>`;
 }
 
@@ -858,42 +910,51 @@ function gameView(g) {
   const maps = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent([g.venue, g.address].filter(Boolean).join(", "));
   const orgSelf = (b) => b.user === g.organiser && !b.guest;
   const blocked = priorityBlocked(g);
+  const plan = planning(g), myOk = !!myB && needsOk(myB, g);
+  const declined = declinedOf(g.id), iDeclined = !myB && declined.includes(S.me), grpMember = !!grp && isMember(grp, S.me);
+  const terms = () => `${esc(kickoff(g.starts))} · ${esc(g.venue)} · ${priceOf(g) ? `${g.split ? "ca " : ""}${priceOf(g)} kr per person` : "gratis"}`;
 
-  const payable = isOrg ? [] : [myB, ...myGuests].filter((b) => b && b.status === "confirmed" && b.pay === "unpaid");
+  const payable = isOrg || plan ? [] : [myB, ...myGuests].filter((b) => b && b.status === "confirmed" && b.pay === "unpaid");
   if (!isOrg && myLate && myLate.pay === "unpaid") payable.push(myLate);
   const due = payable.length * priceOf(g);
 
   const banners = [];
   if (cancelled) banners.push(`<div class="banner wn">Matchen är inställd. ${priceOf(g) ? "Alla som betalat får pengarna tillbaka." : ""}</div>`);
+  else if (plan) banners.push(`<div class="banner bl">Det här är en förfrågan. Säg att du är intresserad och snacka dag, plan och pris i chatten. När arrangören har bestämt allt godkänner du med ett tryck.</div>`);
   else if (!past && g.minPlayers && conf.length < g.minPlayers) banners.push(`<div class="banner wn">Behöver ${g.minPlayers - conf.length} till för att bli av. Ställs in automatiskt ${esc(kickoff(deadline.toISOString()))} om det inte fylls.</div>`);
   else if (!past && g.minPlayers) banners.push(`<div class="banner ok">${ic("check", 16)} Matchen blir av, minst ${g.minPlayers} spelare är anmälda.</div>`);
-  if (!cancelled) {
+  if (!cancelled && !plan) {
     const pr = g.proof, canUp = (isOrg || isSiteAdmin()) && !past;
     const upBtn = (label) => `<label class="btn sm" style="cursor:pointer">${label}<input type="file" id="proofFile" accept="image/*,application/pdf" hidden></label>`;
     if (pr) banners.push(`<div class="banner ok" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="flex:1">${ic("check", 16)} Planen är bokad. Bokningsbekräftelse uppladdad ${esc(ago(pr.at))}${g.proofVerified ? ` · <span class="chip bl">Verifierad av admin</span>` : ""}</span>
       <button class="btn sm" data-a="viewProof">${ui.proofView ? "Dölj" : "Visa"}</button>${canUp ? upBtn("Byt") : ""}${isSiteAdmin() && !g.proofVerified ? `<button class="btn sm p" data-a="verifyProof">Verifiera</button>` : ""}</div>
       ${ui.proofView ? (ui.proofView.type === "application/pdf" ? `<a class="btn" href="${esc(ui.proofView.url)}" target="_blank" rel="noreferrer">Öppna PDF: ${esc(pr.name)}</a>` : `<img src="${esc(ui.proofView.url)}" alt="Bokningsbekräftelse" style="max-width:100%;border-radius:12px;border:1px solid var(--line)">`) : ""}`);
-    else if (canUp) banners.push(`<div class="banner bl" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="flex:1">Ladda upp bokningsbekräftelsen för planen (bild eller PDF), så ser spelarna att matchen är på riktigt.</span>${upBtn("Ladda upp")}</div>`);
-    else if (!past) banners.push(`<div class="tiny">Arrangören har inte laddat upp någon bokningsbekräftelse än.</div>`);
+    else if (canUp) banners.push(`<div class="banner bl" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="flex:1">${g.stage ? "När du har bokat planen: ladda upp bokningsbekräftelsen (bild eller PDF). Då blir matchen Bokad och spelarna kan swisha." : "Ladda upp bokningsbekräftelsen för planen (bild eller PDF), så ser spelarna att matchen är på riktigt."}</span>${upBtn("Ladda upp")}</div>`);
+    else if (!past) banners.push(`<div class="tiny">${g.stage ? "Arrangören har inte bokat planen än. Du betalar först när bokningsbekräftelsen är uppladdad." : "Arrangören har inte laddat upp någon bokningsbekräftelse än."}</div>`);
   }
   if (blocked && !past && !cancelled) banners.push(`<div class="banner bl">Medlemmar i ${esc(grp.name)} har förtur. Öppnar för alla ${esc(kickoff(blocked))}.</div>`);
 
   let joinHtml = "";
   if (!cancelled && !started) {
     if (!myB) {
-      const gkBtn = `<button class="btn w" data-a="joinGk" ${blocked ? "disabled" : ""}>${fLeft ? "Anmäl mig som målvakt" : "Väntelista som målvakt"}</button>`;
-      joinHtml = `<section class="card stack"><button class="btn ${fLeft ? "p" : ""} w big" data-a="join" ${blocked ? "disabled" : ""}>${fLeft ? "Anmäl mig" : "Ställ mig på väntelistan"}</button>${gkBtn}
-        ${fLeft ? "" : `<p class="tiny" style="text-align:center;margin:0">Du flyttas upp automatiskt när någon avbokar och får en avisering.</p>`}</section>`;
+      const gkBtn = plan ? "" : `<button class="btn w" data-a="joinGk" ${blocked ? "disabled" : ""}>${fLeft ? "Anmäl mig som målvakt" : "Väntelista som målvakt"}</button>`;
+      const noBtn = (grpMember || plan) && !iDeclined ? `<button class="btn w" data-a="decline">Kan inte</button>` : "";
+      joinHtml = `<section class="card stack">${iDeclined ? `<p class="sub" style="margin:0">Du har svarat att du inte kan. Ändrat dig? Anmäl dig här.</p>` : ""}<button class="btn ${fLeft ? "p" : ""} w big" data-a="join" ${blocked ? "disabled" : ""}>${plan ? "Jag är intresserad" : fLeft ? "Jag kan, anmäl mig" : "Ställ mig på väntelistan"}</button>${gkBtn}${noBtn}
+        ${fLeft || plan ? "" : `<p class="tiny" style="text-align:center;margin:0">Du flyttas upp automatiskt när någon avbokar och får en avisering.</p>`}</section>`;
+    } else if (myOk) {
+      joinHtml = `<section class="card stack" style="border:2px solid var(--g)"><h2 style="margin:0">Arrangören har bestämt</h2><p style="margin:0;font-weight:600">${terms()}</p>
+        <div class="inline"><button class="btn p big" data-a="accept" style="flex:1">${ic("check", 18)}Godkänn</button><button class="btn big" data-a="decline" style="flex:1">Kan inte</button></div>
+        <p class="tiny" style="margin:0">Svara senast ${esc(kickoff(deadline.toISOString()))}, annars går platsen vidare. Säger du Kan inte kostar det inget.</p></section>`;
     } else {
       const inGame = myB.status === "confirmed";
       const pos = wait.filter((b) => b.role === myB.role).findIndex((b) => b.id === myB.id) + 1;
       joinHtml = `<section class="card stack">
         <div class="status"><span class="tick" style="background:${inGame ? "#d8f3e2;color:#146442" : "#fef3c7;color:#92400e"}">${inGame ? ic("check", 22) : pos}</span>
-          <div><b>${inGame ? `Du är med${myB.role === "gk" ? " som målvakt" : ""}!` : `Du är nummer ${pos} på väntelistan`}</b>${inGame ? `<div class="tiny">Du får en påminnelse 24 och 2 timmar innan.</div>` : `<div class="tiny">Du flyttas upp automatiskt när någon avbokar.</div>`}</div></div>
+          <div><b>${plan ? "Du är intresserad" : inGame ? `Du är med${myB.role === "gk" ? " som målvakt" : ""}!` : `Du är nummer ${pos} på väntelistan`}</b>${plan ? `<div class="tiny">Du får en avisering när arrangören har bestämt dag, plan och pris.</div>` : inGame ? `<div class="tiny">Du får en påminnelse 24 och 2 timmar innan.</div>` : `<div class="tiny">Du flyttas upp automatiskt när någon avbokar.</div>`}</div></div>
         ${myGuests.map((x) => `<div class="row" style="border:0;background:var(--soft);border-radius:10px;padding:8px 12px">${esc(x.guest)} ${x.status === "waitlisted" ? `<span class="chip wn">Väntelista</span>` : `<span class="tiny">din kompis</span>`}<span style="flex:1"></span><button class="x" data-a="leave" data-id="${x.id}" aria-label="Ta bort ${esc(x.guest)}">${ic("x", 16)}</button></div>`).join("")}
         ${ui.guestOpen ? `<form class="inline" data-f="guest"><input id="guestName" maxlength="60" required placeholder="Kompisens namn" autocomplete="off"><button class="btn p">Lägg till</button></form>`
           : myGuests.length < 3 ? `<button class="btn" data-a="guestOpen">+ Ta med en kompis</button>` : ""}
-        <div class="inline"><button class="btn" data-a="ics" style="flex:1">Lägg till i kalendern</button><a class="btn" href="${maps}" target="_blank" rel="noreferrer" style="flex:1">Vägbeskrivning</a></div>
+        ${plan ? "" : `<div class="inline"><button class="btn" data-a="ics" style="flex:1">Lägg till i kalendern</button><a class="btn" href="${maps}" target="_blank" rel="noreferrer" style="flex:1">Vägbeskrivning</a></div>`}
         ${ui.confirmLeave ? `<div class="warnbox">${inGame && isLate ? (g.refund === "none" ? "Du är inom avbokningsfönstret och betalar din del även om någon tar platsen." : "Du är inom avbokningsfönstret. Om ingen tar din plats betalar du ändå din del.") : "Säker? Avbokningen går inte att ångra."}
             <div class="inline" style="margin-top:10px"><button class="btn dd" data-a="leave" data-id="${myB.id}">Avboka</button><button class="btn" data-a="noLeave">Behåll platsen</button></div></div>`
           : ""}
@@ -902,7 +963,8 @@ function gameView(g) {
   }
 
   let pay = "";
-  if (due > 0 && !cancelled) {
+  if (due > 0 && !cancelled && !myOk && !payOpen(g)) pay = `<section class="card"><h2>Betala</h2><p class="sub" style="margin:0">Du betalar ${due} kr${g.split ? " (ungefär)" : ""} när arrangören har bokat planen. Då dyker Swish-knappen upp här och du får en avisering.</p></section>`;
+  else if (due > 0 && !cancelled && !myOk) {
     if (!g.swish && !DEMO && isGuest()) pay = `<section class="card"><h2>Betala</h2><p class="sub">Arrangörens Swish-nummer visas bara för spelare som loggat in med Google.</p><button class="btn p" data-a="linkGoogle">Logga in med Google</button></section>`;
     else if (!g.swish) pay = `<section class="card"><h2>Betala</h2><p class="sub" style="margin:0">Arrangören har inte lagt in ett Swish-nummer. Fråga i chatten hur du betalar.</p></section>`;
     else {
@@ -921,7 +983,7 @@ function gameView(g) {
   const lv = (b) => (b.guest ? 2.5 : levelOf(player(b.user)));
   const avg = (a) => (a.length ? a.reduce((s, b) => s + lv(b), 0) / a.length : 0);
   const teamBox = (arr, cls, label, score) => `<div class="team ${cls}"><h3><span>${label}</span><span>${score ?? `snitt: ${levelName(avg(arr))}`}</span></h3>${arr.map((b) => `<div class="pl">${avatar(nameOf(b), "s")}${esc(nameOf(b))}${b.role === "gk" ? ` <span class="chip bl">MV</span>` : ""}${past && b.goals ? ` <span style="opacity:.75">${b.goals} mål</span>` : ""}</div>`).join("")}</div>`;
-  if (!cancelled && (t || (isOrg && conf.length >= 4 && !past))) {
+  if (!cancelled && !plan && (t || (isOrg && conf.length >= 4 && !past))) {
     teams = `<section class="card"><h2>Lag</h2>${t ? `<div class="teams">${teamBox(t.light, "l", "Ljus", g.result?.light)}${teamBox(t.dark, "dk", "Mörk", g.result?.dark)}</div>` : `<p class="sub" style="margin:0 0 10px">Inga lag än.</p>`}
       ${isOrg && !past ? `<div class="inline" style="margin-top:10px"><button class="btn ${t ? "" : "p"}" data-a="balance">${t ? "Dela upp igen" : "Dela upp lag efter nivå"}</button>${t ? `<button class="btn" data-a="shuffle">Blanda om</button>` : ""}</div><p class="tiny" style="margin:8px 0 0">Lagen balanseras efter spelarnas nivå, och målvakterna delas upp en per lag.</p>` : ""}</section>`;
   }
@@ -939,18 +1001,32 @@ function gameView(g) {
     return `<div class="row"><span class="num">${i + 1}</span>${avatar(nameOf(b))}<div class="nm"><div>${b.guest ? esc(b.guest) : plink(b.user, nameOf(b))}${b.role === "gk" ? ` <span class="chip bl">Målvakt</span>` : ""}${b.user === S.me && !b.guest ? ` <span class="tiny">(du)</span>` : ""}</div><div class="tiny">${info}</div></div>${b.guest ? "" : lvlDots(lv(b))}${ctl}</div>`;
   };
 
+  const okList = conf.filter((b) => !needsOk(b, g)), pendList = conf.filter((b) => needsOk(b, g));
+  // Group games: who said no and who hasn't answered, so the gang knows whom to nudge.
+  let answers = "";
+  if (grp && !past && !cancelled) {
+    const said = new Set([...all.filter((b) => active(b)).map((b) => b.user), ...declined]);
+    const quiet = grp.members.filter((m) => !said.has(m.user)).map((m) => player(m.user)?.name).filter(Boolean);
+    const names = (ids) => ids.map((u) => esc(player(u)?.name || "?")).join(", ");
+    answers = `${declined.length ? `<p class="tiny" style="margin:12px 0 0"><b>Kan inte:</b> ${names(declined)}</p>` : ""}${quiet.length ? `<p class="tiny" style="margin:6px 0 0"><b>Inte svarat:</b> ${quiet.map(esc).join(", ")}</p>` : ""}`;
+  }
   const lateCancels = all.filter((b) => b.status === "cancelled" && b.owes);
   const payers = [...conf, ...lateCancels].filter((b) => !orgSelf(b));
   const paidN = payers.filter((b) => b.pay === "paid").length, expN = payers.filter((b) => b.pay !== "waived").length;
   const refunds = all.filter((b) => b.pay === "paid" && (cancelled || (["cancelled", "removed"].includes(b.status) && !b.owes)));
 
-  const orgPanel = !isOrg || past ? "" : `<section class="card org"><h2>Arrangörsverktyg</h2>
+  const pinForm = `<form class="inline" data-f="pin" style="margin-top:14px"><input id="pinBody" maxlength="200" placeholder="Viktigt till alla, t.ex. Vi är på plan 3"><button class="btn">Skicka</button></form>`;
+  const okN = conf.filter((b) => b.user !== g.organiser && !needsOk(b, g)).length, othersN = conf.filter((b) => b.user !== g.organiser).length;
+  const orgPanel = !isOrg || past ? "" : plan && !cancelled ? `<section class="card org"><h2>Arrangörsverktyg</h2>
+    <p class="sub" style="margin:0 0 12px">När ni är överens i chatten fyller du i dag, plan och pris. Alla intresserade får en avisering och godkänner med ett tryck.</p>
+    <a class="btn p big w" href="#edit-${esc(g.code)}">Bestäm dag, plan och pris</a>${pinForm}</section>` : `<section class="card org"><h2>Arrangörsverktyg</h2>
+    ${g.terms && othersN && !cancelled ? `<p class="sub" style="margin:0 0 10px">${okN} av ${othersN} har godkänt dag, plan och pris.${okN < othersN ? " De som inte svarat släpps 24 timmar före avspark." : ""}</p>` : ""}
     ${priceOf(g) && !expN ? `<p class="sub" style="margin:0">Ingen har något att betala än. Du har redan betalat planen, så din del är betald. Här syns betalningarna när andra anmäler sig.</p>` : ""}
     ${priceOf(g) && expN ? `<div style="display:flex;justify-content:space-between;font-size:15px"><span>Inbetalt ${paidN * priceOf(g)} av ${expN * priceOf(g)} kr</span><span class="tiny">${paidN}/${expN}</span></div><div class="prog"><i style="width:${expN ? (paidN / expN) * 100 : 0}%"></i></div>
       <div class="inline" style="margin-top:10px"><button class="btn sm" data-a="remind">Påminn de som inte betalat</button></div>` : ""}
     ${lateCancels.length ? `<h3>Sena avbokningar som ska betala</h3><ul class="due">${lateCancels.map((b) => `<li>${esc(nameOf(b))}<button class="pill ${b.pay === "paid" ? "on" : ""}" data-a="pay" data-id="${b.id}">${b.pay === "paid" ? ic("check", 14) + "Betald" : "Ej betald"}</button></li>`).join("")}</ul>` : ""}
     ${refunds.length ? `<h3>Ska få pengarna tillbaka</h3><ul class="due">${refunds.map((b) => `<li style="background:var(--soft)">${esc(nameOf(b))} · ${priceOf(g)} kr<button class="pill" data-a="refund" data-id="${b.id}">Återbetald</button></li>`).join("")}</ul>` : ""}
-    ${cancelled ? "" : `<form class="inline" data-f="pin" style="margin-top:14px"><input id="pinBody" maxlength="200" placeholder="Viktigt till alla, t.ex. Vi är på plan 3"><button class="btn">Skicka</button></form>
+    ${cancelled ? "" : `${pinForm}
       <label for="cap" style="display:block;font-weight:700;font-size:14px;margin:14px 0 6px">Max antal spelare</label>
       <div class="inline"><input id="cap" type="number" min="2" max="40" value="${g.noMax ? "" : g.capacity}" placeholder="Inget" style="flex:0 0 96px;width:96px"><button class="btn" data-a="cap">Spara</button></div>`}
   </section>`;
@@ -989,27 +1065,30 @@ function gameView(g) {
   const hacts = !mItems.length ? "" : `<div class="hacts"><button class="ibtn" data-a="gmenu" aria-label="Fler val" aria-expanded="${!!ui.gmenu}">${ic("more", 20)}</button><div class="menu ${ui.gmenu ? "open" : ""}">${mItems.join("")}</div></div>`;
   return `<a class="back" href="${grp ? "#grp-" + grp.code : "#"}">${ic("left")} ${grp ? esc(grp.name) : "Alla matcher"}</a>
   <section class="card top"><div class="head ${hacts ? "acts" : ""}">${hacts}
-    <div class="meta">${esc(INOUT[inoutOf(g)])} · ${esc(SURFACES[g.surface])} · ${esc(LEVELS[g.level])} · ${g.duration} min${g.series ? " · Varje vecka" : ""}${g.visibility !== "public" ? " · Privat, bara via länk" : ""}</div>
-    <h1 style="margin-top:4px">${esc(g.title)}</h1>
-    <p>${esc(kickoff(g.starts))}–${esc(time(end))}</p>
+    <div class="meta">${plan ? `Förfrågan${g.visibility !== "public" ? " · Privat, bara via länk" : ""}` : `${esc(INOUT[inoutOf(g)])} · ${esc(SURFACES[g.surface])} · ${esc(LEVELS[g.level])} · ${g.duration} min${g.series ? " · Varje vecka" : ""}${g.visibility !== "public" ? " · Privat, bara via länk" : ""}`}</div>
+    <h1 style="margin-top:4px">${esc(g.title)}${stageChip(g)}</h1>
+    ${plan ? `<p>${g.dateTbd ? "Dag ej bestämd" : "Förslag: " + esc(kickoff(g.starts))}</p><p>${g.venue ? esc(g.venue) : "Plan ej bestämd"}</p></div>
+    <div class="stats"><div><b>${conf.length}</b><span class="tiny">${conf.length === 1 ? "intresserad" : "intresserade"}</span></div><div><b>?</b><span class="tiny">pris bestäms<br>senare</span></div></div>` : `<p>${esc(kickoff(g.starts))}–${esc(time(end))}</p>
     <p>${esc(g.venue)}${g.address ? ", " + esc(g.address) : ""} · <a href="${maps}" target="_blank" rel="noreferrer">Karta</a></p></div>
     <div class="stats"><div><b>${priceOf(g) ? `${priceOf(g)} kr` : "Gratis"}</b><span class="tiny">${priceOf(g) ? priceNote(g) : ""}${g.pitchCost ? `<br>Plan ${g.pitchCost} kr` : ""}</span></div>
       <div><b class="${conf.length >= Math.max(g.minPlayers || 0, 2) ? "ok" : "wn"}">${conf.length}${g.noMax ? "" : "/" + g.capacity}</b><span class="tiny">${past ? "spelade" : esc(sizeLabel(g))}<br>${past ? "" : g.noMax ? "inget max" : left ? spotsText(left) : "Fullt"}${wait.length && !past ? `<br>${wait.length} väntar` : ""}</span></div>
       <div><b>${Math.max(g.minPlayers || 0, 2)}</b><span class="tiny">minst för att bli av</span></div></div>
-    <div class="fill"><i style="width:${Math.min(100, (conf.length / (g.noMax ? Math.max(g.minPlayers || 2, conf.length) : g.capacity)) * 100)}%"></i></div>
+    <div class="fill"><i style="width:${Math.min(100, (conf.length / (g.noMax ? Math.max(g.minPlayers || 2, conf.length) : g.capacity)) * 100)}%"></i></div>`}
     <div class="body"><div class="status" style="gap:8px;flex-wrap:wrap">${avatar(org.name, "s")}<span class="sub">Arrangör:</span><b>${plink(org.id, org.name)}</b>${grp ? `<span class="sub">i</span><a href="#grp-${grp.code}" style="font-weight:700">${esc(grp.name)}</a>` : ""}${org.email && !isOrg ? `<a class="sub" href="mailto:${esc(org.email)}" style="text-decoration:underline">${esc(org.email)}</a>` : ""}</div>
       ${g.notes ? `<p style="margin:0;white-space:pre-line">${esc(g.notes)}</p>` : ""}${banners.join("")}</div></section>
   ${joinHtml}${pay}${after}${teams}
-  <section class="card"><h2>Spelare <span class="tiny">(${conf.length})</span></h2>
-    ${conf.length ? conf.map((b, i) => row(b, i, true)).join("") : `<p class="sub" style="margin:0">Inga anmälda än. Bli först!</p>`}
+  <section class="card"><h2>${plan ? "Intresserade" : "Spelare"} <span class="tiny">(${okList.length})</span></h2>
+    ${okList.length ? okList.map((b, i) => row(b, i, true)).join("") : `<p class="sub" style="margin:0">${plan ? "Ingen har svarat än." : "Inga anmälda än. Bli först!"}</p>`}
+    ${pendList.length && !past ? `<h2 style="margin-top:16px">Har inte godkänt än <span class="tiny">(${pendList.length})</span></h2>${pendList.map((b, i) => row(b, i, false)).join("")}` : ""}
+    ${answers}
     ${wait.length && !past ? `<h2 style="margin-top:16px">Väntelista <span class="tiny">(${wait.length})</span></h2>${wait.map((b, i) => row(b, i, false)).join("")}` : ""}</section>
   ${orgPanel}
-  <section class="card"><h2>Regler</h2>
+  ${plan ? "" : `<section class="card"><h2>Regler</h2>
     <div class="stack" style="gap:8px;font-size:15px">
     <div><b>Avbokning.</b> ${g.freeCancel ? `Gratis till ${esc(kickoff(deadline.toISOString()))} (${g.freeCancel} h innan).` : "Gratis fram till avspark."}${priceOf(g) ? ` Avbokar du senare betalar du din del${g.refund === "none" ? "." : ", om ingen från väntelistan tar platsen."}` : ""}</div>
     ${priceOf(g) ? `<div><b>Återbetalning.</b> ${REFUND[g.refund]}</div>` : ""}
     ${g.minPlayers ? `<div><b>Minst ${g.minPlayers} spelare.</b> Annars ställs matchen in automatiskt vid avbokningsgränsen och ingen betalar.</div>` : ""}
-    <div><b>No-show.</b> Kommer du inte utan att avboka sjunker din pålitlighet. Under 70 % måste du betala i förväg.</div></div></section>
+    <div><b>No-show.</b> Kommer du inte utan att avboka sjunker din pålitlighet. Under 70 % måste du betala i förväg.</div></div></section>`}
   <section class="card"><h2>Dela matchen</h2><div class="inline">
     <button class="btn" data-a="copyLink">Kopiera länk</button><button class="btn" data-a="copyPost">Kopiera forumtext</button>${!myB ? `<button class="btn" data-a="ics">Lägg till i kalendern</button>` : ""}</div></section>
   ${chat}`;
@@ -1022,11 +1101,44 @@ function chatBody(msgs, form) {
 
 function groupsView() {
   const mineG = S.groups.filter((g) => isMember(g, S.me)), others = S.groups.filter((g) => !isMember(g, S.me));
-  const card = (g) => `<a class="card gc" href="#grp-${g.code}"><div class="date" style="display:grid;place-items:center;font-weight:800;font-size:18px">${esc(initials(g.name))}</div><div class="mid"><h3>${esc(g.name)}</h3><div class="sub">${esc(g.desc)}</div><div class="tiny">${g.members.length} medlemmar</div></div>${isAdmin(g, S.me) ? `<span class="chip">Admin</span>` : ""}</a>`;
-  return `<h1>Grupper</h1><p class="sub" style="margin:-6px 0 0">Gänget du spelar med. Medlemmar får förtur till gruppens matcher och en egen chatt.</p>
+  const card = (g) => `<a class="card gc" href="#grp-${g.code}"><div class="date" style="display:grid;place-items:center;font-weight:800;font-size:18px">${esc(initials(g.name))}</div><div class="mid"><h3>${esc(g.name)}</h3><div class="sub">${esc(g.desc)}</div><div class="tiny">${g.members.length} medlemmar</div></div>${isAdmin(g, S.me) ? `<span class="chip ${(g.pending || []).length ? "wn" : ""}">${(g.pending || []).length ? `${g.pending.length} vill gå med` : "Admin"}</span>` : (g.pending || []).includes(S.me) ? `<span class="chip wn">Förfrågan skickad</span>` : ""}</a>`;
+  return `<h1>Grupper</h1><p class="sub" style="margin:-6px 0 0">Gänget du spelar med. Medlemmar får förtur till gruppens matcher och en egen chatt. Gruppens admins godkänner nya medlemmar.</p>
+  ${!DEMO && isGuest() ? "" : ui.groupForm ? `<section class="card"><h2>Skapa en grupp</h2><form data-f="newGroup" class="stack"><input id="ngName" required maxlength="60" placeholder="Gruppens namn, t.ex. Onsdagsgänget"><input id="ngDesc" maxlength="200" placeholder="Kort beskrivning"><div class="inline"><button class="btn p">Skapa grupp</button><button type="button" class="btn" data-a="groupFormClose">Avbryt</button></div></form></section>`
+    : `<button class="btn p w" data-a="groupFormOpen">${ic("plus", 18)} Skapa grupp</button>`}
   ${mineG.length ? `<h2 style="margin:6px 0 0">Mina grupper</h2><div class="list">${mineG.map(card).join("")}</div>` : ""}
   ${others.length ? `<h2 style="margin:6px 0 0">Andra grupper</h2><div class="list">${others.map(card).join("")}</div>` : ""}
-  ${!DEMO && isGuest() ? "" : `<section class="card"><h2>Skapa en grupp</h2><form data-f="newGroup" class="stack"><input id="ngName" required maxlength="60" placeholder="Gruppens namn, t.ex. Onsdagsgänget"><input id="ngDesc" maxlength="200" placeholder="Kort beskrivning"><button class="btn p">Skapa grupp</button></form></section>`}`;
+  ${mineG.length || others.length ? "" : `<p class="card sub" style="margin:0">Inga grupper än.</p>`}`;
+}
+
+// ---------- date polls (1.15) ----------
+const ANS = { yes: "Kan", maybe: "Kanske", no: "Kan inte" };
+const pollScore = (p, i) => { const v = S.votes.filter((x) => x.poll === p.id && x.opt === i); return { yes: v.filter((x) => x.answer === "yes"), maybe: v.filter((x) => x.answer === "maybe"), no: v.filter((x) => x.answer === "no") }; };
+function pollCard(p, grp, member, admin) {
+  const voters = new Set(S.votes.filter((x) => x.poll === p.id).map((x) => x.user));
+  const scores = p.options.map((_, i) => pollScore(p, i)), pts = scores.map((c) => c.yes.length * 2 + c.maybe.length);
+  const best = Math.max(...pts), canManage = p.by === S.me || admin || isSiteAdmin(), made = p.gameId && game(p.gameId);
+  const opt = (iso, i) => {
+    const c = scores[i], mine = S.votes.find((x) => x.poll === p.id && x.opt === i && x.user === S.me)?.answer;
+    const who = [...c.yes.map((x) => player(x.user)?.name), ...c.maybe.map((x) => (player(x.user)?.name || "?") + " (kanske)")].filter(Boolean);
+    return `<div class="popt ${best > 0 && pts[i] === best ? "top" : ""}"><div class="pday"><b>${esc(fmt({ weekday: "short", day: "numeric", month: "short" }).format(new Date(iso)))}</b><span class="tiny">kl ${esc(time(iso))}</span></div>
+      <div class="pmid"><div><span class="ok">${c.yes.length} kan</span>${c.maybe.length ? ` · ${c.maybe.length} kanske` : ""}${c.no.length ? ` · <span class="tiny">${c.no.length} kan inte</span>` : ""}${best > 0 && pts[i] === best ? ` <span class="chip">Bäst</span>` : ""}</div>${who.length ? `<div class="tiny">${who.map(esc).join(", ")}</div>` : ""}
+      ${member && !p.closed ? `<div class="seg">${Object.entries(ANS).map(([k, l]) => `<button class="${mine === k ? "on " + k : ""}" data-a="vote" data-id="${p.id}" data-opt="${i}" data-ans="${k}" aria-pressed="${mine === k}">${l}</button>`).join("")}</div>` : ""}
+      ${admin && !p.closed ? `<button class="btn sm ${best > 0 && pts[i] === best ? "p" : ""}" data-a="pollGame" data-id="${p.id}" data-opt="${i}" style="margin-top:8px">Skapa match den här dagen</button>` : ""}</div></div>`;
+  };
+  return `<section class="card poll"><div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1"><h2 style="margin:0">${esc(p.title || "Vilken dag kan ni?")}</h2>
+    <div class="tiny">${esc(player(p.by)?.name || "?")} frågar · ${voters.size} av ${grp.members.length} har svarat${p.closed ? " · Avslutad" : ""}</div></div>
+    ${canManage ? (ui.confirmPollDel === p.id ? `<button class="btn sm dd" data-a="pollDel" data-id="${p.id}">Ta bort?</button>` : `<button class="x" data-a="pollDelAsk" data-id="${p.id}" aria-label="Ta bort omröstningen">${ic("x", 16)}</button>`) : ""}</div>
+    ${made ? `<a class="banner ok" href="#g-${made.code}" style="display:block;text-decoration:none;margin-top:10px">${ic("check", 16)} Det blev match: ${esc(made.title)} ${esc(kickoff(made.starts))} ${ic("right", 14)}</a>` : ""}
+    <div class="popts">${p.options.map(opt).join("")}</div>
+    ${!admin && member && !p.closed ? `<p class="tiny" style="margin:8px 0 0">En gruppadmin skapar matchen när ni har hittat en dag.</p>` : ""}
+    ${canManage && !p.closed && !made ? `<button class="btn sm" data-a="pollClose" data-id="${p.id}" style="margin-top:10px">Avsluta omröstningen</button>` : ""}</section>`;
+}
+function pollForm() {
+  const day = (i) => { const t = new Date(Date.now() + (i + 2) * D); return fmt({ year: "numeric", month: "2-digit", day: "2-digit" }).format(t); };
+  return `<section class="card"><h2>Hitta en dag</h2><form data-f="poll" class="stack"><input id="plTitle" maxlength="80" placeholder="Fråga, t.ex. Fotboll nästa vecka?">
+    ${[0, 1, 2, 3].map((i) => `<div class="inline"><input type="date" id="plD${i}" ${i < 2 ? `value="${day(i)}"` : ""} aria-label="Dag ${i + 1}" style="flex:1"><input type="time" id="plT${i}" value="19:00" aria-label="Tid ${i + 1}" style="flex:0 0 110px;width:110px"></div>`).join("")}
+    <p class="tiny" style="margin:0">Fyll i två till fyra dagar. Alla i gruppen får en avisering och svarar Kan, Kanske eller Kan inte.</p>
+    <div class="inline"><button class="btn p">Starta omröstning</button><button type="button" class="btn" data-a="pollFormClose">Avbryt</button></div></form></section>`;
 }
 
 function groupView(grp) {
@@ -1039,15 +1151,19 @@ function groupView(grp) {
   const top = Object.entries(tally).sort((a, b) => b[1].goals - a[1].goals || b[1].games - a[1].games).slice(0, 6);
   const maxG = Math.max(1, ...top.map(([, t]) => t.goals));
   const msgs = S.messages.filter((m) => m.group === grp.id).sort((a, b) => a.at - b.at);
+  // Open polls, and closed ones for a week so everybody sees the outcome.
+  const polls = S.polls.filter((p) => p.group === grp.id && (p.closed ? Date.now() - p.at < 7 * D : p.options.some((o) => new Date(o) > Date.now() - D))).sort((a, b) => b.at - a.at);
   const members = [...grp.members].sort((a, b) => (a.role === "admin" ? -1 : 1) - (b.role === "admin" ? -1 : 1));
   return `<a class="back" href="#groups">${ic("left")} Grupper</a>
   <section class="card top"><div class="head"><div class="meta">Grupp · ${grp.members.length} medlemmar</div><h1 style="margin-top:4px">${esc(grp.name)}</h1><p>${esc(grp.desc)}</p></div>
-    <div class="body"><div class="inline">${member ? `<span class="chip">${admin ? "Du är admin" : "Du är medlem"}</span><button class="btn sm" data-a="invite">Kopiera inbjudningslänk</button>${admin ? `<button class="btn sm p" data-a="newInGroup" data-id="${grp.id}">Ny gruppmatch</button>` : ""}<span style="flex:1"></span><button class="btn sm d" data-a="leaveGroup" data-id="${grp.id}">Lämna</button>` : `<button class="btn p" data-a="joinGroup" data-id="${grp.id}">Gå med i gruppen</button>`}</div>
+    <div class="body"><div class="inline">${member ? `<span class="chip">${admin ? "Du är admin" : "Du är medlem"}</span><button class="btn sm" data-a="invite">Kopiera inbjudningslänk</button>${admin ? `<button class="btn sm p" data-a="newInGroup" data-id="${grp.id}">Ny gruppmatch</button>` : ""}<span style="flex:1"></span><button class="btn sm d" data-a="leaveGroup" data-id="${grp.id}">Lämna</button>` : (grp.pending || []).includes(S.me) ? `<span class="chip wn">Förfrågan skickad</span><button class="btn sm" data-a="unaskGroup" data-id="${grp.id}">Ångra</button>` : `<button class="btn p" data-a="joinGroup" data-id="${grp.id}">Be om att gå med</button>`}</div>
     <p class="tiny" style="margin:0">Medlemmar kan anmäla sig ${grp.priorityHours} timmar innan matcherna öppnar för alla.</p></div></section>
+  ${member ? `${polls.map((p) => pollCard(p, grp, member, admin)).join("")}${ui.pollForm ? pollForm() : `<button class="btn w" data-a="pollFormOpen">${ic("calendar", 18)} Hitta en dag som passar alla</button>`}` : ""}
   <h2 style="margin:6px 0 0">Kommande matcher</h2>
   ${upcoming.length ? `<div class="list">${upcoming.map(gameCard).join("")}</div>` : `<p class="card sub" style="margin:0">Inga matcher planerade.</p>`}
   ${top.length ? `<section class="card"><h2>Skytteliga</h2><div class="bars">${top.map(([u, t]) => `<div class="b"><a href="#p-${u}" style="text-decoration:none;font-weight:600">${esc(player(u).name)}</a><div class="t"><i style="width:${(t.goals / maxG) * 100}%"></i></div><span class="tiny" style="text-align:right">${t.goals} mål</span></div>`).join("")}</div>
     <p class="tiny" style="margin:8px 0 0">${played.length} spelade matcher i gruppen.</p></section>` : ""}
+  ${(admin || isSiteAdmin()) && (grp.pending || []).length ? `<section class="card" style="border:2px solid var(--g)"><h2>Vill gå med <span class="tiny">(${grp.pending.length})</span></h2>${grp.pending.map((u) => { const p = player(u); return `<div class="row" style="flex-wrap:wrap">${avatar(p?.name || "?")}<div class="nm"><div>${p ? plink(p.id, p.name) : "?"}</div><div class="tiny">${esc(POSITIONS[p?.position] || "")}</div></div>${p ? lvlDots(levelOf(p)) : ""}<div class="inline" style="gap:6px;flex-basis:100%;justify-content:flex-end"><button class="btn sm p" data-a="grpLetIn" data-id="${u}">Släpp in</button><button class="btn sm d" data-a="grpSayNo" data-id="${u}">Neka</button></div></div>`; }).join("")}</section>` : ""}
   <section class="card"><h2>Medlemmar</h2>${members.map((m) => { const p = player(m.user); if (!p) return "";
     const creator = m.user === grp.createdBy, canManage = (admin || isSiteAdmin()) && m.user !== S.me && (!creator || isSiteAdmin());
     const tools = !canManage ? "" : ui.grpKick === m.user ? `<button class="btn sm dd" data-a="grpKick" data-id="${m.user}">Ta bort?</button><button class="btn sm" data-a="grpKickNo">Avbryt</button>`
@@ -1060,29 +1176,34 @@ function groupView(grp) {
 function newView(g = null) {
   // Same form for a new game and for editing one (g).
   const ymd = (iso) => fmt({ year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso));
-  const d = g ? ymd(g.starts) : ymd(Date.now() + 2 * D), hm = g ? time(g.starts) : "19:00";
+  const pf = !g && ui.prefill; // from a group date poll
+  const d = g && !g.dateTbd ? ymd(g.starts) : pf ? ymd(pf.starts) : ymd(Date.now() + 2 * D), hm = g && !planning(g) ? time(g.starts) : pf ? time(pf.starts) : "19:00";
   const pre = !g && prefillVenue; prefillVenue = null;
-  const v = (k, def) => esc(g ? g[k] ?? def : pre && k === "venue" ? pre.name : pre && k === "address" ? pre.place : def);
+  const v = (k, def) => esc(g ? g[k] ?? def : pre && k === "venue" ? pre.name : pre && k === "address" ? pre.place : pf && k === "title" ? pf.title : def);
+  const decide = g && planning(g);
   const opts = (o, sel) => Object.entries(o).map(([v, l]) => `<option value="${v}" ${v === sel ? "selected" : ""}>${l}</option>`).join("");
   const adminGroups = S.groups.filter((g) => isAdmin(g, S.me));
-  return `<a class="back" href="${g ? "#g-" + g.code : "#"}">${ic("left")} Tillbaka</a><section class="card"><h1 style="font-size:26px">${g ? "Redigera match" : "Ny match"}</h1>
+  return `<a class="back" href="${g ? "#g-" + g.code : "#"}">${ic("left")} Tillbaka</a><section class="card"><h1 style="font-size:26px">${decide ? "Bestäm dag, plan och pris" : g ? "Redigera match" : "Ny match"}</h1>
+  ${decide ? `<p class="sub" style="margin:6px 0 0">Alla som är intresserade får en avisering och godkänner med ett tryck.</p>` : ""}
   <form data-f="${g ? "edit" : "new"}" class="stack" style="margin-top:14px">
-    <label class="f">Rubrik<input id="nTitle" required maxlength="80" value="${v("title", "")}" placeholder="Tisdagsfotboll"></label>
+    ${g || pf ? "" : `<div class="f">Vad vet du redan?<div class="radio"><label><input type="radio" name="mode" id="nFull" checked><span><b>Allt är klart</b><br><span class="tiny">Plan, tid och pris är bestämda</span></span></label><label><input type="radio" name="mode" id="nReq"><span><b>Bara en förfrågan</b><br><span class="tiny">Kolla vilka som vill, bestäm resten i chatten</span></span></label></div></div>`}
+    <label class="f">Rubrik<input id="nTitle" required maxlength="80" value="${v("title", "")}" placeholder="${g || pf ? "Tisdagsfotboll" : "Tisdagsfotboll eller Fotboll nästa vecka"}"></label>
+    <label class="f reqonly">Förslag på dag (valfritt)<input id="nPre" type="date"><span class="tiny">Lämna tomt om dagen inte är bestämd</span></label>
     <div class="f">Vem kan se matchen?<div class="radio"><label><input type="radio" name="vis" id="nPublic" value="public" ${!g || g.visibility === "public" ? "checked" : ""}><span><b>Publik</b><br><span class="tiny">Syns under Hitta en match för alla</span></span></label><label><input type="radio" name="vis" id="nUnlisted" value="unlisted" ${g && g.visibility !== "public" ? "checked" : ""}><span><b>Privat</b><br><span class="tiny">Bara de som har länken kan se och gå med</span></span></label></div></div>
-    <div class="grid"><label class="f">Plan<input id="nVenue" required maxlength="120" value="${v("venue", "")}" placeholder="Heden konstgräs"></label><label class="f">Adress (valfritt)<input id="nAddr" maxlength="200" value="${v("address", "")}"></label></div>
-    <div class="grid"><label class="f">Datum<input id="nDate" type="date" required value="${d}"></label><label class="f">Avspark<input id="nTime" type="time" required value="${hm}"></label><label class="f">Längd (min)<input id="nDur" type="number" min="15" max="300" step="15" value="${v("duration", 60)}"></label></div>
-    ${g ? "" : `<label class="check"><input type="checkbox" id="nRepeat">Upprepa varje vecka (skapar fyra veckor framåt)</label>`}
-    <div class="grid"><label class="f">Inne eller ute<select id="nInout">${opts(INOUT, g ? inoutOf(g) : pre?.kind === "indoor" ? "indoor" : "outdoor")}</select></label><label class="f">Underlag<select id="nSurface">${opts(SURFACES, g ? g.surface : pre?.kind === "indoor" ? "indoor" : pre?.kind === "grass" ? "grass" : "turf")}</select></label><label class="f">Nivå<select id="nLevel">${opts(LEVELS, g ? g.level : "mixed")}</select></label></div>
-    <div class="grid"><label class="f">Minst antal spelare<input id="nMin" type="number" min="2" max="40" value="${g ? g.minPlayers || 2 : 10}" required><span class="tiny">Matchen blir av när så många anmält sig</span></label><label class="f">Max antal spelare<input id="nCap" type="number" min="2" max="40" value="${g && !g.noMax ? g.capacity : ""}" placeholder="Inget max"><span class="tiny">Tomt = inget max (upp till 40)</span></label></div>
-    <label class="f">Planhyra totalt (kr)<input id="nCost" type="number" min="0" max="20000" value="${v("pitchCost", 1200)}"></label>
-    <p class="tiny" id="nPriceInfo" style="margin:-4px 0 0">${priceInfo(+(g ? g.pitchCost : 1200) || 0, g ? g.minPlayers || 2 : 10, g && !g.noMax ? g.capacity : 0)}</p>
-    ${(() => { const sw = (g ? player(g.organiser) : me())?.swish; return sw ? `<p class="tiny" style="margin:0">Spelarna betalar med Swish till ${esc(phoneFmt(sw))} från ${g && g.organiser !== S.me ? "arrangörens" : "din"} profil. <a href="#p-${g ? g.organiser : S.me}">Ändra</a></p>` : `<div class="banner wn" id="nNoSwish">${g && g.organiser !== S.me ? "Arrangören" : "Du"} har inget Swish-nummer i profilen. <a href="#p-${g ? g.organiser : S.me}">Lägg till det i profilen</a> innan du skapar en match som kostar pengar.</div>`; })()}
-    <p class="tiny" style="margin:0">Avbokning: gratis fram till 24 timmar före avspark, då får man pengarna tillbaka. Avbokar man senare får man tillbaka pengarna bara om någon annan tar platsen.</p>
-    ${!g && adminGroups.length ? `<label class="f">Grupp<select id="nGroup"><option value="">Ingen grupp</option>${adminGroups.map((g) => `<option value="${g.id}" ${ui.newGroup === g.id ? "selected" : ""}>${esc(g.name)}</option>`).join("")}</select></label>
+    <div class="grid full"><label class="f">Plan<input id="nVenue" maxlength="120" value="${v("venue", "")}" placeholder="Heden konstgräs"></label><label class="f">Adress (valfritt)<input id="nAddr" maxlength="200" value="${v("address", "")}"></label></div>
+    <div class="grid full"><label class="f">Datum<input id="nDate" type="date" value="${d}"></label><label class="f">Avspark<input id="nTime" type="time" value="${hm}"></label><label class="f">Längd (min)<input id="nDur" type="number" min="15" max="300" step="15" value="${v("duration", 60)}"></label></div>
+    ${g ? "" : `<label class="check full"><input type="checkbox" id="nRepeat">Upprepa varje vecka (skapar fyra veckor framåt)</label>`}
+    <div class="grid full"><label class="f">Inne eller ute<select id="nInout">${opts(INOUT, g ? inoutOf(g) : pre?.kind === "indoor" ? "indoor" : "outdoor")}</select></label><label class="f">Underlag<select id="nSurface">${opts(SURFACES, g ? g.surface : pre?.kind === "indoor" ? "indoor" : pre?.kind === "grass" ? "grass" : "turf")}</select></label><label class="f">Nivå<select id="nLevel">${opts(LEVELS, g ? g.level : "mixed")}</select></label></div>
+    <div class="grid full"><label class="f">Minst antal spelare<input id="nMin" type="number" min="2" max="40" value="${g && !decide ? g.minPlayers || 2 : 10}" required><span class="tiny">Matchen blir av när så många anmält sig</span></label><label class="f">Max antal spelare<input id="nCap" type="number" min="2" max="40" value="${g && !g.noMax && !decide ? g.capacity : ""}" placeholder="Inget max"><span class="tiny">Tomt = inget max (upp till 40)</span></label></div>
+    <label class="f full">Planhyra totalt (kr)<input id="nCost" type="number" min="0" max="20000" value="${decide ? 1200 : v("pitchCost", 1200)}"></label>
+    <p class="tiny full" id="nPriceInfo" style="margin:-4px 0 0">${priceInfo(+(g && !decide ? g.pitchCost : 1200) || 0, g && !decide ? g.minPlayers || 2 : 10, g && !g.noMax && !decide ? g.capacity : 0)}</p>
+    <div class="full">${(() => { const sw = (g ? player(g.organiser) : me())?.swish; return sw ? `<p class="tiny" style="margin:0">Spelarna betalar med Swish till ${esc(phoneFmt(sw))} från ${g && g.organiser !== S.me ? "arrangörens" : "din"} profil. <a href="#p-${g ? g.organiser : S.me}">Ändra</a></p>` : `<div class="banner wn" id="nNoSwish">${g && g.organiser !== S.me ? "Arrangören" : "Du"} har inget Swish-nummer i profilen. <a href="#p-${g ? g.organiser : S.me}">Lägg till det i profilen</a> innan du skapar en match som kostar pengar.</div>`; })()}</div>
+    <p class="tiny full" style="margin:0">${g?.stage || !g ? "Spelarna swishar först när du har laddat upp bokningsbekräftelsen. " : ""}Avbokning: gratis fram till 24 timmar före avspark, då får man pengarna tillbaka. Avbokar man senare får man tillbaka pengarna bara om någon annan tar platsen.</p>
+    ${!g && adminGroups.length ? `<label class="f">Grupp<select id="nGroup"><option value="">Ingen grupp</option>${adminGroups.map((g) => `<option value="${g.id}" ${(ui.newGroup || pf?.group) === g.id ? "selected" : ""}>${esc(g.name)}</option>`).join("")}</select></label>
       <label class="check"><input type="checkbox" id="nMembersOnly" checked>Bara för gruppens medlemmar (syns inte för andra)</label>` : ""}
     <label class="f">Info till spelarna (valfritt)<textarea id="nNotes" rows="3" maxlength="2000" placeholder="Ta med ljus och mörk tröja.">${v("notes", "")}</textarea></label>
     ${g ? "" : `<label class="check"><input type="checkbox" id="nJoin" checked>Jag kommer att spela</label>`}
-    <button class="btn p big">${g ? "Spara ändringar" : "Skapa match"}</button></form></section>`;
+    <button class="btn p big">${decide ? "Skicka för godkännande" : g ? "Spara ändringar" : `<span class="full">Skapa match</span><span class="reqonly">Skicka förfrågan</span>`}</button></form></section>`;
 }
 
 function profileView(pid) {
@@ -1257,6 +1378,13 @@ function render() {
   $("#headNav").innerHTML = header();
   $("#headNav").style.cssText = "display:flex;align-items:center;gap:2px";
   $("#tabs").innerHTML = S.me ? [["#", ic("calendar", 22), "Matcher", !h || h.startsWith("g-")], ["#groups", ic("users", 22), "Grupper", h.startsWith("gr")], ["#new", ic("plus", 22), "Ny match", h === "new"], ["#venues", ic("field", 22), "Planer", h === "venues"]].map(([href, i, l, on]) => `<a href="${href}" class="${on ? "on" : ""}"><span>${i}</span>${l}</a>`).join("") : "";
+  if (h.startsWith("ok-")) {
+    // From a notification: one tap accepts the new plan, time and price.
+    const g = S.games.find((x) => x.code === h.slice(3)), b = g && bookingsOf(g.id).find((x) => x.user === S.me && !x.guest && active(x));
+    location.replace(g ? "#g-" + g.code : "#");
+    if (b && needsOk(b, g)) act(() => accept(g.id), "Godkänt! Du är med.");
+    return;
+  }
   let html;
   if (h === "login") html = loginView();
   else if (h === "new") html = !DEMO && isGuest() ? `<a class="back" href="#">${ic("left")} Tillbaka</a><section class="card"><h2>Gäster kan inte skapa matcher</h2><p class="sub">Logga in med Google, så kan du skapa och arrangera matcher.</p><button class="btn p" data-a="linkGoogle">Logga in med Google</button></section>` : newView();
@@ -1356,7 +1484,7 @@ async function copy(text, msg = "Kopierat!") { try { await navigator.clipboard.w
 function download(name, text, type) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; document.body.append(a); a.click(); a.remove(); }
 function resetDemo() { S = seed(); save(); resetUi(); ui.update = null; go(S.me ? "#" : "#login"); toast(DEMO ? "Demon är återställd" : "Allt är raderat"); }
 
-addEventListener("hashchange", () => { resetUi(); render(); scrollTo(0, 0); });
+addEventListener("hashchange", () => { if (location.hash !== "#new") ui.prefill = null; resetUi(); render(); scrollTo(0, 0); });
 if (!DEMO) $(".demo").remove();
 else $(".demo").insertAdjacentHTML("beforeend", ` · <a href="../">Till riktiga versionen</a>`);
 $("#reset")?.addEventListener("click", resetDemo);
@@ -1399,6 +1527,21 @@ document.body.addEventListener("click", async (e) => {
   if (a === "reload") return location.reload();
   if (a === "askReset") { ui.confirmReset = true; return render(); }
   if (a === "doReset") return resetDemo();
+  if (a === "groupFormOpen") { ui.groupForm = true; render(); return $("#ngName")?.focus(); }
+  if (a === "groupFormClose") { ui.groupForm = false; return render(); }
+  if (a === "pollFormOpen") { ui.pollForm = true; render(); return $("#plTitle")?.focus(); }
+  if (a === "pollFormClose") { ui.pollForm = false; return render(); }
+  if (a === "vote") {
+    const opt = +el.dataset.opt, ans = el.dataset.ans, i = S.votes.findIndex((x) => x.poll === id && x.opt === opt && x.user === S.me);
+    if (i >= 0 && S.votes[i].answer === ans) S.votes.splice(i, 1); else if (i >= 0) S.votes[i] = { ...S.votes[i], answer: ans }; else S.votes.push({ poll: id, user: S.me, opt, answer: ans });
+    save(); return render();
+  }
+  if (a === "pollGame") { const p = S.polls.find((x) => x.id === id); if (!p) return; ui.prefill = { poll: p.id, group: p.group, starts: p.options[+el.dataset.opt], title: p.title && p.title.length < 40 && !p.title.endsWith("?") ? p.title : "Fotboll" }; ui.newGroup = p.group; return go("#new"); }
+  if (a === "pollClose") return act(() => { const p = S.polls.find((x) => x.id === id); if (p) p.closed = true; }, "Omröstningen är avslutad");
+  if (a === "pollDelAsk") { ui.confirmPollDel = id; return render(); }
+  if (a === "pollDel") return act(() => { S.polls = S.polls.filter((x) => x.id !== id); S.votes = S.votes.filter((x) => x.poll !== id); ui.confirmPollDel = null; }, "Omröstningen är borttagen");
+  if (a === "accept") return act(() => accept(g.id), "Godkänt! Du är med.");
+  if (a === "decline") return act(() => decline(g.id), "Okej, du är markerad som Kan inte");
   if (a === "join") return act(() => join(g.id), (s) => (s === "confirmed" ? "Du är med!" : "Du står på väntelistan"));
   if (a === "joinGk") return act(() => join(g.id, { role: "gk" }), (s) => (s === "confirmed" ? "Du är med som målvakt!" : "Du står på väntelistan"));
   if (a === "guestOpen") { ui.guestOpen = true; render(); $("#guestName")?.focus(); return; }
@@ -1428,10 +1571,24 @@ document.body.addEventListener("click", async (e) => {
   if (a === "ics") { download(`${g.title}.ics`, icsFor(g), "text/calendar"); return toast("Kalenderfil nedladdad"); }
   if (a === "copyLink" || a === "copyPost") {
     const left = Math.max(g.capacity - confirmedOf(g.id).length, 0), link = location.href.split("#")[0] + "#g-" + g.code;
+    if (a === "copyPost" && planning(g)) return copy(`${g.title}\nVilka är sugna? Dag, plan och pris bestämmer vi tillsammans. Säg till här:\n${link}`);
     return copy(a === "copyLink" ? link : `${g.title}\n${kickoff(g.starts)}, ${g.venue}\n${sizeLabel(g)} · ${priceOf(g) ? priceOf(g) + " kr" : "Gratis"} · ${g.noMax ? "inget max" : left ? spotsText(left) : "Fullt"}\n${link}`);
   }
   if (a === "invite") return copy(location.href.split("#")[0] + "#grp-" + currentGroup().code, "Inbjudningslänk kopierad");
-  if (a === "joinGroup") return act(() => { guardBan(); const grp = group(id); grp.members.push({ user: S.me, role: "member" }); S.messages.push({ id: uid(), game: null, group: grp.id, user: S.me, body: `${me().name} gick med i gruppen`, pin: false, at: Date.now() }); grp.members.filter((m) => m.role === "admin").forEach((m) => notify(m.user, `${me().name} gick med i ${grp.name}`, "#grp-" + grp.code)); }, "Du är med i gruppen!");
+  // 1.15: joining is a request; a group admin lets you in or says no.
+  if (a === "joinGroup") return act(() => { guardBan(); const grp = group(id); grp.pending = [...(grp.pending || []).filter((u) => u !== S.me), S.me]; grp.members.filter((m) => m.role === "admin").forEach((m) => notify(m.user, `${me().name} vill gå med i ${grp.name}`, "#grp-" + grp.code)); }, "Förfrågan skickad till gruppens admins");
+  if (a === "unaskGroup") return act(() => { const grp = group(id); grp.pending = (grp.pending || []).filter((u) => u !== S.me); }, "Förfrågan borttagen");
+  if (a === "grpLetIn" || a === "grpSayNo") {
+    const grp = currentGroup(); if (!grp || !(isAdmin(grp, S.me) || isSiteAdmin())) return toast("Bara gruppens admins kan göra det.");
+    return act(() => {
+      grp.pending = (grp.pending || []).filter((u) => u !== id);
+      if (a === "grpLetIn") {
+        grp.members.push({ user: id, role: "member" });
+        S.messages.push({ id: uid(), game: null, group: grp.id, user: S.me, body: `${player(id)?.name || "En ny spelare"} gick med i gruppen`, pin: false, at: Date.now() });
+        notify(id, `Du är med i ${grp.name}!`, "#grp-" + grp.code);
+      } else notify(id, `Din förfrågan att gå med i ${grp.name} blev inte godkänd`, "#groups");
+    }, a === "grpLetIn" ? `${player(id)?.name} är med i gruppen` : "Förfrågan nekad");
+  }
   if (a === "grpRole" || a === "grpKickAsk" || a === "grpKick" || a === "grpKickNo") {
     const grp = currentGroup(); if (!grp || !(isAdmin(grp, S.me) || isSiteAdmin())) return toast("Bara gruppens admins kan göra det.");
     if (a === "grpKickAsk") { ui.grpKick = id; return render(); }
@@ -1486,6 +1643,7 @@ document.body.addEventListener("change", async (e) => {
       if (error) return toast("Kunde inte ladda upp: " + error.message);
     }
     return act(() => {
+      if (g.stage && !g.proof && priceOf(g)) confirmedOf(g.id).filter((b) => !b.guest && b.user !== g.organiser).forEach((b) => notify(b.user, `Planen är bokad för ${g.title}. Nu kan du swisha din del.`, "#g-" + g.code));
       g.proof = meta; g.proofVerified = false; ui.proofView = null;
       S.messages.push({ id: uid(), game: g.id, user: S.me, body: "Bokningsbekräftelse för planen är uppladdad. Du ser den högst upp på matchsidan.", pin: true, at: Date.now() });
     }, "Bekräftelsen är uppladdad");
@@ -1570,31 +1728,68 @@ $("#app").addEventListener("submit", async (e) => {
     S.games.filter((g) => g.organiser === p.id && !isPast(g) && g.status === "open" && g.swish !== sw).forEach((g) => (g.swish = sw));
     save(); render(); return toast("Sparat!");
   }
+  if (f === "poll") {
+    const grp = currentGroup(); if (!grp || !isMember(grp, S.me)) return;
+    const opts = [0, 1, 2, 3].map((i) => { const dv = $("#plD" + i).value; if (!dv) return null; const [y, m, d] = dv.split("-").map(Number), [hh, mm] = ($("#plT" + i).value || "19:00").split(":").map(Number); return localToIso(y, m, d, hh, mm); }).filter(Boolean);
+    const uniq = [...new Set(opts)].sort();
+    if (uniq.length < 2) return toast("Fyll i minst två dagar.");
+    if (uniq.some((o) => new Date(o) < new Date())) return toast("Dagarna måste vara framåt i tiden.");
+    const p = { id: uid(), group: grp.id, by: S.me, title: $("#plTitle").value.trim(), options: uniq, gameId: null, closed: false, at: Date.now() };
+    return act(() => {
+      S.polls.push(p); ui.pollForm = false;
+      grp.members.forEach((m) => m.user !== S.me && notify(m.user, `${me().name} vill hitta en dag i ${grp.name}. Vilka dagar kan du?`, "#grp-" + grp.code));
+    }, "Omröstningen är igång");
+  }
   if (f === "newGroup") {
     const grp = { id: uid(), code: uid().slice(0, 6), name: $("#ngName").value.trim(), desc: $("#ngDesc").value.trim(), priorityHours: 48, createdBy: S.me, members: [{ user: S.me, role: "admin" }] };
     S.groups.push(grp); save(); go("#grp-" + grp.code); return toast("Gruppen är skapad. Bjud in med länken!");
   }
   if (f === "edit") {
     const eg = S.games.find((x) => x.code === location.hash.slice(6)); if (!eg) return;
+    if (!$("#nVenue").value.trim() || !$("#nDate").value || !$("#nTime").value) return toast("Fyll i plan, datum och avspark.");
     const [y, m, d] = $("#nDate").value.split("-").map(Number), [hh, mm] = $("#nTime").value.split(":").map(Number);
     const starts = localToIso(y, m, d, hh, mm);
     if (new Date(starts) < new Date()) return toast("Avspark måste vara i framtiden.");
     const sz = sizeFromForm(0), cap = sz.capacity, sw = player(eg.organiser)?.swish || eg.swish || "";
     if (sz.pitchCost && !sw) return toast("Lägg till ett Swish-nummer i profilen först.");
     const moved = starts !== new Date(eg.starts).toISOString() || $("#nVenue").value.trim() !== eg.venue;
+    const decided = planning(eg), reprice = (sz.pitchCost || 0) !== (eg.pitchCost || 0);
     return act(async () => {
       delete eg.format;
+      // 1.15: new plan, time or price -> everyone signed up accepts again with one tap.
+      const askOk = !!eg.stage && (decided || moved || reprice);
+      if (decided) { eg.stage = "set"; delete eg.dateTbd; }
       Object.assign(eg, { title: $("#nTitle").value.trim(), venue: $("#nVenue").value.trim(), address: $("#nAddr").value.trim(), starts, duration: +$("#nDur").value || 60,
         inout: $("#nInout").value, surface: $("#nSurface").value, level: $("#nLevel").value, minPlayers: sz.minPlayers, noMax: sz.noMax, split: true,
         pitchCost: sz.pitchCost, price: sz.price, swish: sw, freeCancel: 24, refund: "replaced",
         notes: $("#nNotes").value.trim(), visibility: $("#nPublic").checked ? "public" : "unlisted" });
-      if (moved) bookingsOf(eg.id).filter((b) => active(b) && !b.guest && b.user !== S.me).forEach((b) => notify(b.user, `Ändrat: ${eg.title} är nu ${kickoff(eg.starts)}, ${eg.venue}`, "#g-" + eg.code));
+      const told = bookingsOf(eg.id).filter((b) => active(b) && !b.guest && b.user !== eg.organiser);
+      if (askOk) {
+        eg.terms = (eg.terms || 0) + 1;
+        const what = `${kickoff(eg.starts)}, ${eg.venue}, ${priceOf(eg) ? `${eg.split ? "ca " : ""}${priceOf(eg)} kr` : "gratis"}`;
+        told.forEach((b) => notify(b.user, `${decided ? "Bestämt" : "Ändrat"}: ${eg.title} ${what}. Tryck här för att godkänna.`, "#ok-" + eg.code));
+      } else if (moved) told.forEach((b) => notify(b.user, `Ändrat: ${eg.title} är nu ${kickoff(eg.starts)}, ${eg.venue}`, "#g-" + eg.code));
       save();
       if (cap !== eg.capacity) await setCapacity(eg.id, cap);
       go("#g-" + eg.code);
     }, "Ändringarna är sparade");
   }
+  if (f === "new" && $("#nReq")?.checked) {
+    // A request: only a name (and maybe a day). Plan, time and price are settled later in the chat.
+    const pd = $("#nPre").value, [py, pm, pdd] = pd ? pd.split("-").map(Number) : [];
+    const starts = pd ? localToIso(py, pm, pdd, 19, 0) : new Date(Date.now() + 30 * D).toISOString();
+    if (pd && new Date(starts) < new Date(Date.now() - D)) return toast("Dagen har redan varit.");
+    const grpId = $("#nGroup")?.value || null;
+    const ng = { id: uid(), code: uid().slice(0, 6), status: "open", organiser: S.me, title: $("#nTitle").value.trim(), venue: "", address: "", starts, dateTbd: !pd, duration: 60, inout: "outdoor", surface: "turf", level: "mixed",
+      capacity: 40, gkSlots: 0, minPlayers: 0, noMax: true, split: true, pitchCost: 0, price: 0, swish: me().swish || "", freeCancel: 24, refund: "replaced", group: grpId, membersOnly: !!(grpId && $("#nMembersOnly")?.checked),
+      notes: $("#nNotes").value.trim(), visibility: $("#nPublic").checked ? "public" : "unlisted", teams: null, result: null, recorded: false, series: null, stage: "planning", terms: 0 };
+    S.games.push(ng);
+    if ($("#nJoin").checked) S.bookings.push({ id: uid(), game: ng.id, user: S.me, guest: null, role: "field", status: "confirmed", pay: "waived", owes: false, attended: null, goals: 0, assists: 0, ok: 0, at: Date.now() });
+    if (grpId) group(grpId).members.forEach((x) => x.user !== S.me && notify(x.user, `${me().name} undrar vilka som vill spela: ${ng.title}`, "#g-" + ng.code));
+    ui.newGroup = null; save(); go("#g-" + ng.code); return toast("Förfrågan är skapad. Dela länken!");
+  }
   if (f === "new") {
+    if (!$("#nVenue").value.trim() || !$("#nDate").value || !$("#nTime").value) return toast("Fyll i plan, datum och avspark.");
     const [y, m, d] = $("#nDate").value.split("-").map(Number), [hh, mm] = $("#nTime").value.split(":").map(Number);
     const first = localToIso(y, m, d, hh, mm);
     if (new Date(first) < new Date()) return toast("Avspark måste vara i framtiden.");
@@ -1607,12 +1802,14 @@ $("#app").addEventListener("submit", async (e) => {
       const ng = { id: uid(), code: uid().slice(0, 6), status: "open", organiser: S.me, title: $("#nTitle").value.trim(), venue: $("#nVenue").value.trim(), address: $("#nAddr").value.trim(),
         starts: new Date(new Date(first).getTime() + w * 7 * D).toISOString(), duration: +$("#nDur").value || 60, inout: $("#nInout").value, surface: $("#nSurface").value, level: $("#nLevel").value,
         capacity: cap, gkSlots: 0, minPlayers: sz.minPlayers, noMax: sz.noMax, split: true, pitchCost: sz.pitchCost, price: sz.price, swish: sw,
-        freeCancel: 24, refund: "replaced", group: $("#nGroup")?.value || null, membersOnly: !!($("#nGroup")?.value && $("#nMembersOnly")?.checked), notes: $("#nNotes").value.trim(), visibility: $("#nPublic").checked ? "public" : "unlisted", teams: null, result: null, recorded: false, series };
+        freeCancel: 24, refund: "replaced", group: $("#nGroup")?.value || null, membersOnly: !!($("#nGroup")?.value && $("#nMembersOnly")?.checked), notes: $("#nNotes").value.trim(), visibility: $("#nPublic").checked ? "public" : "unlisted", teams: null, result: null, recorded: false, series, stage: "set", terms: 0 };
       S.games.push(ng); firstGame ||= ng;
       if ($("#nJoin").checked) S.bookings.push({ id: uid(), game: ng.id, user: S.me, guest: null, role: "field", status: "confirmed", pay: "waived", owes: false, attended: null, goals: 0, assists: 0, at: Date.now() });
-      if (ng.group) group(ng.group).members.forEach((x) => x.user !== S.me && notify(x.user, `Ny match i ${group(ng.group).name}: ${ng.title} ${kickoff(ng.starts)}`, "#g-" + ng.code));
+      if (ng.group) group(ng.group).members.forEach((x) => x.user !== S.me && notify(x.user, `Ny match i ${group(ng.group).name}: ${ng.title} ${kickoff(ng.starts)}. Kan du?`, "#g-" + ng.code));
     }
-    ui.newGroup = null; save(); go("#g-" + firstGame.code); toast(repeat ? "Fyra matcher skapade, en per vecka" : "Matchen är skapad. Dela länken!");
+    const fromPoll = ui.prefill?.poll && S.polls.find((p) => p.id === ui.prefill.poll);
+    if (fromPoll) { fromPoll.closed = true; fromPoll.gameId = firstGame.id; }
+    ui.prefill = null; ui.newGroup = null; save(); go("#g-" + firstGame.code); toast(repeat ? "Fyra matcher skapade, en per vecka" : "Matchen är skapad. Dela länken!");
   }
 });
 
