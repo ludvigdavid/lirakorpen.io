@@ -217,9 +217,10 @@ form.banf input{flex:1 1 180px}form.banf select{width:auto}
 {
 // Bump on every change, together with version.json, so the update check finds it.
 const PUSH_ON = false; // pushnotiser pausade tills vidare
-const APP_VERSION = "1.15.2";
+const APP_VERSION = "1.15.3";
 const APP_BUILT = "2026-12-21";
 const CHANGELOG = [
+  ["1.15.3", "Enklare regler på matchsidan: avbokning senast 24 timmar innan, och full återbetalning vid inställd match eller överenskommelse."],
   ["1.15.2", "Ny fotbollsskor i bakgrundsmönstret."],
   ["1.15.1", "Menyn: Ny match är borttagen (skapa match från Matcher), ordningen är Matcher, Grupper, Planer."],
   ["1.15.0", "Planera ihop: datumomröstning i grupper (Kan, Kanske, Kan inte) och match direkt från bästa dagen. Matcher kan börja som en förfrågan och går sedan Planeras, Bekräftad och Bokad. Nya villkor godkänns med ett tryck, Swish öppnar när planen är bokad, och i gruppmatcher syns vem som inte kan och vem som inte svarat. Att gå med i en grupp är nu en förfrågan som gruppens admins godkänner eller nekar."],
@@ -1087,10 +1088,8 @@ function gameView(g) {
   ${orgPanel}
   ${plan ? "" : `<section class="card"><h2>Regler</h2>
     <div class="stack" style="gap:8px;font-size:15px">
-    <div><b>Avbokning.</b> ${g.freeCancel ? `Gratis till ${esc(kickoff(deadline.toISOString()))} (${g.freeCancel} h innan).` : "Gratis fram till avspark."}${priceOf(g) ? ` Avbokar du senare betalar du din del${g.refund === "none" ? "." : ", om ingen från väntelistan tar platsen."}` : ""}</div>
-    ${priceOf(g) ? `<div><b>Återbetalning.</b> ${REFUND[g.refund]}</div>` : ""}
-    ${g.minPlayers ? `<div><b>Minst ${g.minPlayers} spelare.</b> Annars ställs matchen in automatiskt vid avbokningsgränsen och ingen betalar.</div>` : ""}
-    <div><b>No-show.</b> Kommer du inte utan att avboka sjunker din pålitlighet. Under 70 % måste du betala i förväg.</div></div></section>`}
+    <div><b>Avbokning.</b> Senast 24 timmar före avspark (${esc(kickoff(deadline.toISOString()))}).${priceOf(g) ? " Avbokar du senare får du pengarna tillbaka om någon tar din plats." : ""}</div>
+    ${priceOf(g) ? `<div><b>Återbetalning.</b> Full återbetalning om matchen ställs in eller om ni kommer överens i gruppen.</div>` : ""}</div></section>`}
   <section class="card"><h2>Dela matchen</h2><div class="inline">
     <button class="btn" data-a="copyLink">Kopiera länk</button><button class="btn" data-a="copyPost">Kopiera forumtext</button>${!myB ? `<button class="btn" data-a="ics">Lägg till i kalendern</button>` : ""}</div></section>
   ${chat}`;
