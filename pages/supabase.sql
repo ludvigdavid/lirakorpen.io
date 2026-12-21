@@ -295,6 +295,16 @@ update public.lk_games set data = data where data ? 'swish';
 -- 1.10: no reserved goalkeeper spots any more.
 update public.lk_games set gk_slots = 0 where gk_slots <> 0;
 
+-- 1.14: web push. A browser's subscription is stored here; the lk-push Edge Function sends to it.
+create table if not exists public.lk_push_subs (
+  endpoint text primary key,
+  user_id uuid not null references public.lk_players (id) on delete cascade,
+  p256dh text not null,
+  auth text not null,
+  created_at timestamptz not null default now()
+);
+alter table public.lk_notifs add column if not exists pushed boolean not null default false;
+
 -- ---------- row level security ----------
 alter table public.lk_players enable row level security;
 alter table public.lk_groups enable row level security;
@@ -306,6 +316,8 @@ alter table public.lk_notifs enable row level security;
 alter table public.lk_ratings enable row level security;
 alter table public.lk_audit enable row level security;
 alter table public.lk_venues enable row level security;
+alter table public.lk_push_subs enable row level security;
+revoke all on public.lk_push_subs from anon, authenticated;
 alter table public.lk_contact enable row level security;
 alter table public.lk_game_secret enable row level security;
 revoke all on public.lk_contact, public.lk_game_secret from anon, authenticated;
@@ -587,15 +599,44 @@ language sql security definer set search_path = public as $$
     on conflict (id) do update set swish = excluded.swish
 $$;
 
+-- Save or drop this browser's push subscription (an endpoint moves to whoever turns push on last).
+create or replace function public.lk_save_push(p_endpoint text, p_p256dh text, p_auth text) returns void
+language sql security definer set search_path = public as $$
+  insert into lk_push_subs (endpoint, user_id, p256dh, auth) select left(p_endpoint, 1000), auth.uid(), left(p_p256dh, 200), left(p_auth, 100)
+    where auth.uid() is not null and p_endpoint like 'https://%'
+  on conflict (endpoint) do update set user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth
+$$;
+create or replace function public.lk_drop_push(p_endpoint text) returns void
+language sql security definer set search_path = public as $$
+  delete from lk_push_subs where endpoint = p_endpoint and user_id = auth.uid()
+$$;
+
+-- Every new notification is also sent as a push, through the lk-push Edge Function, to players who turned push on.
+-- Uses pg_net (built into Supabase). If it is missing, notifications still work in the app.
+do $$ begin create extension if not exists pg_net; exception when others then raise notice 'pg_net is not available: %', sqlerrm; end $$;
+create or replace function public.lk_notif_push() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if exists (select 1 from pg_extension where extname = 'pg_net') and exists (select 1 from lk_push_subs where user_id = new.user_id) then
+    execute 'select net.http_post(url := $1, body := $2, headers := $3)'
+      using 'https://ewpphazmmvgoazbuzzho.supabase.co/functions/v1/lk-push', jsonb_build_object('id', new.id), '{"Content-Type": "application/json"}'::jsonb;
+  end if;
+  return new;
+exception when others then
+  return new; -- a failed push must never stop the notification itself
+end $$;
+drop trigger if exists lk_notifs_push on public.lk_notifs;
+create trigger lk_notifs_push after insert on public.lk_notifs for each row execute function public.lk_notif_push();
+
 revoke execute on function public.lk_promote(text), public.lk_notify(uuid, text, text) from public, anon, authenticated;
 grant execute on function public.lk_join(text, text, text), public.lk_leave(text), public.lk_remove(text), public.lk_set_capacity(text, int),
   public.lk_cancel_game(text, text), public.lk_auto_cancel(), public.lk_ban(uuid, int, text), public.lk_unban(uuid), public.lk_emails(),
-  public.lk_contacts(), public.lk_game_swish(), public.lk_set_swish(text),
+  public.lk_contacts(), public.lk_game_swish(), public.lk_set_swish(text), public.lk_save_push(text, text, text), public.lk_drop_push(text),
   public.lk_is_admin(), public.lk_is_banned(uuid), public.lk_is_guest(), public.lk_group_admin(text), public.lk_organises(text) to authenticated;
 
 -- ---------- schema version ----------
 -- The page compares this with the version it expects and tells admins to rerun this file when it is behind.
-create or replace function public.lk_schema_version() returns int language sql immutable as $$ select 9 $$;
+create or replace function public.lk_schema_version() returns int language sql immutable as $$ select 10 $$;
 grant execute on function public.lk_schema_version() to authenticated, anon;
 
 -- ---------- live updates ----------
