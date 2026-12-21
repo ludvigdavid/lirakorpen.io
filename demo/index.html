@@ -186,9 +186,10 @@ form.banf input{flex:1 1 180px}form.banf select{width:auto}
 <script>
 {
 // Bump on every change, together with version.json, so the update check finds it.
-const APP_VERSION = "1.1.0";
+const APP_VERSION = "1.1.1";
 const APP_BUILT = "2026-12-21";
 const CHANGELOG = [
+  ["1.1.1", "Redigera-knappen och valet Publik/Privat ligger nu högst upp på matchsidan och först i redigeringsformuläret."],
   ["1.1.0", "Bevis på bokad plan: arrangören laddar upp bokningsbekräftelsen (bild eller PDF), alla anmälda kan se den och admin kan verifiera den. Redigera match (format, tid, plan, pris med mera). Tydligt val mellan publik och privat match. Alla publika matcher syns under Hitta en match, även dina egna. Rättat: formatet kunde hoppa tillbaka till 7 mot 7 när sidan uppdaterades medan du fyllde i formuläret."],
   ["1.0.0", "Live! Riktig Google-inloggning och delad data via Supabase: alla ser samma matcher, anmälningar och chattar, och sidan uppdateras direkt när något ändras. Reglerna för platser, väntelista och avstängning körs i databasen."],
   ["0.4.0", "Två versioner: en tom riktig version där den första som loggar in blir admin, och demon med exempeldata på /demo/. Delade matchlänkar öppnar rätt match efter inloggning."],
@@ -806,7 +807,6 @@ function gameView(g) {
       <div class="inline" style="margin-top:10px"><button class="btn sm" data-a="remind">Påminn de som inte betalat</button></div>` : ""}
     ${lateCancels.length ? `<h3>Sena avbokningar som ska betala</h3><ul class="due">${lateCancels.map((b) => `<li>${esc(nameOf(b))}<button class="pill ${b.pay === "paid" ? "on" : ""}" data-a="pay" data-id="${b.id}">${b.pay === "paid" ? "✓ Betald" : "Ej betald"}</button></li>`).join("")}</ul>` : ""}
     ${refunds.length ? `<h3>Ska få pengarna tillbaka</h3><ul class="due">${refunds.map((b) => `<li style="background:var(--soft)">${esc(nameOf(b))} · ${g.price} kr<button class="pill" data-a="refund" data-id="${b.id}">Återbetald</button></li>`).join("")}</ul>` : ""}
-    ${cancelled || past ? "" : `<a class="btn" href="#edit-${g.code}" style="margin-top:14px">Redigera match</a>`}
     ${cancelled ? "" : `<form class="inline" data-f="pin" style="margin-top:14px"><input id="pinBody" maxlength="200" placeholder="Viktigt till alla, t.ex. Vi är på plan 3"><button class="btn">Skicka</button></form>
       <div class="inline" style="margin-top:12px;align-items:flex-end">
       <label class="f" style="width:120px">Antal platser<input id="cap" type="number" min="2" max="40" value="${g.capacity}"></label>
@@ -836,7 +836,9 @@ function gameView(g) {
   const member = isOrg || mine.some((b) => !b.guest && (active(b) || past));
   const chat = `<section class="card"><h2>Chatt</h2>${member ? chatBody(msgs, "chat") : `<p class="sub" style="margin:0">Chatten är öppen för spelare i matchen.</p>`}</section>`;
 
+  const canEdit = (isOrg || isSiteAdmin()) && !cancelled && !past;
   return `<a class="back" href="${grp ? "#grp-" + grp.code : "#"}">← ${grp ? esc(grp.name) : "Alla matcher"}</a>
+    ${canEdit ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin:-4px 0 12px"><a class="btn sm p" href="#edit-${g.code}">✏️ Redigera match</a><button class="btn sm" data-a="toggleVis" title="Byt mellan publik och privat">${g.visibility === "public" ? "🌍 Publik · gör privat" : "🔒 Privat · gör publik"}</button></div>` : ""}
   <section class="card top"><div class="head">
     <div class="meta">${esc(FORMATS[g.format])} · ${esc(SURFACES[g.surface])} · ${esc(LEVELS[g.level])} · ${g.duration} min${g.series ? " · Varje vecka" : ""}${g.visibility !== "public" ? " · Privat, bara via länk" : ""}</div>
     <h1 style="margin-top:4px">${esc(g.title)}</h1>
@@ -911,6 +913,7 @@ function newView(g = null) {
   return `<a class="back" href="${g ? "#g-" + g.code : "#"}">← Tillbaka</a><section class="card"><h1 style="font-size:26px">${g ? "Redigera match" : "Ny match"}</h1>
   <form data-f="${g ? "edit" : "new"}" class="stack" style="margin-top:14px">
     <label class="f">Rubrik<input id="nTitle" required maxlength="80" value="${v("title", "")}" placeholder="Tisdagsfotboll 7 mot 7"></label>
+    <div class="f">Vem kan se matchen?<div class="radio"><label><input type="radio" name="vis" id="nPublic" value="public" ${!g || g.visibility === "public" ? "checked" : ""}><span><b>Publik</b><br><span class="tiny">Syns under Hitta en match för alla</span></span></label><label><input type="radio" name="vis" id="nUnlisted" value="unlisted" ${g && g.visibility !== "public" ? "checked" : ""}><span><b>Privat</b><br><span class="tiny">Bara de som har länken kan se och gå med</span></span></label></div></div>
     <div class="grid"><label class="f">Plan<input id="nVenue" required maxlength="120" value="${v("venue", "")}" placeholder="Heden konstgräs"></label><label class="f">Adress (valfritt)<input id="nAddr" maxlength="200" value="${v("address", "")}"></label></div>
     <div class="grid"><label class="f">Datum<input id="nDate" type="date" required value="${d}"></label><label class="f">Avspark<input id="nTime" type="time" required value="${hm}"></label><label class="f">Längd (min)<input id="nDur" type="number" min="15" max="300" step="15" value="${v("duration", 60)}"></label></div>
     ${g ? "" : `<label class="check"><input type="checkbox" id="nRepeat">Upprepa varje vecka (skapar fyra veckor framåt)</label>`}
@@ -922,7 +925,6 @@ function newView(g = null) {
     <label class="f">Återbetalning<select id="nRefund">${[["replaced", "Tillbaka om någon tar platsen"], ["full", "Alltid tillbaka vid avbokning i tid"], ["none", "Ingen återbetalning vid sen avbokning"]].map(([k, l]) => `<option value="${k}" ${(g ? g.refund : "replaced") === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
     ${!g && adminGroups.length ? `<label class="f">Grupp<select id="nGroup"><option value="">Ingen grupp</option>${adminGroups.map((g) => `<option value="${g.id}" ${ui.newGroup === g.id ? "selected" : ""}>${esc(g.name)}</option>`).join("")}</select></label>` : ""}
     <label class="f">Info till spelarna (valfritt)<textarea id="nNotes" rows="3" maxlength="2000" placeholder="Ta med ljus och mörk tröja.">${v("notes", "")}</textarea></label>
-    <div class="f">Vem kan se matchen?<div class="radio"><label><input type="radio" name="vis" id="nPublic" value="public" ${!g || g.visibility === "public" ? "checked" : ""}><span><b>Publik</b><br><span class="tiny">Syns under Hitta en match för alla</span></span></label><label><input type="radio" name="vis" id="nUnlisted" value="unlisted" ${g && g.visibility !== "public" ? "checked" : ""}><span><b>Privat</b><br><span class="tiny">Bara de som har länken kan se och gå med</span></span></label></div></div>
     ${g ? "" : `<label class="check"><input type="checkbox" id="nJoin" checked>Jag spelar själv</label>`}
     <button class="btn p big">${g ? "Spara ändringar" : "Skapa match"}</button></form></section>`;
 }
@@ -1191,6 +1193,7 @@ document.body.addEventListener("click", async (e) => {
     ui.proofView = { url: data.signedUrl, type: pr.type }; return render();
   }
   if (a === "verifyProof") { if (!isSiteAdmin()) return; return act(() => { g.proofVerified = true; logAdmin(`Verifierade bokningsbekräftelsen för ${g.title} ${kickoff(g.starts)}`); notify(g.organiser, `Din bokningsbekräftelse för ${g.title} är verifierad`, "#g-" + g.code); }, "Verifierad"); }
+  if (a === "toggleVis") return act(() => { g.visibility = g.visibility === "public" ? "unlisted" : "public"; }, () => (g.visibility === "public" ? "Matchen är publik och syns under Hitta en match" : "Matchen är privat, bara via länken"));
   if (a === "newInGroup") { ui.newGroup = id; return go("#new"); }
   if (["adminTab", "admFilter", "banAsk", "unban", "toggleAdmin", "admCancel", "admCancelGo", "admPay", "delMsg", "exportAll"].includes(a) && !isSiteAdmin()) return toast("Bara administratörer kan göra det.");
   if (a === "adminTab") { ui.adminTab = id; ui.banFor = null; return render(); }
