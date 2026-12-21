@@ -1,0 +1,39 @@
+# Runs pages/supabase.sql against the Supabase database whenever it changes,
+# so nobody has to paste it into the SQL Editor by hand. The file is safe to run again.
+# Needs the repository secret SUPABASE_DB_URL: the "Session pooler" connection string
+# from Supabase > Connect, with the database password filled in.
+name: Update database
+
+on:
+  push:
+    branches: [claude/project-thread-6p7fjm, main]
+    paths: [pages/supabase.sql]
+  workflow_dispatch:
+
+concurrency:
+  group: database
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the secret
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          if [ -z "$DB_URL" ]; then
+            echo "::error::The secret SUPABASE_DB_URL is missing. Add it under Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+      - name: Install psql
+        run: command -v psql || (sudo apt-get update -q && sudo apt-get install -y -q postgresql-client)
+      - name: Run supabase.sql
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -q -f pages/supabase.sql
+      - name: Show the schema version
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: echo "Schema version $(psql "$DB_URL" -Atc 'select public.lk_schema_version()')"
