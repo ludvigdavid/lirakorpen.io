@@ -83,7 +83,7 @@ h3{font-size:15px;margin:14px 0 4px}
 .right{text-align:right;font-weight:700;font-size:14px;flex:none}
 .ok{color:var(--g2)}.wn{color:var(--warn)}.rd{color:var(--red)}
 .chip{display:inline-block;font-size:12px;font-weight:700;padding:2px 9px;border-radius:99px;background:var(--soft);color:var(--g2);border:1px solid light-dark(#bfe6cf,#2f6247);vertical-align:middle;white-space:nowrap}
-#betabar{position:sticky;top:0;z-index:60;background:#6b21a8;color:#fff;display:flex;align-items:center;gap:10px;padding:8px 14px;font-size:14px;font-weight:600}#betabar span{flex:1}#betabar button{background:#fff;color:#6b21a8;border:0;border-radius:999px;padding:5px 12px;font-weight:700;font:inherit;cursor:pointer}
+#betabar{position:sticky;top:0;z-index:60;background:#6b21a8;color:#fff;display:flex;align-items:center;gap:10px;padding:8px 14px;font-size:14px;font-weight:600}#betabar[hidden]{display:none}#betabar span{flex:1}#betabar button{background:#fff;color:#6b21a8;border:0;border-radius:999px;padding:5px 12px;font-weight:700;font:inherit;cursor:pointer}
 .chip.mock{background:light-dark(#f3e8ff,#3b2152);color:light-dark(#6b21a8,#e4ccff);border-color:light-dark(#e9d5ff,#5b3a7a)}.chip.wn{background:var(--warnbg);color:var(--warn);border-color:light-dark(#f5d3a8,#6a4a22)}
 .chip.bl{background:var(--bluebg);color:var(--blue);border-color:light-dark(#c6d7fb,#2c4370)}
 .chip.rd{background:var(--redbg);color:var(--red);border-color:light-dark(#f3c4bf,#5a2a25)}
@@ -250,9 +250,10 @@ form.banf input{flex:1 1 180px}form.banf select{width:auto}
 {
 // Bump on every change, together with version.json, so the update check finds it.
 const PUSH_ON = false; // pushnotiser pausade tills vidare
-const APP_VERSION = "1.25.0";
+const APP_VERSION = "1.25.1";
 const APP_BUILT = "2026-12-21";
 const CHANGELOG = [
+  ["1.25.1", "Integritetspolicy och användarvillkor ligger under varandra i Inställningar. Den lila betalägesraden syns inte längre när betaläget är av."],
   ["1.25.0", "Knappen Anmäl mig som målvakt är borttagen. Mockmatcher och mockgrupper fungerar på riktigt för admin (anmälan, avbokning, chatt, omröstningar, gå med), sparat bara på enheten och går att återställa. Nytt betaläge: använd appen som en vanlig spelare med påhittad profil."],
   ["1.24.0", "Mockdata för admin: under Inställningar > Admin kan du slå på påhittade matcher, grupper och spelare med en Mock-tagg. Bara du ser dem och inget sparas i databasen."],
   ["1.23.0", "Utloggad ser man bara att det finns matcher och grupper: dag, inne eller ute, nivå och lediga platser, men inte tid, plan, pris, arrangör eller gruppnamn. Den som har länken till en match eller grupp ser den som förut."],
@@ -1642,7 +1643,7 @@ function settingsView() {
     <p class="tiny" style="margin:8px 0 0">Betalningar sker direkt mellan spelarna och arrangören. Lirakorpen hanterar inga pengar och kan inte gå in i betalningar eller återbetalningar.</p></details>
   <details class="card sx" data-sx="Integritet"${sxOpen("Integritet")}><summary><h2>Integritet och policy</h2>${ic("down", 18)}</summary>
     ${sw("showLevel", "Visa min nivå för andra", "Arrangörer ser den alltid, för lagdelningen")}${sw("showStats", "Visa min statistik på profilen", "")}
-    <div class="set"><span style="flex:1"><b style="font-weight:600">Policyer</b><span class="tiny">Hur vi hanterar dina uppgifter och reglerna för att använda Lirakorpen</span></span><span class="acts"><a class="btn sm p" href="${PRIVACY_URL}" target="_blank" rel="noreferrer">Integritetspolicy</a><a class="btn sm p" href="${PRIVACY_URL.replace("privacy", "terms")}" target="_blank" rel="noreferrer">Användarvillkor</a></span></div></details>
+    <div class="set" style="flex-direction:column;align-items:stretch;gap:8px"><span style="flex:none;margin-bottom:4px"><b style="font-weight:600">Policyer</b><span class="tiny">Hur vi hanterar dina uppgifter och reglerna för att använda Lirakorpen</span></span><a class="btn p w" href="${PRIVACY_URL}" target="_blank" rel="noreferrer">Integritetspolicy</a><a class="btn p w" href="${PRIVACY_URL.replace("privacy", "terms")}" target="_blank" rel="noreferrer">Användarvillkor</a></div></details>
   <details class="card sx" data-sx="Om Lirakorpen"${sxOpen("Om Lirakorpen")}><summary><h2>Om Lirakorpen</h2>${ic("down", 18)}</summary>
     <div class="set"><span style="flex:1"><b style="font-weight:600">Version ${APP_VERSION}</b><span class="tiny">Byggd ${APP_BUILT}${DEMO ? " · demo" : ""}</span></span>${isSiteAdmin() ? `<button class="btn sm" data-a="checkUpdate">Sök efter uppdatering</button>` : ""}</div>
     ${isSiteAdmin() ? `<div style="min-height:24px">${upd}</div>
