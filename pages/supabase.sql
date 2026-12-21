@@ -772,9 +772,29 @@ end $$;
 revoke execute on function public.lk_delete_user(uuid) from public, anon;
 grant execute on function public.lk_delete_user(uuid) to authenticated;
 
+-- ---------- public view for visitors who aren't signed in ----------
+-- Games that aren't members-only (from two weeks back), spot counts without names, organiser names,
+-- groups with a member count, and the pitch list. Nothing else is readable without signing in.
+create or replace function public.lk_public() returns jsonb
+language sql stable security definer set search_path = public as $$
+  with gs as (
+    select * from lk_games g where not coalesce((g.data ->> 'membersOnly')::boolean, false) and g.starts > now() - interval '14 days'
+  )
+  select jsonb_build_object(
+    'games', coalesce((select jsonb_agg(to_jsonb(gs) - 'created_at') from gs), '[]'),
+    'bookings', coalesce((select jsonb_agg(jsonb_build_object('id', b.id, 'game_id', b.game_id, 'role', b.role, 'status', b.status, 'guest', b.guest is not null, 'at', b.at, 'ok', b.data -> 'ok'))
+      from lk_bookings b join gs on gs.id = b.game_id where b.status in ('confirmed', 'waitlisted')), '[]'),
+    'players', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name)) from lk_players p where p.id in (select organiser from gs)), '[]'),
+    'groups', coalesce((select jsonb_agg(jsonb_build_object('id', gr.id, 'code', gr.code, 'data', gr.data, 'priority_hours', gr.priority_hours,
+      'members', (select count(*) from lk_group_members m where m.group_id = gr.id and m.role <> 'pending'))) from lk_groups gr), '[]'),
+    'venues', coalesce((select jsonb_agg(jsonb_build_object('id', v.id, 'area', v.area, 'data', v.data) order by v.created_at) from lk_venues v), '[]'));
+$$;
+revoke execute on function public.lk_public() from public;
+grant execute on function public.lk_public() to anon, authenticated;
+
 -- ---------- schema version ----------
 -- The page compares this with the version it expects and tells admins to rerun this file when it is behind.
-create or replace function public.lk_schema_version() returns int language sql immutable as $$ select 15 $$;
+create or replace function public.lk_schema_version() returns int language sql immutable as $$ select 16 $$;
 grant execute on function public.lk_schema_version() to authenticated, anon;
 
 -- ---------- live updates ----------
