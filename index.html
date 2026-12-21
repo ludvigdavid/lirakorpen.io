@@ -198,9 +198,10 @@ form.banf input{flex:1 1 180px}form.banf select{width:auto}
 <script>
 {
 // Bump on every change, together with version.json, so the update check finds it.
-const APP_VERSION = "1.10.1";
+const APP_VERSION = "1.11.0";
 const APP_BUILT = "2026-12-21";
 const CHANGELOG = [
+  ["1.11.0", "Matcher märks Inomhus eller Utomhus, och du kan filtrera på det under Hitta en match. Inställda matcher flyttas från Mina matcher till en egen lista, Inställda, och försvinner därifrån efter 24 timmar. Admin kan ta bort en inställd match direkt."],
   ["1.10.1", "Tydligare text för arrangören: din del av planhyran räknas som betald, du spelar inte gratis."],
   ["1.10.0", "Inga särskilda målvaktsplatser längre. Alla delar på samma platser, och den som vill kan anmäla sig som målvakt. Det syns i spelarlistan och används när lagen delas."],
   ["1.9.1", "Målvakter betalar som alla andra. Planhyran delas på alla som spelar."],
@@ -267,7 +268,9 @@ const ic = (n, s = 18) => `<svg class="ic" width="${s}" height="${s}" viewBox="0
 const FORMATS = Object.fromEntries(Array.from({ length: 19 }, (_, i) => [`${i + 2}v${i + 2}`, `${i + 2} mot ${i + 2}`]));
 // Spots = both teams on the pitch, goalkeepers included.
 const FORMAT_SPOTS = Object.fromEntries(Object.keys(FORMATS).map((k) => [k, 2 * parseInt(k, 10)]));
-const SURFACES = { turf: "Konstgräs", grass: "Gräs", indoor: "Inomhus", gravel: "Grus" };
+const SURFACES = { turf: "Konstgräs", grass: "Gräs", indoor: "Hallgolv", gravel: "Grus" };
+const INOUT = { indoor: "Inomhus", outdoor: "Utomhus" };
+const inoutOf = (g) => g.inout || (g.surface === "indoor" ? "indoor" : "outdoor");
 const LEVELS = { beginner: "Nybörjare", casual: "Motion", mixed: "Blandad", competitive: "Seriös" };
 const POSITIONS = { any: "Var som helst", goalkeeper: "Målvakt", defender: "Försvar", midfielder: "Mittfält", forward: "Anfall" };
 const PAY = { unpaid: "Ej betald", paid: "Betald", refunded: "Återbetald", waived: "Betald av arrangören" };
@@ -389,7 +392,7 @@ const save = () => {
 // pull and written to the lk_ tables; spot changes go through database functions.
 const SB_URL = "https://ewpphazmmvgoazbuzzho.supabase.co", SB_KEY = "sb_publishable_lWFKbW4At1jGYFqGjjnZlw_u6yk2G3r";
 const SB_LIB = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js";
-const SCHEMA_WANTED = 7; // bump together with lk_schema_version() in supabase.sql
+const SCHEMA_WANTED = 8; // bump together with lk_schema_version() in supabase.sql
 let schemaOld = false, noGuestCol = false, schemaVer = 0, mySwish = null;
 let sb = null, snap = null, dirty = false, pullT = null, queue = Promise.resolve();
 const msOf = (t) => (t ? new Date(t).getTime() : null), isoOf = (n) => new Date(n).toISOString();
@@ -667,7 +670,7 @@ function setCapacity(gid, cap) {
 }
 function cancelGame(g, reason) {
   if (!DEMO) return rpc("lk_cancel_game", { p_game: g.id, p_reason: reason || null });
-  g.status = "cancelled";
+  g.status = "cancelled"; g.cancelledAt = new Date().toISOString();
   for (const b of bookingsOf(g.id)) { b.owes = false; if (active(b) && b.user !== g.organiser) notify(b.user, `${g.title} ${kickoff(g.starts)} är inställd${reason ? ": " + reason : ""}`, "#g-" + g.code); }
 }
 function autoCancel() {
@@ -746,8 +749,8 @@ function icsFor(g) {
 let toastT;
 function toast(msg) { const t = $("#toast"); t.textContent = msg; t.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => (t.style.opacity = 0), 2800); }
 const spotsText = (n) => (n === 1 ? "1 plats kvar" : `${n} platser kvar`);
-const ui = { confirmLeave: false, guestOpen: false, confirmCancel: false, confirmRemove: null, menu: false, filter: { format: "", level: "", when: "" }, update: null, confirmReset: false };
-const resetUi = () => Object.assign(ui, { gmenu: false, proofView: null, banFor: null, admCancel: null, confirmLeave: false, guestOpen: false, confirmCancel: false, confirmRemove: null, menu: false, confirmReset: false, venueEdit: null });
+const ui = { confirmLeave: false, guestOpen: false, confirmCancel: false, confirmRemove: null, menu: false, filter: { inout: "", level: "", when: "" }, update: null, confirmReset: false };
+const resetUi = () => Object.assign(ui, { gmenu: false, proofView: null, banFor: null, admCancel: null, confirmLeave: false, guestOpen: false, confirmCancel: false, confirmRemove: null, menu: false, confirmReset: false, venueEdit: null, confirmDel: null });
 const plink = (pid, name) => `<a href="#p-${esc(pid)}">${esc(name)}</a>`;
 
 function gameCard(g) {
@@ -760,7 +763,7 @@ function gameCard(g) {
   const minNote = g.minPlayers && c < g.minPlayers && g.status === "open" && !isPast(g) ? ` · <span class="wn">${g.minPlayers - c} till behövs</span>` : "";
   return `<a class="card gc" href="#g-${esc(g.code)}">
     <div class="date"><span>${esc(fmt({ weekday: "short" }).format(d))}</span><b>${esc(fmt({ day: "numeric" }).format(d))}</b></div>
-    <div class="mid"><h3>${esc(g.title)} ${badge}${g.visibility !== "public" ? ` <span class="chip bl" title="Syns bara för den som har länken">Privat</span>` : ""}</h3><div class="sub">${esc(kickoff(g.starts))} · ${esc(g.venue)}</div>
+    <div class="mid"><h3>${esc(g.title)} ${badge} <span class="chip ${inoutOf(g) === "indoor" ? "bl" : ""}">${INOUT[inoutOf(g)]}</span>${g.visibility !== "public" ? ` <span class="chip bl" title="Syns bara för den som har länken">Privat</span>` : ""}</h3><div class="sub">${esc(kickoff(g.starts))} · ${esc(g.venue)}</div>
     <div class="tiny">${on ? esc(sizeLabel(g)) + " · " : ""}${esc(LEVELS[g.level])} · ${priceOf(g) ? `${g.split ? "ca " : ""}${priceOf(g)} kr` : "Gratis"}${grp ? ` · ${esc(grp.name)}` : ""}${minNote}</div></div>
     <div class="right">${right}</div></a>`;
 }
@@ -791,14 +794,18 @@ function loginView() {
 
 const guestBanner = () => (!DEMO && isGuest() ? `<div class="banner bl" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px"><span style="flex:1">Du är inloggad som gäst. Kontot finns bara i den här webbläsaren, så logga in med Google för att inte tappa dina matcher.</span><button class="btn sm" data-a="linkGoogle">Logga in med Google</button></div>` : "");
 const schemaBanner = () => (!DEMO && schemaOld && isSiteAdmin() ? `<div class="banner wn" style="margin-bottom:12px">Databasen är äldre än appen, så nya funktioner kan saknas. Kör den senaste supabase.sql i Supabase SQL Editor och ladda om sidan.</div>` : "");
+const cancelledAt = (g) => (g.cancelledAt ? new Date(g.cancelledAt).getTime() : new Date(g.starts).getTime());
 function home() {
   const soon = S.games.filter((g) => !isPast(g)).sort((a, b) => new Date(a.starts) - new Date(b.starts));
   const myIds = new Set(S.bookings.filter((b) => b.user === S.me && active(b)).map((b) => b.game));
-  const mine = soon.filter((g) => g.organiser === S.me || myIds.has(g.id));
+  const mine = soon.filter((g) => g.status !== "cancelled" && (g.organiser === S.me || myIds.has(g.id)));
+  // Cancelled games get their own list for 24 hours after the cancellation, then drop off the start page.
+  const cancelledList = S.games.filter((g) => g.status === "cancelled" && Date.now() < cancelledAt(g) + 24 * H && (isSiteAdmin() || g.organiser === S.me || myIds.has(g.id)))
+    .sort((a, b) => cancelledAt(b) - cancelledAt(a));
   const toRecord = S.games.filter((g) => g.organiser === S.me && isPast(g) && !g.recorded && g.status === "open");
   const f = ui.filter;
   const open = soon.filter((g) => g.visibility === "public" && g.status === "open")
-    .filter((g) => (!f.level || g.level === f.level) && (!f.when || new Date(g.starts) - Date.now() < 7 * D));
+    .filter((g) => (!f.inout || inoutOf(g) === f.inout) && (!f.level || g.level === f.level) && (!f.when || new Date(g.starts) - Date.now() < 7 * D));
   const myGroups = S.groups.filter((g) => isMember(g, S.me));
   const st = playerStats(S.me);
   const opts = (o, v, all) => `<option value="">${all}</option>` + Object.entries(o).map(([k, l]) => `<option value="${k}" ${k === v ? "selected" : ""}>${l}</option>`).join("");
@@ -809,9 +816,10 @@ function home() {
     <a class="btn" style="background:#fff;color:#0f3d29;border:0" href="#new">Skapa en match</a></section>
   ${toRecord.map((g) => `<a class="banner wn" href="#g-${g.code}" style="text-decoration:none">${esc(g.title)} är spelad. Fyll i närvaro och resultat ${ic("right", 16)}</a>`).join("")}
   ${mine.length ? `<h2 style="margin:6px 0 0">Mina matcher</h2><div class="list">${mine.map(gameCard).join("")}</div>` : ""}
+  ${cancelledList.length ? `<h2 style="margin:6px 0 0">Inställda</h2><p class="tiny" style="margin:0">Försvinner härifrån 24 timmar efter att matchen ställdes in.</p><div class="list">${cancelledList.map(gameCard).join("")}</div>` : ""}
   ${myGroups.length ? `<h2 style="margin:6px 0 0">Mina grupper</h2><div class="g2">${myGroups.map((g) => `<a class="card" href="#grp-${g.code}" style="text-decoration:none;padding:14px"><b>${esc(g.name)}</b><div class="tiny">${g.members.length} medlemmar · ${S.games.filter((x) => x.group === g.id && !isPast(x) && x.status === "open").length} kommande</div></a>`).join("")}</div>` : ""}
   ${S.games.length ? `<h2 style="margin:6px 0 0">Hitta en match</h2>
-  <div class="filters"><select id="fLevel" aria-label="Nivå">${opts(LEVELS, f.level, "Alla nivåer")}</select><select id="fWhen" aria-label="När"><option value="">När som helst</option><option value="week" ${f.when ? "selected" : ""}>Inom en vecka</option></select></div>` : ""}
+  <div class="filters"><select id="fInout" aria-label="Inne eller ute">${opts(INOUT, f.inout, "Inne och ute")}</select><select id="fLevel" aria-label="Nivå">${opts(LEVELS, f.level, "Alla nivåer")}</select><select id="fWhen" aria-label="När"><option value="">När som helst</option><option value="week" ${f.when ? "selected" : ""}>Inom en vecka</option></select></div>` : ""}
   ${open.length ? `<div class="list">${open.map(gameCard).join("")}</div>` : (S.games.length ? `<p class="card sub" style="margin:0">Inga öppna matcher som matchar.</p>` : `<section class="card"><h2>Inga matcher ännu</h2><p class="sub" style="margin:0 0 12px">Skapa den första matchen och dela länken i forumet eller gruppchatten. Den som öppnar länken kan anmäla sig direkt.</p><a class="btn p" href="#new">Skapa en match</a></section>`)}`;
 }
 
@@ -957,11 +965,12 @@ function gameView(g) {
     canEdit ? `<a href="#edit-${g.code}">${ic("pencil", 16)}Redigera match</a>` : "",
     canLeave ? `<button data-a="leaveFromMenu">${ic("leave", 16)}Avboka min plats</button>` : "",
     canEdit ? (ui.confirmCancel ? `<button class="dg" data-a="cancelGame">${ic("cancel", 16)}Ja, ställ in matchen</button><button data-a="noCancel">Avbryt</button>` : `<button class="dg" data-a="askCancel">${ic("cancel", 16)}Ställ in matchen</button>`) : "",
+    cancelled && isSiteAdmin() ? (ui.confirmDel === g.id ? `<button class="dg" data-a="delGame" data-id="${g.id}">${ic("x", 16)}Ja, ta bort för alla</button><button data-a="noDel">Avbryt</button>` : `<button class="dg" data-a="askDel" data-id="${g.id}">${ic("x", 16)}Ta bort matchen</button>`) : "",
   ].filter(Boolean);
   const hacts = !mItems.length ? "" : `<div class="hacts"><button class="ibtn" data-a="gmenu" aria-label="Fler val" aria-expanded="${!!ui.gmenu}">${ic("more", 20)}</button><div class="menu ${ui.gmenu ? "open" : ""}">${mItems.join("")}</div></div>`;
   return `<a class="back" href="${grp ? "#grp-" + grp.code : "#"}">${ic("left")} ${grp ? esc(grp.name) : "Alla matcher"}</a>
   <section class="card top"><div class="head ${hacts ? "acts" : ""}">${hacts}
-    <div class="meta">${esc(SURFACES[g.surface])} · ${esc(LEVELS[g.level])} · ${g.duration} min${g.series ? " · Varje vecka" : ""}${g.visibility !== "public" ? " · Privat, bara via länk" : ""}</div>
+    <div class="meta">${esc(INOUT[inoutOf(g)])} · ${esc(SURFACES[g.surface])} · ${esc(LEVELS[g.level])} · ${g.duration} min${g.series ? " · Varje vecka" : ""}${g.visibility !== "public" ? " · Privat, bara via länk" : ""}</div>
     <h1 style="margin-top:4px">${esc(g.title)}</h1>
     <p>${esc(kickoff(g.starts))}–${esc(time(end))}</p>
     <p>${esc(g.venue)}${g.address ? ", " + esc(g.address) : ""} · <a href="${maps}" target="_blank" rel="noreferrer">Karta</a></p></div>
@@ -1039,7 +1048,7 @@ function newView(g = null) {
     <div class="grid"><label class="f">Plan<input id="nVenue" required maxlength="120" value="${v("venue", "")}" placeholder="Heden konstgräs"></label><label class="f">Adress (valfritt)<input id="nAddr" maxlength="200" value="${v("address", "")}"></label></div>
     <div class="grid"><label class="f">Datum<input id="nDate" type="date" required value="${d}"></label><label class="f">Avspark<input id="nTime" type="time" required value="${hm}"></label><label class="f">Längd (min)<input id="nDur" type="number" min="15" max="300" step="15" value="${v("duration", 60)}"></label></div>
     ${g ? "" : `<label class="check"><input type="checkbox" id="nRepeat">Upprepa varje vecka (skapar fyra veckor framåt)</label>`}
-    <div class="grid"><label class="f">Underlag<select id="nSurface">${opts(SURFACES, g ? g.surface : "turf")}</select></label><label class="f">Nivå<select id="nLevel">${opts(LEVELS, g ? g.level : "mixed")}</select></label></div>
+    <div class="grid"><label class="f">Inne eller ute<select id="nInout">${opts(INOUT, g ? inoutOf(g) : pre?.kind === "indoor" ? "indoor" : "outdoor")}</select></label><label class="f">Underlag<select id="nSurface">${opts(SURFACES, g ? g.surface : pre?.kind === "indoor" ? "indoor" : pre?.kind === "grass" ? "grass" : "turf")}</select></label><label class="f">Nivå<select id="nLevel">${opts(LEVELS, g ? g.level : "mixed")}</select></label></div>
     <div class="grid"><label class="f">Minst antal spelare<input id="nMin" type="number" min="2" max="40" value="${g ? g.minPlayers || 2 : 10}" required><span class="tiny">Matchen blir av när så många anmält sig</span></label><label class="f">Max antal spelare<input id="nCap" type="number" min="2" max="40" value="${g && !g.noMax ? g.capacity : ""}" placeholder="Inget max"><span class="tiny">Tomt = inget max (upp till 40)</span></label></div>
     <label class="f">Planhyra totalt (kr)<input id="nCost" type="number" min="0" max="20000" value="${v("pitchCost", 1200)}"></label>
     <p class="tiny" id="nPriceInfo" style="margin:-4px 0 0">${priceInfo(+(g ? g.pitchCost : 1200) || 0, g ? g.minPlayers || 2 : 10, g && !g.noMax ? g.capacity : 0)}</p>
@@ -1128,7 +1137,8 @@ function adminView() {
     body = `<section class="card">${tbl(["Match", "Arrangör", ">Platser", ">Betalt", "Status", ""], list.map((g) => {
       const c = confirmedOf(g.id).length, w = waitOf(g.id).length, payers = confirmedOf(g.id).filter((b) => b.user !== g.organiser && priceOf(g));
       const st = g.status === "cancelled" ? `<span class="chip rd">Inställd</span>` : isPast(g) ? `<span class="chip bl">${g.recorded ? "Spelad" : "Ej rapporterad"}</span>` : `<span class="chip">Öppen</span>`;
-      const act = g.status === "open" && !isPast(g) ? (ui.admCancel === g.id ? `<button class="btn sm dd" data-a="admCancelGo" data-id="${g.id}">Ställ in?</button>` : `<button class="btn sm" data-a="admCancel" data-id="${g.id}">Ställ in</button>`) : "";
+      const act = g.status === "open" && !isPast(g) ? (ui.admCancel === g.id ? `<button class="btn sm dd" data-a="admCancelGo" data-id="${g.id}">Ställ in?</button>` : `<button class="btn sm" data-a="admCancel" data-id="${g.id}">Ställ in</button>`)
+        : g.status === "cancelled" ? (ui.confirmDel === g.id ? `<button class="btn sm dd" data-a="delGame" data-id="${g.id}">Ta bort?</button>` : `<button class="btn sm" data-a="askDel" data-id="${g.id}">Ta bort</button>`) : "";
       return `<tr><td><a href="#g-${g.code}"><b>${esc(g.title)}</b></a><br><span class="tiny">${esc(kickoff(g.starts))} · ${esc(g.venue)} · ${esc(sizeLabel(g))}</span></td><td>${pName(g.organiser)}</td><td class="n">${c}/${g.capacity}${w ? `<br><span class="tiny">+${w} väntar</span>` : ""}</td><td class="n">${priceOf(g) ? `${payers.filter((b) => b.pay === "paid").length}/${payers.filter((b) => b.pay !== "waived").length}` : "Gratis"}</td><td>${st}</td><td><div class="acts">${act}</div></td></tr>`;
     }))}</section>`;
   } else if (tab === "payments") {
@@ -1341,6 +1351,14 @@ document.body.addEventListener("click", async (e) => {
   if (a === "askRemove") { ui.confirmRemove = id; return render(); }
   if (a === "remove") { ui.confirmRemove = null; return act(() => removePlayer(id), "Spelaren är borttagen"); }
   if (a === "cap") { const v = +$("#cap").value || 0; return act(async () => { g.noMax = !v; save(); await setCapacity(g.id, v ? Math.max(2, Math.min(40, v)) : 40); }, v ? "Max antal sparat" : "Inget max"); }
+  if (a === "askDel") { if (!isSiteAdmin()) return; ui.confirmDel = id; ui.gmenu = !!currentGame(); return render(); }
+  if (a === "noDel") { ui.confirmDel = null; ui.gmenu = false; return render(); }
+  if (a === "delGame") { if (!isSiteAdmin()) return; const x = game(id); ui.confirmDel = null; ui.gmenu = false; const here = currentGame()?.id === x.id; return act(async () => {
+    if (!DEMO) { const { error } = await sb.from("lk_games").delete().eq("id", x.id); if (error) throw new Rule("Kunde inte ta bort: " + error.message); }
+    logAdmin(`Tog bort den inställda matchen ${x.title} ${kickoff(x.starts)}`);
+    S.games = S.games.filter((y) => y.id !== x.id); S.bookings = S.bookings.filter((b) => b.game !== x.id); S.messages = S.messages.filter((m) => m.game !== x.id);
+    if (here) go("#");
+  }, "Matchen är borttagen"); }
   if (a === "askCancel") { ui.confirmCancel = true; ui.gmenu = true; return render(); }
   if (a === "noCancel") { ui.confirmCancel = false; ui.gmenu = false; return render(); }
   if (a === "cancelGame") { ui.confirmCancel = false; ui.gmenu = false; return act(() => cancelGame(g), "Matchen är inställd. Alla har fått en avisering."); }
@@ -1405,7 +1423,7 @@ document.body.addEventListener("change", async (e) => {
   }
   if (e.target.id === "vAreaSel") { ui.venueArea = e.target.value; return render(); }
   if (e.target.id === "vKindSel") { ui.venueKind = e.target.value; return render(); }
-  const map = { fFormat: "format", fLevel: "level", fWhen: "when" };
+  const map = { fInout: "inout", fLevel: "level", fWhen: "when" };
   if (map[e.target.id]) { ui.filter[map[e.target.id]] = e.target.value; render(); }
   if (e.target.dataset.s) { S.settings[e.target.dataset.s] = e.target.checked; save(); toast("Sparat"); }
 });
@@ -1498,7 +1516,7 @@ $("#app").addEventListener("submit", async (e) => {
     return act(async () => {
       delete eg.format;
       Object.assign(eg, { title: $("#nTitle").value.trim(), venue: $("#nVenue").value.trim(), address: $("#nAddr").value.trim(), starts, duration: +$("#nDur").value || 60,
-        surface: $("#nSurface").value, level: $("#nLevel").value, minPlayers: sz.minPlayers, noMax: sz.noMax, split: true,
+        inout: $("#nInout").value, surface: $("#nSurface").value, level: $("#nLevel").value, minPlayers: sz.minPlayers, noMax: sz.noMax, split: true,
         pitchCost: sz.pitchCost, price: sz.price, swish: sw, freeCancel: 24, refund: "replaced",
         notes: $("#nNotes").value.trim(), visibility: $("#nPublic").checked ? "public" : "unlisted" });
       if (moved) bookingsOf(eg.id).filter((b) => active(b) && !b.guest && b.user !== S.me).forEach((b) => notify(b.user, `Ändrat: ${eg.title} är nu ${kickoff(eg.starts)}, ${eg.venue}`, "#g-" + eg.code));
@@ -1518,7 +1536,7 @@ $("#app").addEventListener("submit", async (e) => {
     let firstGame;
     for (let w = 0; w < (repeat ? 4 : 1); w++) {
       const ng = { id: uid(), code: uid().slice(0, 6), status: "open", organiser: S.me, title: $("#nTitle").value.trim(), venue: $("#nVenue").value.trim(), address: $("#nAddr").value.trim(),
-        starts: new Date(new Date(first).getTime() + w * 7 * D).toISOString(), duration: +$("#nDur").value || 60, surface: $("#nSurface").value, level: $("#nLevel").value,
+        starts: new Date(new Date(first).getTime() + w * 7 * D).toISOString(), duration: +$("#nDur").value || 60, inout: $("#nInout").value, surface: $("#nSurface").value, level: $("#nLevel").value,
         capacity: cap, gkSlots: 0, minPlayers: sz.minPlayers, noMax: sz.noMax, split: true, pitchCost: sz.pitchCost, price: sz.price, swish: sw,
         freeCancel: 24, refund: "replaced", group: $("#nGroup")?.value || null, notes: $("#nNotes").value.trim(), visibility: $("#nPublic").checked ? "public" : "unlisted", teams: null, result: null, recorded: false, series };
       S.games.push(ng); firstGame ||= ng;
