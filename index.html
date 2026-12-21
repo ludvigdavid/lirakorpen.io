@@ -116,6 +116,7 @@ h3{font-size:15px;margin:14px 0 4px}
 .status{display:flex;gap:12px;align-items:center}
 .tick{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-size:20px;font-weight:800;flex:none}
 .stack{display:flex;flex-direction:column;gap:10px}
+details.sx>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px}details.sx>summary::-webkit-details-marker{display:none}details.sx>summary h2{margin:0}details.sx>summary svg{transition:transform .2s;opacity:.7;flex:none}details.sx[open]>summary{margin-bottom:12px}details.sx[open]>summary svg{transform:rotate(180deg)}
 .warnbox{background:var(--redbg);border-radius:12px;padding:12px;font-size:14px}
 .inline{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .inline input{flex:1 1 160px}
@@ -237,9 +238,10 @@ form.banf input{flex:1 1 180px}form.banf select{width:auto}
 {
 // Bump on every change, together with version.json, so the update check finds it.
 const PUSH_ON = false; // pushnotiser pausade tills vidare
-const APP_VERSION = "1.18.2";
+const APP_VERSION = "1.18.3";
 const APP_BUILT = "2026-12-21";
 const CHANGELOG = [
+  ["1.18.3", "Inställningar är kortare: varje sektion fälls ut när du trycker på den."],
   ["1.18.2", "Rapportformuläret visar bara spelare du har spelat med eller delar grupp med."],
   ["1.18.1", "Kontakt och hjälp är ett enda formulär: fråga, fel eller rapport om en spelare. Ingen e-postadress visas, allt hamnar under Admin > Inkorg."],
   ["1.18.0", "Engelska: välj English under Inställningar > Utseende (svenska är standard). Min kalender: dina matcher i en månadsvy, nås från namnmenyn och Mina matcher, och kan laddas ner till telefonens kalender. Admin kan ta bort användare helt under Admin > Spelare."],
@@ -317,6 +319,7 @@ const ICONS = {
   pin: '<path d="M12 17v5M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>',
   left: '<path d="m12 19-7-7 7-7M19 12H5"/>',
   right: '<path d="M5 12h14M12 5l7 7-7 7"/>',
+  down: '<path d="m6 9 6 6 6-6"/>',
   more: '<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',
   cancel: '<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/>',
   leave: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
@@ -1430,29 +1433,29 @@ function settingsView() {
   const upd = !u ? "" : u.state === "checking" ? `<span class="tiny">Söker…</span>` : u.state === "latest" ? `<span class="chip">Du har senaste versionen</span>`
     : u.state === "new" ? `<span class="chip wn">Version ${esc(u.version)} finns</span> <button class="btn sm p" data-a="reload">Uppdatera nu</button>` : `<span class="tiny">Kunde inte söka efter uppdatering (${esc(u.msg)})</span>`;
   return `<a class="back" href="#">${ic("left")} Tillbaka</a><h1>Inställningar</h1>
-  <section class="card"><h2>Utseende</h2><div class="seg" role="group" aria-label="Tema">${[["system", "System"], ["light", "Ljust"], ["dark", "Mörkt"]].map(([v, l]) => `<button data-a="theme" data-id="${v}" class="${s.theme === v ? "on" : ""}">${l}</button>`).join("")}</div>
-    <div class="set" style="margin-top:8px"><span style="flex:1"><b style="font-weight:600">Språk</b></span><select id="sLang" style="width:auto" aria-label="Språk"><option value="sv" ${isEn() ? "" : "selected"}>Svenska</option>${EN_READY ? `<option value="en" ${isEn() ? "selected" : ""}>English</option>` : ""}</select></div></section>
-  <section class="card"><h2>Aviseringar</h2>
+  <details class="card sx" data-sx="Utseende"${sxOpen("Utseende")}><summary><h2>Utseende</h2>${ic("down", 18)}</summary><div class="seg" role="group" aria-label="Tema">${[["system", "System"], ["light", "Ljust"], ["dark", "Mörkt"]].map(([v, l]) => `<button data-a="theme" data-id="${v}" class="${s.theme === v ? "on" : ""}">${l}</button>`).join("")}</div>
+    <div class="set" style="margin-top:8px"><span style="flex:1"><b style="font-weight:600">Språk</b></span><select id="sLang" style="width:auto" aria-label="Språk"><option value="sv" ${isEn() ? "" : "selected"}>Svenska</option>${EN_READY ? `<option value="en" ${isEn() ? "selected" : ""}>English</option>` : ""}</select></div></details>
+  <details class="card sx" data-sx="Aviseringar"${sxOpen("Aviseringar")}><summary><h2>Aviseringar</h2>${ic("down", 18)}</summary>
     ${DEMO ? sw("push", "Push-notiser", "På telefonen, även när appen är stängd") + sw("email", "E-post", "") : (PUSH_ON ? pushRow() : "")}
     ${sw("remind24", "Påminnelse 24 timmar innan", "")}${sw("remind2", "Påminnelse 2 timmar innan", "")}
-    ${sw("waitlist", "När jag flyttas upp från väntelistan", "")}${sw("chat", "Nya chattmeddelanden", "Kan bli många i stora grupper")}</section>
-  <section class="card"><h2>Integritet</h2>
-    ${sw("showLevel", "Visa min nivå för andra", "Arrangörer ser den alltid, för lagdelningen")}${sw("showStats", "Visa min statistik på profilen", "")}</section>
-  <section class="card"><h2>Arrangör</h2>
+    ${sw("waitlist", "När jag flyttas upp från väntelistan", "")}${sw("chat", "Nya chattmeddelanden", "Kan bli många i stora grupper")}</details>
+  <details class="card sx" data-sx="Integritet"${sxOpen("Integritet")}><summary><h2>Integritet</h2>${ic("down", 18)}</summary>
+    ${sw("showLevel", "Visa min nivå för andra", "Arrangörer ser den alltid, för lagdelningen")}${sw("showStats", "Visa min statistik på profilen", "")}</details>
+  <details class="card sx" data-sx="Arrangör"${sxOpen("Arrangör")}><summary><h2>Arrangör</h2>${ic("down", 18)}</summary>
     <div class="set"><span style="flex:1"><b style="font-weight:600">Swish-nummer</b><span class="tiny">${p.swish ? esc(phoneFmt(p.swish)) : "Inte angivet"}</span></span><a class="btn sm" href="#p-${p.id}">Ändra</a></div>
-    ${sw("autoBalance", "Dela upp lag automatiskt", "Två timmar innan avspark")}</section>
-  <section class="card"><h2>Konto</h2>
+    ${sw("autoBalance", "Dela upp lag automatiskt", "Två timmar innan avspark")}</details>
+  <details class="card sx" data-sx="Konto"${sxOpen("Konto")}><summary><h2>Konto</h2>${ic("down", 18)}</summary>
     <div class="set"><span style="flex:1"><b style="font-weight:600">${p.guest ? "Gästkonto" : "Inloggad"}</b><span class="tiny">${p.guest ? "Finns bara i den här webbläsaren" : esc(p.email)}</span></span><span class="acts">${p.guest ? `<button class="btn sm p" data-a="linkGoogle">Logga in med Google</button>` : ""}<button class="btn sm" data-a="logout">Logga ut</button></span></div>
     <div class="set"><span style="flex:1"><b style="font-weight:600">Mina data</b><span class="tiny">Profil, bokningar och meddelanden som en fil</span></span><button class="btn sm" data-a="export">Ladda ner</button></div>
-    ${DEMO ? `<div class="set"><span style="flex:1"><b style="font-weight:600">${DEMO ? "Börja om demon" : "Radera all data på den här enheten"}</b><span class="tiny">${DEMO ? "Tar bort allt du ändrat" : "Alla konton, matcher och chattar i den här webbläsaren"}</span></span>${ui.confirmReset ? `<button class="btn sm dd" data-a="doReset">Ja, börja om</button>` : `<button class="btn sm d" data-a="askReset">Börja om</button>`}</div>` : ""}</section>
-  <section class="card"><h2>Kontakt och hjälp</h2>
+    ${DEMO ? `<div class="set"><span style="flex:1"><b style="font-weight:600">${DEMO ? "Börja om demon" : "Radera all data på den här enheten"}</b><span class="tiny">${DEMO ? "Tar bort allt du ändrat" : "Alla konton, matcher och chattar i den här webbläsaren"}</span></span>${ui.confirmReset ? `<button class="btn sm dd" data-a="doReset">Ja, börja om</button>` : `<button class="btn sm d" data-a="askReset">Börja om</button>`}</div>` : ""}</details>
+  <details class="card sx" data-sx="Kontakt och hjälp"${sxOpen("Kontakt och hjälp")}><summary><h2>Kontakt och hjälp</h2>${ic("down", 18)}</summary>
     <p class="sub" style="margin:0">Frågor, idéer, något som inte funkar eller en spelare som inte sköter sig? Skriv här så hamnar det hos administratörerna.</p>${reportForm(null)}
-    <p class="tiny" style="margin:8px 0 0">Betalningar sker direkt mellan spelarna och arrangören. Lirakorpen hanterar inga pengar och kan inte gå in i betalningar eller återbetalningar.</p></section>
-  <section class="card"><h2>Om Lirakorpen</h2>
+    <p class="tiny" style="margin:8px 0 0">Betalningar sker direkt mellan spelarna och arrangören. Lirakorpen hanterar inga pengar och kan inte gå in i betalningar eller återbetalningar.</p></details>
+  <details class="card sx" data-sx="Om Lirakorpen"${sxOpen("Om Lirakorpen")}><summary><h2>Om Lirakorpen</h2>${ic("down", 18)}</summary>
     <div class="set"><span style="flex:1"><b style="font-weight:600">Version ${APP_VERSION}</b><span class="tiny">Byggd ${APP_BUILT}${DEMO ? " · demo" : ""}</span></span>${isSiteAdmin() ? `<button class="btn sm" data-a="checkUpdate">Sök efter uppdatering</button>` : ""}</div>
     ${isSiteAdmin() ? `<div style="min-height:24px">${upd}</div>
     <h3>Nytt i versionerna</h3>${CHANGELOG.map(([v, t]) => `<p style="margin:4px 0 8px;font-size:14px"><b>${v}</b> ${esc(t)}</p>`).join("")}` : ""}
-    <p class="tiny" style="margin:8px 0 0">${privacyLink()} · ${termsLink()} · Källkod: <a href="https://github.com/ludvigdavid/lirakorpen.io" target="_blank" rel="noreferrer">github.com/ludvigdavid/lirakorpen.io</a></p></section>`;
+    <p class="tiny" style="margin:8px 0 0">${privacyLink()} · ${termsLink()} · Källkod: <a href="https://github.com/ludvigdavid/lirakorpen.io" target="_blank" rel="noreferrer">github.com/ludvigdavid/lirakorpen.io</a></p></details>`;
 }
 
 async function checkUpdate() {
@@ -1544,6 +1547,9 @@ function translateDom(root) {
   for (const el of root.querySelectorAll("[placeholder],[aria-label],[title]")) for (const a of ["placeholder", "aria-label", "title"]) { const v = el.getAttribute(a); if (v) { const o = tx(v); if (o !== v) el.setAttribute(a, o); } }
 }
 // Players you can report from the contact form: people from your games (organiser and sign-ups) and your groups.
+// Settings sections fold up; which ones are open survives re-renders.
+const sxOpen = (k) => ((ui.sx ||= new Set()).has(k) ? " open" : "");
+document.addEventListener("toggle", (e) => { const k = e.target.dataset?.sx; if (!k) return; (ui.sx ||= new Set())[e.target.open ? "add" : "delete"](k); }, true);
 function knownPlayers() {
   const ids = new Set(), mine = new Set(S.bookings.filter((b) => b.user === S.me && !b.guest).map((b) => b.game));
   for (const g of S.games) if (g.organiser === S.me || mine.has(g.id)) { ids.add(g.organiser); bookingsOf(g.id).forEach((b) => ids.add(b.user)); }
