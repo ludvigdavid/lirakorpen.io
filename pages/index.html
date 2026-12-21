@@ -83,7 +83,7 @@ h3{font-size:15px;margin:14px 0 4px}
 .hacts .menu{top:46px;min-width:220px}.menu .dg{color:var(--red)}.menu .dg:hover{background:var(--redbg)}
 .top .meta{font-size:13px;color:#bfe9d1;font-weight:600}
 .top .head p{margin:4px 0 0;color:#e2f6ea}
-.top .head a{color:#fff}
+.top .head a{color:#fff}.top .head .menu a{color:var(--ink)}.top .head .menu a.dg{color:var(--red)}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-bottom:1px solid var(--line);text-align:center}
 .stats>div{padding:12px 6px}.stats>div+div{border-left:1px solid var(--line)}
 .stats b{font-size:24px;display:block;line-height:1.2}
@@ -196,9 +196,10 @@ form.banf input{flex:1 1 180px}form.banf select{width:auto}
 <script>
 {
 // Bump on every change, together with version.json, so the update check finds it.
-const APP_VERSION = "1.5.2";
+const APP_VERSION = "1.6.0";
 const APP_BUILT = "2026-12-21";
 const CHANGELOG = [
+  ["1.6.0", "Arrangörens e-post syns på matchsidan. Swish-numret syns bara för spelare som loggat in med Google och anmält sig till arrangörens match, och det skyddas i databasen. Versionsinfo och uppdateringar syns bara för admin. Knappen heter nu Logga in med Google."],
   ["1.5.2", "Nivån visas med namn även i grupplistor, i stället för prickar."],
   ["1.5.1", "Nya nivånamn: Kass, Hyfsad, Duktig, Avancerad och Elitspelare."],
   ["1.5.0", "Spelarnivåer har namn i stället för siffror: Nybörjare, Motionär, Van spelare, Erfaren och Seriespelare."],
@@ -373,13 +374,13 @@ const save = () => {
 // pull and written to the lk_ tables; spot changes go through database functions.
 const SB_URL = "https://ewpphazmmvgoazbuzzho.supabase.co", SB_KEY = "sb_publishable_lWFKbW4At1jGYFqGjjnZlw_u6yk2G3r";
 const SB_LIB = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js";
-const SCHEMA_WANTED = 3; // bump together with lk_schema_version() in supabase.sql
-let schemaOld = false, noGuestCol = false;
+const SCHEMA_WANTED = 4; // bump together with lk_schema_version() in supabase.sql
+let schemaOld = false, noGuestCol = false, schemaVer = 0, mySwish = null;
 let sb = null, snap = null, dirty = false, pullT = null, queue = Promise.resolve();
 const msOf = (t) => (t ? new Date(t).getTime() : null), isoOf = (n) => new Date(n).toISOString();
 const GAME_COLS = { id: "id", code: "code", organiser: "organiser", status: "status", starts: "starts", duration: "duration", capacity: "capacity", gkSlots: "gk_slots", price: "price", freeCancel: "free_cancel", refund: "refund", group: "group_id", minPlayers: "min_players", recorded: "recorded", proofVerified: "proof_verified" };
 const SPECS = [
-  { t: "lk_players", pk: ["id"], ins: false, rows: () => S.players.map((p) => ({ id: p.id, name: p.name, level: p.level || null, position: p.position || "any", swish: p.swish || "", role: p.role || null, ban: p.ban || null })) },
+  { t: "lk_players", pk: ["id"], ins: false, rows: () => S.players.map((p) => ({ id: p.id, name: p.name, level: p.level || null, position: p.position || "any", ...(schemaVer >= 4 ? {} : { swish: p.swish || "" }), role: p.role || null, ban: p.ban || null })) },
   { t: "lk_groups", pk: ["id"], rows: () => S.groups.map((g) => ({ id: g.id, code: g.code, priority_hours: g.priorityHours ?? 48, data: { name: g.name, desc: g.desc } })) },
   { t: "lk_group_members", pk: ["group_id", "user_id"], del: true, rows: () => S.groups.flatMap((g) => g.members.map((m) => ({ group_id: g.id, user_id: m.user, role: m.role }))) },
   { t: "lk_games", pk: ["id"], rows: () => S.games.map((g) => { const row = { data: {} }; for (const [k, v] of Object.entries(g)) GAME_COLS[k] ? (row[GAME_COLS[k]] = v) : (row.data[k] = v); return row; }) },
@@ -392,9 +393,10 @@ const SPECS = [
 const snapshot = () => SPECS.map((sp) => new Map(sp.rows().map((row) => [sp.pk.map((k) => row[k]).join("|"), JSON.stringify(row)])));
 const sameSnap = (a, b) => a.every((m, i) => m.size === b[i].size && [...m].every(([k, v]) => b[i].get(k) === v));
 const enqueue = (fn) => (queue = queue.then(fn).catch((e) => { console.error(e); toast("Något gick fel: " + (e.message || e)); }));
+const swishChanged = () => schemaVer >= 4 && mySwish !== null && (me()?.swish || "") !== (mySwish || "");
 function liveSave() {
   if (!sb || !snap || !S.me || S.loading) return;
-  if (sameSnap(snap, snapshot())) return;
+  if (sameSnap(snap, snapshot()) && !swishChanged()) return;
   dirty = true;
   enqueue(async () => { dirty = false; const n = await pushChanges(); if (n) await pull(); });
 }
@@ -402,6 +404,7 @@ async function pushChanges() {
   const now = snapshot(), before = snap, errs = []; let ops = 0;
   const pkOf = (sp, row) => Object.fromEntries(sp.pk.map((k) => [k, row[k]]));
   const run = async (q) => { ops++; const { error } = await q; if (error) errs.push(error.message); };
+  if (swishChanged()) { mySwish = me().swish || ""; await run(sb.rpc("lk_set_swish", { p_swish: mySwish })); }
   for (let i = 0; i < SPECS.length; i++) {
     const sp = SPECS[i];
     for (const [k, j] of now[i]) {
@@ -427,27 +430,30 @@ async function pull() {
     // Older databases lack newer columns: fall back instead of breaking the page.
     q(sb.from("lk_players").select("id,name,level,position,swish,role,ban,joined" + (noGuestCol ? "" : ",guest"))).catch((e) => {
       if (e.code !== "42703") throw e; noGuestCol = schemaOld = true; return q(sb.from("lk_players").select("id,name,level,position,swish,role,ban,joined"));
-    }), q(sb.rpc("lk_emails")),
+    }), schemaVer >= 4 ? q(sb.rpc("lk_contacts")) : q(sb.rpc("lk_emails")),
     q(sb.from("lk_groups").select("*")), q(sb.from("lk_group_members").select("*")), q(sb.from("lk_games").select("*")),
     q(sb.from("lk_bookings").select("*").order("at")), q(sb.from("lk_messages").select("*").order("at", { ascending: false }).limit(1000)),
     q(sb.from("lk_notifs").select("*").eq("user_id", uid).order("at", { ascending: false }).limit(100)), q(sb.from("lk_ratings").select("*")),
   ]);
+  // From schema 4 the database hands out Swish numbers only to those who may see them.
+  const gsw = schemaVer >= 4 ? Object.fromEntries((await q(sb.rpc("lk_game_swish"))).map((x) => [x.game_id, x.swish])) : null;
   const admin = players.some((p) => p.id === uid && p.role === "admin");
   const audit = admin ? await q(sb.from("lk_audit").select("*").order("at", { ascending: false }).limit(300)) : [];
   if (dirty) return;
   if (!players.some((p) => p.id === uid)) { await sb.auth.signOut(); return location.reload(); }
   const em = Object.fromEntries(emails.map((e) => [e.id, e.email]));
+  const psw = schemaVer >= 4 ? Object.fromEntries(emails.map((e) => [e.id, e.swish || ""])) : null;
   S = { ...S,
-    players: players.map((p) => ({ id: p.id, name: p.name, email: em[p.id] || "", level: p.level, position: p.position, swish: p.swish, role: p.role, ban: p.ban, guest: !!p.guest, joined: msOf(p.joined),
+    players: players.map((p) => ({ id: p.id, name: p.name, email: em[p.id] || "", level: p.level, position: p.position, swish: psw ? psw[p.id] || "" : p.swish, role: p.role, ban: p.ban, guest: !!p.guest, joined: msOf(p.joined),
       ratings: ratings.filter((x) => x.to_user === p.id).map((x) => ({ by: x.by_user, value: x.value, game: x.game_id })) })),
     groups: groups.map((g) => ({ id: g.id, code: g.code, name: g.data?.name || "", desc: g.data?.desc || "", priorityHours: g.priority_hours, members: members.filter((m) => m.group_id === g.id).map((m) => ({ user: m.user_id, role: m.role })) })),
-    games: games.map((row) => { const g = { ...row.data }; for (const [k, c] of Object.entries(GAME_COLS)) g[k] = row[c]; return g; }),
+    games: games.map((row) => { const g = { ...row.data }; for (const [k, c] of Object.entries(GAME_COLS)) g[k] = row[c]; if (gsw) { if (row.id in gsw) g.swish = gsw[row.id]; else delete g.swish; } return g; }),
     bookings: bookings.map((b) => ({ id: b.id, game: b.game_id, user: b.user_id, guest: b.guest, role: b.role, status: b.status, pay: b.pay, owes: b.owes, at: msOf(b.at), attended: b.data?.attended ?? null, goals: b.data?.goals || 0, assists: b.data?.assists || 0 })),
     messages: messages.reverse().map((m) => ({ id: m.id, game: m.game_id, group: m.group_id, user: m.user_id, body: m.body, pin: m.pin, at: msOf(m.at) })),
     notifs: notifs.map((n) => ({ id: n.id, user: n.user_id, text: n.text, link: n.link, at: msOf(n.at), read: n.read })),
     audit: audit.map((a) => ({ id: a.id, by: a.by_user, text: a.text, at: msOf(a.at) })),
   };
-  snap = snapshot();
+  snap = snapshot(); mySwish = me()?.swish ?? null;
   if (!S.loading) liveRender();
 }
 const schedulePull = () => { clearTimeout(pullT); pullT = setTimeout(() => enqueue(pull), 250); };
@@ -487,7 +493,8 @@ async function startSession(session) {
   }
   S.me = u.id;
   const ver = await sb.rpc("lk_schema_version");
-  if (ver.error || ver.data < SCHEMA_WANTED) schemaOld = true;
+  schemaVer = ver.error ? 0 : ver.data;
+  if (schemaVer < SCHEMA_WANTED) schemaOld = true;
   await pull();
   if (me()?.guest && !u.is_anonymous) { await sb.from("lk_players").update({ name: me().name }).eq("id", u.id); await pull(); toast("Ditt gästkonto är nu sparat med Google."); }
   S.loading = false;
@@ -737,7 +744,7 @@ function loginView() {
   </section>`;
 }
 
-const guestBanner = () => (!DEMO && isGuest() ? `<div class="banner bl" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px"><span style="flex:1">Du är inloggad som gäst. Kontot finns bara i den här webbläsaren, så spara det med Google för att inte tappa dina matcher.</span><button class="btn sm" data-a="linkGoogle">Spara med Google</button></div>` : "");
+const guestBanner = () => (!DEMO && isGuest() ? `<div class="banner bl" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px"><span style="flex:1">Du är inloggad som gäst. Kontot finns bara i den här webbläsaren, så logga in med Google för att inte tappa dina matcher.</span><button class="btn sm" data-a="linkGoogle">Logga in med Google</button></div>` : "");
 const schemaBanner = () => (!DEMO && schemaOld && isSiteAdmin() ? `<div class="banner wn" style="margin-bottom:12px">Databasen är äldre än appen, så nya funktioner kan saknas. Kör den senaste supabase.sql i Supabase SQL Editor och ladda om sidan.</div>` : "");
 function home() {
   const soon = S.games.filter((g) => !isPast(g)).sort((a, b) => new Date(a.starts) - new Date(b.starts));
@@ -825,7 +832,8 @@ function gameView(g) {
 
   let pay = "";
   if (due > 0 && !cancelled) {
-    if (!g.swish) pay = `<section class="card"><h2>Betala</h2><p class="sub" style="margin:0">Arrangören har inte lagt in ett Swish-nummer. Fråga i chatten hur du betalar.</p></section>`;
+    if (!g.swish && !DEMO && isGuest()) pay = `<section class="card"><h2>Betala</h2><p class="sub">Arrangörens Swish-nummer visas bara för spelare som loggat in med Google.</p><button class="btn p" data-a="linkGoogle">Logga in med Google</button></section>`;
+    else if (!g.swish) pay = `<section class="card"><h2>Betala</h2><p class="sub" style="margin:0">Arrangören har inte lagt in ett Swish-nummer. Fråga i chatten hur du betalar.</p></section>`;
     else {
       const msg = swishMsg(g, me().name);
       const qr = isPhone() ? "" : qrSvg(`C${g.swish};${due};${msg.replace(/;/g, " ")};0`);
@@ -917,7 +925,7 @@ function gameView(g) {
       <div><b class="${left ? "ok" : "wn"}">${conf.length}/${g.capacity}</b><span class="tiny">${past ? "spelade" : left ? spotsText(left) : "Fullt"}${wait.length && !past ? `<br>${wait.length} väntar` : ""}</span></div>
       <div><b>${g.gkSlots ? `${confirmedOf(g.id, "gk").length}/${g.gkSlots}` : "–"}</b><span class="tiny">målvakter${g.gkSlots && g.price ? "<br>spelar gratis" : ""}</span></div></div>
     <div class="fill"><i style="width:${Math.min(100, (conf.length / g.capacity) * 100)}%"></i></div>
-    <div class="body"><div class="status" style="gap:8px;flex-wrap:wrap">${avatar(org.name, "s")}<span class="sub">Arrangör:</span><b>${plink(org.id, org.name)}</b>${grp ? `<span class="sub">i</span><a href="#grp-${grp.code}" style="font-weight:700">${esc(grp.name)}</a>` : ""}</div>
+    <div class="body"><div class="status" style="gap:8px;flex-wrap:wrap">${avatar(org.name, "s")}<span class="sub">Arrangör:</span><b>${plink(org.id, org.name)}</b>${grp ? `<span class="sub">i</span><a href="#grp-${grp.code}" style="font-weight:700">${esc(grp.name)}</a>` : ""}${org.email && !isOrg ? `<a class="sub" href="mailto:${esc(org.email)}" style="text-decoration:underline">${esc(org.email)}</a>` : ""}</div>
       ${g.notes ? `<p style="margin:0;white-space:pre-line">${esc(g.notes)}</p>` : ""}${banners.join("")}</div></section>
   ${joinHtml}${pay}${after}${teams}
   <section class="card"><h2>Spelare <span class="tiny">(${conf.length})</span></h2>
@@ -1120,13 +1128,13 @@ function settingsView() {
     <div class="set"><span style="flex:1"><b style="font-weight:600">Swish-nummer</b><span class="tiny">${p.swish ? esc(phoneFmt(p.swish)) : "Inte angivet"}</span></span><a class="btn sm" href="#p-${p.id}">Ändra</a></div>
     ${sw("autoBalance", "Dela upp lag automatiskt", "Två timmar innan avspark")}</section>
   <section class="card"><h2>Konto</h2>
-    <div class="set"><span style="flex:1"><b style="font-weight:600">${p.guest ? "Gästkonto" : "Inloggad"}</b><span class="tiny">${p.guest ? "Finns bara i den här webbläsaren" : esc(p.email)}</span></span><span class="acts">${p.guest ? `<button class="btn sm p" data-a="linkGoogle">Spara med Google</button>` : ""}<button class="btn sm" data-a="logout">Logga ut</button></span></div>
+    <div class="set"><span style="flex:1"><b style="font-weight:600">${p.guest ? "Gästkonto" : "Inloggad"}</b><span class="tiny">${p.guest ? "Finns bara i den här webbläsaren" : esc(p.email)}</span></span><span class="acts">${p.guest ? `<button class="btn sm p" data-a="linkGoogle">Logga in med Google</button>` : ""}<button class="btn sm" data-a="logout">Logga ut</button></span></div>
     <div class="set"><span style="flex:1"><b style="font-weight:600">Mina data</b><span class="tiny">Profil, bokningar och meddelanden som en fil</span></span><button class="btn sm" data-a="export">Ladda ner</button></div>
     ${DEMO ? `<div class="set"><span style="flex:1"><b style="font-weight:600">${DEMO ? "Börja om demon" : "Radera all data på den här enheten"}</b><span class="tiny">${DEMO ? "Tar bort allt du ändrat" : "Alla konton, matcher och chattar i den här webbläsaren"}</span></span>${ui.confirmReset ? `<button class="btn sm dd" data-a="doReset">Ja, börja om</button>` : `<button class="btn sm d" data-a="askReset">Börja om</button>`}</div>` : ""}</section>
   <section class="card"><h2>Om Lirakorpen</h2>
-    <div class="set"><span style="flex:1"><b style="font-weight:600">Version ${APP_VERSION}</b><span class="tiny">Byggd ${APP_BUILT}${DEMO ? " · demo" : ""}</span></span><button class="btn sm" data-a="checkUpdate">Sök efter uppdatering</button></div>
-    <div style="min-height:24px">${upd}</div>
-    <h3>Nytt i versionerna</h3>${CHANGELOG.map(([v, t]) => `<p style="margin:4px 0 8px;font-size:14px"><b>${v}</b> ${esc(t)}</p>`).join("")}
+    <div class="set"><span style="flex:1"><b style="font-weight:600">Version ${APP_VERSION}</b><span class="tiny">Byggd ${APP_BUILT}${DEMO ? " · demo" : ""}</span></span>${isSiteAdmin() ? `<button class="btn sm" data-a="checkUpdate">Sök efter uppdatering</button>` : ""}</div>
+    ${isSiteAdmin() ? `<div style="min-height:24px">${upd}</div>
+    <h3>Nytt i versionerna</h3>${CHANGELOG.map(([v, t]) => `<p style="margin:4px 0 8px;font-size:14px"><b>${v}</b> ${esc(t)}</p>`).join("")}` : ""}
     <p class="tiny" style="margin:8px 0 0">Källkod: <a href="https://github.com/ludvigdavid/lirakorpen.io" target="_blank" rel="noreferrer">github.com/ludvigdavid/lirakorpen.io</a></p></section>`;
 }
 
@@ -1171,7 +1179,7 @@ function render() {
   $("#tabs").innerHTML = S.me ? [["#", ic("calendar", 22), "Matcher", !h || h.startsWith("g-")], ["#groups", ic("users", 22), "Grupper", h.startsWith("gr")], ["#new", ic("plus", 22), "Ny match", h === "new"], ["#p-" + S.me, ic("user", 22), "Profil", h.startsWith("p-")], ...(isSiteAdmin() ? [["#admin", ic("shield", 22), "Admin", h === "admin"]] : [])].map(([href, i, l, on]) => `<a href="${href}" class="${on ? "on" : ""}"><span>${i}</span>${l}</a>`).join("") : "";
   let html;
   if (h === "login") html = loginView();
-  else if (h === "new") html = !DEMO && isGuest() ? `<a class="back" href="#">${ic("left")} Tillbaka</a><section class="card"><h2>Gäster kan inte skapa matcher</h2><p class="sub">Spara ditt konto med Google, så kan du skapa och arrangera matcher.</p><button class="btn p" data-a="linkGoogle">Spara med Google</button></section>` : newView();
+  else if (h === "new") html = !DEMO && isGuest() ? `<a class="back" href="#">${ic("left")} Tillbaka</a><section class="card"><h2>Gäster kan inte skapa matcher</h2><p class="sub">Logga in med Google, så kan du skapa och arrangera matcher.</p><button class="btn p" data-a="linkGoogle">Logga in med Google</button></section>` : newView();
   else if (h.startsWith("edit-")) { const g = S.games.find((x) => x.code === h.slice(5)); html = !g ? `<p class="card">Matchen finns inte.</p>` : g.organiser === S.me || isSiteAdmin() ? newView(g) : `<p class="card">Bara arrangören kan ändra matchen.</p>`; }
   else if (h === "groups") html = groupsView();
   else if (h === "notifs") html = notifView();

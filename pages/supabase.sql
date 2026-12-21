@@ -58,6 +58,17 @@ alter table public.lk_players add column if not exists guest boolean not null de
 -- Added in 1.1: an admin's check of the organiser's booking confirmation.
 alter table public.lk_games add column if not exists proof_verified boolean not null default false;
 
+-- Added in 1.6: Swish numbers live in their own tables, which no player can read directly.
+-- lk_contacts() and lk_game_swish() below hand them out only to the people who may see them.
+create table if not exists public.lk_contact (
+  id uuid primary key references public.lk_players (id) on delete cascade,
+  swish text not null default '' check (length(swish) <= 20)
+);
+create table if not exists public.lk_game_secret (
+  game_id text primary key,
+  swish text not null default '' check (length(swish) <= 20)
+);
+
 create table if not exists public.lk_bookings (
   id text primary key default substr(md5(random()::text || clock_timestamp()::text), 1, 10),
   game_id text not null references public.lk_games (id) on delete cascade,
@@ -201,6 +212,38 @@ drop trigger if exists lk_games_guard on public.lk_games;
 create trigger lk_games_guard before update on public.lk_games
   for each row execute function public.lk_games_guard();
 
+-- A Swish number written to lk_players.swish or into a game's data is moved to the private tables.
+create or replace function public.lk_players_swish() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if coalesce(new.swish, '') <> '' then
+    insert into lk_contact (id, swish) values (new.id, left(new.swish, 20)) on conflict (id) do update set swish = excluded.swish;
+    new.swish := '';
+  end if;
+  return new;
+end $$;
+drop trigger if exists lk_players_swish on public.lk_players;
+create trigger lk_players_swish before insert or update on public.lk_players
+  for each row execute function public.lk_players_swish();
+
+create or replace function public.lk_games_swish() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.data ? 'swish' then
+    insert into lk_game_secret (game_id, swish) values (new.id, left(coalesce(new.data ->> 'swish', ''), 20))
+      on conflict (game_id) do update set swish = excluded.swish;
+    new.data := new.data - 'swish';
+  end if;
+  return new;
+end $$;
+drop trigger if exists lk_games_swish on public.lk_games;
+create trigger lk_games_swish before insert or update on public.lk_games
+  for each row execute function public.lk_games_swish();
+
+-- Move numbers saved before 1.6 (the triggers above do the moving).
+update public.lk_players set swish = swish where swish <> '';
+update public.lk_games set data = data where data ? 'swish';
+
 -- ---------- row level security ----------
 alter table public.lk_players enable row level security;
 alter table public.lk_groups enable row level security;
@@ -211,6 +254,9 @@ alter table public.lk_messages enable row level security;
 alter table public.lk_notifs enable row level security;
 alter table public.lk_ratings enable row level security;
 alter table public.lk_audit enable row level security;
+alter table public.lk_contact enable row level security;
+alter table public.lk_game_secret enable row level security;
+revoke all on public.lk_contact, public.lk_game_secret from anon, authenticated;
 
 do $$ declare t text; p record; begin
   foreach t in array array['lk_players','lk_groups','lk_group_members','lk_games','lk_bookings','lk_messages','lk_notifs','lk_ratings','lk_audit'] loop
@@ -451,19 +497,51 @@ language sql stable security definer set search_path = public as $$
   select id, email from lk_players where id = auth.uid() or lk_is_admin()
 $$;
 
+-- Contact details. E-mail: your own, everyone's for admins, and organisers' for every signed-in player.
+-- Swish: your own, everyone's for admins, and an organiser's for players signed in with Google
+-- (not guests) who have signed up for one of that organiser's games.
+create or replace function public.lk_contacts() returns table (id uuid, email text, swish text)
+language sql stable security definer set search_path = public as $$
+  select p.id,
+    case when p.id = auth.uid() or lk_is_admin() or exists (select 1 from lk_games g where g.organiser = p.id) then p.email end,
+    case when p.id = auth.uid() or lk_is_admin() or (not lk_is_guest() and exists (
+      select 1 from lk_games g join lk_bookings b on b.game_id = g.id where g.organiser = p.id and b.user_id = auth.uid())) then c.swish end
+  from lk_players p left join lk_contact c on c.id = p.id
+  where auth.uid() is not null
+$$;
+
+-- A game's Swish number: for its organiser, admins, and players signed in with Google who signed up for it.
+create or replace function public.lk_game_swish() returns table (game_id text, swish text)
+language sql stable security definer set search_path = public as $$
+  select s.game_id, s.swish from lk_game_secret s join lk_games g on g.id = s.game_id
+  where g.organiser = auth.uid() or lk_is_admin()
+    or (not lk_is_guest() and exists (select 1 from lk_bookings b where b.game_id = g.id and b.user_id = auth.uid()))
+$$;
+
+create or replace function public.lk_set_swish(p_swish text) returns void
+language sql security definer set search_path = public as $$
+  insert into lk_contact (id, swish) select auth.uid(), left(coalesce(p_swish, ''), 20) where auth.uid() is not null
+    on conflict (id) do update set swish = excluded.swish
+$$;
+
 revoke execute on function public.lk_promote(text), public.lk_notify(uuid, text, text) from public, anon, authenticated;
 grant execute on function public.lk_join(text, text, text), public.lk_leave(text), public.lk_remove(text), public.lk_set_capacity(text, int),
   public.lk_cancel_game(text, text), public.lk_auto_cancel(), public.lk_ban(uuid, int, text), public.lk_unban(uuid), public.lk_emails(),
+  public.lk_contacts(), public.lk_game_swish(), public.lk_set_swish(text),
   public.lk_is_admin(), public.lk_is_banned(uuid), public.lk_is_guest(), public.lk_group_admin(text), public.lk_organises(text) to authenticated;
 
 -- ---------- schema version ----------
 -- The page compares this with the version it expects and tells admins to rerun this file when it is behind.
-create or replace function public.lk_schema_version() returns int language sql immutable as $$ select 3 $$;
+create or replace function public.lk_schema_version() returns int language sql immutable as $$ select 4 $$;
 grant execute on function public.lk_schema_version() to authenticated, anon;
 
 -- ---------- live updates ----------
 do $$ declare t text; begin
-  foreach t in array array['lk_players','lk_groups','lk_group_members','lk_games','lk_bookings','lk_messages','lk_notifs','lk_ratings'] loop
+  -- lk_players is left out: live messages carry whole rows, e-mail included. Player changes arrive with the next refresh.
+  if exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'lk_players') then
+    alter publication supabase_realtime drop table public.lk_players;
+  end if;
+  foreach t in array array['lk_groups','lk_group_members','lk_games','lk_bookings','lk_messages','lk_notifs','lk_ratings'] loop
     if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t) then
       execute format('alter publication supabase_realtime add table public.%I', t);
     end if;
