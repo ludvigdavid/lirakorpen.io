@@ -227,9 +227,10 @@ form.banf input{flex:1 1 180px}form.banf select{width:auto}
 {
 // Bump on every change, together with version.json, so the update check finds it.
 const PUSH_ON = false; // pushnotiser pausade tills vidare
-const APP_VERSION = "1.17.0";
+const APP_VERSION = "1.17.1";
 const APP_BUILT = "2026-12-21";
 const CHANGELOG = [
+  ["1.17.1", "Positionen visas som \"Position: mittfält\" och \"Position: valfri\" i stället för \"Var som helst\"."],
   ["1.17.0", "Kontakt och hjälp under Inställningar: mejla Lirakorpen eller rapportera en spelare (även från spelarens profil). Rapporterna samlas under Admin > Rapporter. Det framgår tydligare att betalningar sköts av spelarna själva. Temat heter nu System."],
   ["1.16.1", "Spelare betygsätter inte längre varandra. Nivån är den man själv anger i profilen."],
   ["1.16.0", "Ny gruppsida: omslagsbild som admins kan byta, gruppmärke, statistik (medlemmar, spelade, kommande, mål), medlemmarnas avatarer och redigering av namn och beskrivning."],
@@ -316,7 +317,9 @@ const SURFACES = { turf: "Konstgräs", grass: "Gräs", indoor: "Hallgolv", grave
 const INOUT = { indoor: "Inomhus", outdoor: "Utomhus" };
 const inoutOf = (g) => g.inout || (g.surface === "indoor" ? "indoor" : "outdoor");
 const LEVELS = { beginner: "Nybörjare", casual: "Motion", mixed: "Blandad", competitive: "Seriös" };
-const POSITIONS = { any: "Var som helst", goalkeeper: "Målvakt", defender: "Försvar", midfielder: "Mittfält", forward: "Anfall" };
+// Shown next to names: "Position: mittfält", "Position: valfri".
+const posText = (p) => `Position: ${p?.position && p.position !== "any" && POSITIONS[p.position] ? POSITIONS[p.position].toLowerCase() : "valfri"}`;
+const POSITIONS = { any: "Alla positioner", goalkeeper: "Målvakt", defender: "Försvar", midfielder: "Mittfält", forward: "Anfall" };
 const PAY = { unpaid: "Ej betald", paid: "Betald", refunded: "Återbetald", waived: "Betald av arrangören" };
 const REFUND = {
   full: "Ställs matchen in får alla som betalat tillbaka hela beloppet. Avbokar du i tid får du också tillbaka.",
@@ -326,10 +329,15 @@ const REFUND = {
 const AVC = [["#d8f3e2", "#146442"], ["#dbeafe", "#1e40af"], ["#fef3c7", "#92400e"], ["#ffe4e6", "#9f1239"], ["#ede9fe", "#5b21b6"], ["#cffafe", "#155e75"]];
 
 // ---------- dates ----------
-const fmt = (o) => new Intl.DateTimeFormat("sv-SE", { timeZone: TZ, ...o });
+// Interface language: Swedish by default, English as a setting (1.18).
+const EN_READY = false; // flip when the English texts are complete
+const EN = {}, EN_RX = [];
+/*EN_DICT*/
+const isEn = () => EN_READY && S?.settings?.lang === "en";
+const fmt = (o) => new Intl.DateTimeFormat(isEn() ? "en-GB" : "sv-SE", { timeZone: TZ, ...o });
 const kickoff = (iso) => fmt({ weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
 const time = (iso) => fmt({ hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
-const ago = (ts) => { const m = Math.round((Date.now() - ts) / 6e4); return m < 1 ? "nyss" : m < 60 ? `${m} min sedan` : m < 1440 ? `${Math.round(m / 60)} h sedan` : `${Math.round(m / 1440)} d sedan`; };
+const ago = (ts) => { const m = Math.round((Date.now() - ts) / 6e4), en = isEn(); return m < 1 ? (en ? "just now" : "nyss") : m < 60 ? `${m} min ${en ? "ago" : "sedan"}` : m < 1440 ? `${Math.round(m / 60)} h ${en ? "ago" : "sedan"}` : `${Math.round(m / 1440)} d ${en ? "ago" : "sedan"}`; };
 function atLocal(daysAhead, hh, mm) {
   const [y, m, d] = fmt({ year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(Date.now() + daysAhead * D)).split("-").map(Number);
   return localToIso(y, m, d, hh, mm);
@@ -344,7 +352,7 @@ function localToIso(y, m, d, hh, mm) {
 }
 
 // ---------- seed ----------
-const DEFAULT_SETTINGS = () => ({ theme: "system", push: true, email: true, remind24: true, remind2: true, waitlist: true, chat: false, showLevel: true, showStats: true, autoBalance: false });
+const DEFAULT_SETTINGS = () => ({ theme: "system", lang: "sv", push: true, email: true, remind24: true, remind2: true, waitlist: true, chat: false, showLevel: true, showStats: true, autoBalance: false });
 // Built-in list: the demo uses it, and the live site falls back to it until the database has lk_venues.
 const VENUES = [{"id":"gbg-heden","area":"Göteborg","name":"Heden","place":"Centrum","kind":"turf","sizes":"11-manna (3 st), 7-manna (2 st)","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-valhalla","area":"Göteborg","name":"Valhalla IP","place":"Johanneberg","kind":"turf","sizes":"11-manna, uppvärmd","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-guldheden","area":"Göteborg","name":"Guldheden Södra","place":"Guldheden","kind":"turf","sizes":"11-manna, 5-manna","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-gronavallen","area":"Göteborg","name":"Gröna Vallen","place":"Majorna","kind":"turf","sizes":"11-manna","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-dalen","area":"Göteborg","name":"Dalens bollplan","place":"Slottsskogen","kind":"turf","sizes":"7-manna, utan gummigranulat","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-karljohan","area":"Göteborg","name":"Karl Johanstorgets bollplan","place":"Majorna","kind":"turf","sizes":"","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-harlanda","area":"Göteborg","name":"Härlanda Park","place":"Kålltorp","kind":"turf","sizes":"11-manna (2 st)","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-overas","area":"Göteborg","name":"Överåsvallen","place":"Lunden","kind":"turf","sizes":"11-manna","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-kviberg","area":"Göteborg","name":"Kvibergs Park","place":"Kviberg","kind":"turf","sizes":"11-manna (3 st), 7-manna (3 st)","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-gamlestad","area":"Göteborg","name":"Gamlestadsvallen","place":"Gamlestaden","kind":"turf","sizes":"11-manna","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-bergsjo","area":"Göteborg","name":"Bergsjövallen","place":"Bergsjön","kind":"turf","sizes":"11-manna","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-kortedala","area":"Göteborg","name":"Kortedalavallen","place":"Kortedala","kind":"turf","sizes":"7-manna","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-lemming","area":"Göteborg","name":"Lemmingvallen","place":"Utby","kind":"turf","sizes":"11-manna","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-blasebo","area":"Göteborg","name":"Bläsebovallen","place":"Hjällbo","kind":"turf","sizes":"11-manna","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-gunnared","area":"Göteborg","name":"Gunnaredsplan","place":"Angered","kind":"turf","sizes":"11-manna","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-lovgarde","area":"Göteborg","name":"Lövgärdesplan","place":"Lövgärdet","kind":"turf","sizes":"11-manna","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-bergum","area":"Göteborg","name":"Bergumsvallen","place":"Olofstorp","kind":"turf","sizes":"11-manna","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-backa","area":"Göteborg","name":"Backavallen","place":"Backa","kind":"turf","sizes":"11-manna","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-generator","area":"Göteborg","name":"Generatorsplan","place":"Backaplan","kind":"turf","sizes":"11-manna","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-farjenas","area":"Göteborg","name":"Färjenäsplan","place":"Eriksberg","kind":"turf","sizes":"9-manna","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-krokang","area":"Göteborg","name":"Krokängsplan","place":"Eriksberg","kind":"turf","sizes":"11-manna","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-nwarena","area":"Göteborg","name":"Nordic Wellness Arena","place":"Lundby","kind":"turf","sizes":"11-manna","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-lillhag","area":"Göteborg","name":"Lillhagsplan","place":"Skogome","kind":"turf","sizes":"11-manna","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-klareberg","area":"Göteborg","name":"Klarebergsvallen","place":"Kärra","kind":"turf","sizes":"11-manna","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-salofjord","area":"Göteborg","name":"Sälöfjordsvallen","place":"Kyrkbyn","kind":"turf","sizes":"11-manna","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-torslanda","area":"Göteborg","name":"Torslandavallen","place":"Torslanda","kind":"turf","sizes":"11-manna","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-tuve","area":"Göteborg","name":"Tuvevallen","place":"Tuve","kind":"turf","sizes":"11-manna","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-apelsin","area":"Göteborg","name":"Apelsinplan","place":"Tynnered","kind":"turf","sizes":"11-manna","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-flatas","area":"Göteborg","name":"Flatåsplan","place":"Västra Frölunda","kind":"turf","sizes":"7-manna","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-ruddalen","area":"Göteborg","name":"Ruddalen","place":"Frölunda","kind":"turf","sizes":"11-manna (2 st)","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-kobben","area":"Göteborg","name":"Kobbens IP","place":"Sisjön","kind":"turf","sizes":"11-manna","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-pavelund","area":"Göteborg","name":"Påvelundsplan","place":"Påvelund","kind":"turf","sizes":"11-manna","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-akered","area":"Göteborg","name":"Åkeredsvallen","place":"Åkered","kind":"turf","sizes":"11-manna, 9-manna","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-valen","area":"Göteborg","name":"Välen","place":"Västra Frölunda","kind":"turf","sizes":"11-manna","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-donso","area":"Göteborg","name":"Donsövallen","place":"Donsö","kind":"turf","sizes":"11-manna","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-serneke","area":"Göteborg","name":"Prioritet Serneke Arena, fotbollshall","place":"Kviberg, Krutvägen 2–4","kind":"indoor","sizes":"","book":"mailto:Bokning@prioritetsernekearena.se","info":"https://www.prioritetsernekearena.se/boka-hall/fotbollshall/","note":"Bokas via e-post eller 031-395 11 00."}];
 function seed() {
@@ -840,7 +848,7 @@ function icsFor(g) {
 
 // ---------- ui helpers ----------
 let toastT;
-function toast(msg) { const t = $("#toast"); t.textContent = msg; t.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => (t.style.opacity = 0), 2800); }
+function toast(msg) { const t = $("#toast"); t.textContent = tx(String(msg)); t.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => (t.style.opacity = 0), 2800); }
 const spotsText = (n) => (n === 1 ? "1 plats kvar" : `${n} platser kvar`);
 const ui = { confirmLeave: false, guestOpen: false, confirmCancel: false, confirmRemove: null, menu: false, filter: { inout: "", level: "", when: "" }, update: null, confirmReset: false };
 const resetUi = () => Object.assign(ui, { gmenu: false, proofView: null, banFor: null, admCancel: null, confirmLeave: false, guestOpen: false, confirmCancel: false, confirmRemove: null, menu: false, confirmReset: false, venueEdit: null, confirmDel: null, grpKick: null, pollForm: false, confirmPollDel: null, groupForm: false, grpEdit: false, reportFor: null });
@@ -1015,7 +1023,7 @@ function gameView(g) {
   const row = (b, i, withPay) => {
     const p = player(b.user);
     const st = b.guest ? null : playerStats(b.user);
-    const info = b.guest ? `gäst till ${esc(p?.name ?? "?")}` : [POSITIONS[p?.position] && p.position !== "any" ? POSITIONS[p.position] : "", !seesReliability(b.user, g) ? "" : st.played ? `${st.reliability} % pålitlig` : "Ny spelare"].filter(Boolean).map(esc).join(" · ");
+    const info = b.guest ? `gäst till ${esc(p?.name ?? "?")}` : [posText(p), !seesReliability(b.user, g) ? "" : st.played ? `${st.reliability} % pålitlig` : "Ny spelare"].filter(Boolean).map(esc).join(" · ");
     const showPay = withPay && priceOf(g) > 0 && !orgSelf(b);
     let ctl = "";
     if (isOrg && !past) {
@@ -1188,12 +1196,12 @@ function groupView(grp) {
   ${upcoming.length ? `<div class="list">${upcoming.map(gameCard).join("")}</div>` : `<p class="card sub" style="margin:0">Inga matcher planerade.</p>`}
   ${top.length ? `<section class="card"><h2>Skytteliga</h2><div class="bars">${top.map(([u, t]) => `<div class="b"><a href="#p-${u}" style="text-decoration:none;font-weight:600">${esc(player(u).name)}</a><div class="t"><i style="width:${(t.goals / maxG) * 100}%"></i></div><span class="tiny" style="text-align:right">${t.goals} mål</span></div>`).join("")}</div>
     <p class="tiny" style="margin:8px 0 0">${played.length} spelade matcher i gruppen.</p></section>` : ""}
-  ${(admin || isSiteAdmin()) && (grp.pending || []).length ? `<section class="card" style="border:2px solid var(--g)"><h2>Vill gå med <span class="tiny">(${grp.pending.length})</span></h2>${grp.pending.map((u) => { const p = player(u); return `<div class="row" style="flex-wrap:wrap">${avatar(p?.name || "?")}<div class="nm"><div>${p ? plink(p.id, p.name) : "?"}</div><div class="tiny">${esc(POSITIONS[p?.position] || "")}</div></div>${p ? lvlDots(levelOf(p)) : ""}<div class="inline" style="gap:6px;flex-basis:100%;justify-content:flex-end"><button class="btn sm p" data-a="grpLetIn" data-id="${u}">Släpp in</button><button class="btn sm d" data-a="grpSayNo" data-id="${u}">Neka</button></div></div>`; }).join("")}</section>` : ""}
+  ${(admin || isSiteAdmin()) && (grp.pending || []).length ? `<section class="card" style="border:2px solid var(--g)"><h2>Vill gå med <span class="tiny">(${grp.pending.length})</span></h2>${grp.pending.map((u) => { const p = player(u); return `<div class="row" style="flex-wrap:wrap">${avatar(p?.name || "?")}<div class="nm"><div>${p ? plink(p.id, p.name) : "?"}</div><div class="tiny">${esc(posText(p))}</div></div>${p ? lvlDots(levelOf(p)) : ""}<div class="inline" style="gap:6px;flex-basis:100%;justify-content:flex-end"><button class="btn sm p" data-a="grpLetIn" data-id="${u}">Släpp in</button><button class="btn sm d" data-a="grpSayNo" data-id="${u}">Neka</button></div></div>`; }).join("")}</section>` : ""}
   <section class="card"><h2>Medlemmar</h2>${members.map((m) => { const p = player(m.user); if (!p) return "";
     const creator = m.user === grp.createdBy, canManage = (admin || isSiteAdmin()) && m.user !== S.me && (!creator || isSiteAdmin());
     const tools = !canManage ? "" : ui.grpKick === m.user ? `<button class="btn sm dd" data-a="grpKick" data-id="${m.user}">Ta bort?</button><button class="btn sm" data-a="grpKickNo">Avbryt</button>`
       : `<button class="btn sm" data-a="grpRole" data-id="${m.user}">${m.role === "admin" ? "Ta bort som admin" : "Gör till admin"}</button><button class="btn sm d" data-a="grpKickAsk" data-id="${m.user}">Ta bort</button>`;
-    return `<div class="row" style="flex-wrap:wrap">${avatar(p.name)}<div class="nm"><div>${plink(p.id, p.name)} ${m.role === "admin" ? `<span class="chip">${creator ? "Skapare" : "Admin"}</span>` : ""}</div><div class="tiny">${esc(POSITIONS[p.position] || "")}</div></div>${lvlDots(levelOf(p))}${tools ? `<div class="inline" style="gap:6px;flex-basis:100%;justify-content:flex-end">${tools}</div>` : ""}</div>`; }).join("")}
+    return `<div class="row" style="flex-wrap:wrap">${avatar(p.name)}<div class="nm"><div>${plink(p.id, p.name)} ${m.role === "admin" ? `<span class="chip">${creator ? "Skapare" : "Admin"}</span>` : ""}</div><div class="tiny">${esc(posText(p))}</div></div>${lvlDots(levelOf(p))}${tools ? `<div class="inline" style="gap:6px;flex-basis:100%;justify-content:flex-end">${tools}</div>` : ""}</div>`; }).join("")}
     ${admin ? `<p class="tiny" style="margin:8px 0 0">Som admin kan du göra andra till admin och ta bort medlemmar. Den som skapade gruppen kan inte tas bort.</p>` : ""}</section>
   <section class="card"><h2>Gruppchatt</h2>${member ? chatBody(msgs, "gchat") : `<p class="sub" style="margin:0">Gå med i gruppen för att se chatten.</p>`}</section>`;
 }
@@ -1239,7 +1247,7 @@ function profileView(pid) {
   const history = S.bookings.filter((b) => b.user === pid && !b.guest && b.status === "confirmed" && isPast(game(b.game)) && game(b.game).recorded).sort((a, b) => new Date(game(b.game).starts) - new Date(game(a.game).starts)).slice(0, 6);
   const res = (b) => { const g = game(b.game); if (!b.attended) return `<span class="chip rd">No-show</span>`; if (!g.result || !g.teams) return ""; const side = g.teams.light.includes(b.id) ? "light" : "dark"; const us = g.result[side], th = g.result[side === "light" ? "dark" : "light"]; return `<span class="chip ${us > th ? "" : us === th ? "bl" : "wn"}">${us > th ? "V" : us === th ? "O" : "F"} ${us}–${th}</span>`; };
   return `<a class="back" href="#">${ic("left")} Tillbaka</a>
-  <section class="card"><div class="status">${avatar(p.name, "l")}<div><h1 style="font-size:26px">${esc(p.name)}${guestChip(p)}</h1><div class="sub">${esc(POSITIONS[p.position] || "Ingen position")} · ${S.groups.filter((g) => isMember(g, pid)).map((g) => esc(g.name)).join(", ") || "Ingen grupp"}</div></div></div>
+  <section class="card"><div class="status">${avatar(p.name, "l")}<div><h1 style="font-size:26px">${esc(p.name)}${guestChip(p)}</h1><div class="sub">${esc(posText(p))} · ${S.groups.filter((g) => isMember(g, pid)).map((g) => esc(g.name)).join(", ") || "Ingen grupp"}</div></div></div>
     <div style="margin-top:14px"><div class="tiny">Nivå</div>${p.level ? `<b>${levelName(p.level)}</b>` : "–"}</div></section>
   ${isSiteAdmin() && !own ? adminCard(p) : ""}
   ${!own && S.me ? (ui.reportFor === pid ? `<section class="card"><h2>Rapportera ${esc(p.name)}</h2>${reportForm(pid)}</section>` : `<p style="margin:0;text-align:right"><button class="btn sm d" data-a="reportOpen" data-id="${esc(pid)}">Rapportera spelaren</button></p>`) : ""}
@@ -1354,7 +1362,7 @@ function settingsView() {
     : u.state === "new" ? `<span class="chip wn">Version ${esc(u.version)} finns</span> <button class="btn sm p" data-a="reload">Uppdatera nu</button>` : `<span class="tiny">Kunde inte söka efter uppdatering (${esc(u.msg)})</span>`;
   return `<a class="back" href="#">${ic("left")} Tillbaka</a><h1>Inställningar</h1>
   <section class="card"><h2>Utseende</h2><div class="seg" role="group" aria-label="Tema">${[["system", "System"], ["light", "Ljust"], ["dark", "Mörkt"]].map(([v, l]) => `<button data-a="theme" data-id="${v}" class="${s.theme === v ? "on" : ""}">${l}</button>`).join("")}</div>
-    <div class="set" style="margin-top:8px"><span style="flex:1"><b style="font-weight:600">Språk</b><span class="tiny">${DEMO ? "Engelska finns i riktiga appen" : "Fler språk kommer"}</span></span><select style="width:auto" aria-label="Språk"><option>Svenska</option></select></div></section>
+    <div class="set" style="margin-top:8px"><span style="flex:1"><b style="font-weight:600">Språk</b></span><select id="sLang" style="width:auto" aria-label="Språk"><option value="sv" ${isEn() ? "" : "selected"}>Svenska</option>${EN_READY ? `<option value="en" ${isEn() ? "selected" : ""}>English</option>` : ""}</select></div></section>
   <section class="card"><h2>Aviseringar</h2>
     ${DEMO ? sw("push", "Push-notiser", "På telefonen, även när appen är stängd") + sw("email", "E-post", "") : (PUSH_ON ? pushRow() : "")}
     ${sw("remind24", "Påminnelse 24 timmar innan", "")}${sw("remind2", "Påminnelse 2 timmar innan", "")}
@@ -1441,9 +1449,27 @@ function render() {
   if (myBan) html = `<div class="ad" style="margin-bottom:12px">Ditt konto är avstängt ${esc(banText(myBan))}.${myBan.reason ? ` Anledning: ${esc(myBan.reason)}.` : ""} Du kan se matcher men inte anmäla dig, chatta eller skapa matcher.</div>` + html;
   const keep = document.activeElement?.id;
   $("#app").innerHTML = html;
+  document.documentElement.lang = isEn() ? "en" : "sv";
+  if (isEn()) { translateDom($("#app")); translateDom($("#headNav")); translateDom($("#tabs")); }
   const m = $("#msgs"); if (m) m.scrollTop = m.scrollHeight;
   if (keep && document.getElementById(keep)) document.getElementById(keep).focus();
   save();
+}
+// ---------- English ----------
+// The page is written in Swedish; in English mode every rendered text node and label is looked up here.
+// EN holds whole strings, EN_RX patterns for strings with names, numbers and dates in them.
+function tx(str) {
+  if (!isEn() || !str) return str;
+  const t = str.replace(/\s+/g, " ").trim(); if (!t) return str;
+  let out = EN[t];
+  if (out == null) for (const [rx, to] of EN_RX) { if (rx.test(t)) { out = t.replace(rx, to); break; } }
+  return out == null ? str : str.replace(str.trim(), out);
+}
+function translateDom(root) {
+  if (!root || !isEn()) return;
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n;
+  while ((n = w.nextNode())) { const v = n.nodeValue; if (/[a-zåäö]/i.test(v)) { const o = tx(v); if (o !== v) n.nodeValue = o; } }
+  for (const el of root.querySelectorAll("[placeholder],[aria-label],[title]")) for (const a of ["placeholder", "aria-label", "title"]) { const v = el.getAttribute(a); if (v) { const o = tx(v); if (o !== v) el.setAttribute(a, o); } }
 }
 const CONTACT_EMAIL = "ludvigcorneliusson@gmail.com"; // public on privacy.html and terms.html at Ludvig's request
 const reportForm = (pid) => `<form data-f="report" class="stack" style="margin-top:10px">${pid ? `<input type="hidden" id="rpWho" value="${esc(pid)}">` : `<select id="rpWho" required aria-label="Spelare"><option value="">Välj spelare</option>${S.players.filter((p) => p.id !== S.me).sort((a, b) => a.name.localeCompare(b.name, "sv")).map((p) => `<option value="${p.id}">${esc(p.name)}</option>`).join("")}</select>`}
@@ -1711,6 +1737,7 @@ document.body.addEventListener("change", async (e) => {
       return act(() => { grp.image = url; }, "Omslagsbilden är bytt");
     } catch { return toast("Kunde inte läsa bilden."); }
   }
+  if (e.target.id === "sLang") { S.settings.lang = e.target.value; save(); render(); return toast(isEn() ? "Language: English" : "Språk: svenska"); }
   if (e.target.id === "vAreaSel") { ui.venueArea = e.target.value; return render(); }
   if (e.target.id === "vKindSel") { ui.venueKind = e.target.value; return render(); }
   const map = { fInout: "inout", fLevel: "level", fWhen: "when" };
