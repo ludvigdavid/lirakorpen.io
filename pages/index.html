@@ -198,9 +198,10 @@ form.banf input{flex:1 1 180px}form.banf select{width:auto}
 <script>
 {
 // Bump on every change, together with version.json, so the update check finds it.
-const APP_VERSION = "1.10.0";
+const APP_VERSION = "1.10.1";
 const APP_BUILT = "2026-12-21";
 const CHANGELOG = [
+  ["1.10.1", "Tydligare text för arrangören: din del av planhyran räknas som betald, du spelar inte gratis."],
   ["1.10.0", "Inga särskilda målvaktsplatser längre. Alla delar på samma platser, och den som vill kan anmäla sig som målvakt. Det syns i spelarlistan och används när lagen delas."],
   ["1.9.1", "Målvakter betalar som alla andra. Planhyran delas på alla som spelar."],
   ["1.9.0", "Swish-numret hämtas från arrangörens profil, och appen säger till om det saknas. En regel för avbokning: gratis till 24 timmar före, sedan pengarna tillbaka bara om någon tar platsen. Jag spelar själv heter nu Jag kommer att spela."],
@@ -269,7 +270,7 @@ const FORMAT_SPOTS = Object.fromEntries(Object.keys(FORMATS).map((k) => [k, 2 * 
 const SURFACES = { turf: "Konstgräs", grass: "Gräs", indoor: "Inomhus", gravel: "Grus" };
 const LEVELS = { beginner: "Nybörjare", casual: "Motion", mixed: "Blandad", competitive: "Seriös" };
 const POSITIONS = { any: "Var som helst", goalkeeper: "Målvakt", defender: "Försvar", midfielder: "Mittfält", forward: "Anfall" };
-const PAY = { unpaid: "Ej betald", paid: "Betald", refunded: "Återbetald", waived: "Gratis" };
+const PAY = { unpaid: "Ej betald", paid: "Betald", refunded: "Återbetald", waived: "Betald av arrangören" };
 const REFUND = {
   full: "Ställs matchen in får alla som betalat tillbaka hela beloppet. Avbokar du i tid får du också tillbaka.",
   replaced: "Ställs matchen in får alla tillbaka. Avbokar du sent får du bara tillbaka om någon tar din plats.",
@@ -917,7 +918,7 @@ function gameView(g) {
   const refunds = all.filter((b) => b.pay === "paid" && (cancelled || (["cancelled", "removed"].includes(b.status) && !b.owes)));
 
   const orgPanel = !isOrg || past ? "" : `<section class="card org"><h2>Arrangörsverktyg</h2>
-    ${priceOf(g) && !expN ? `<p class="sub" style="margin:0">Ingen har något att betala än. Du som arrangör spelar gratis, och här syns betalningarna när andra anmäler sig.</p>` : ""}
+    ${priceOf(g) && !expN ? `<p class="sub" style="margin:0">Ingen har något att betala än. Du har redan betalat planen, så din del är betald. Här syns betalningarna när andra anmäler sig.</p>` : ""}
     ${priceOf(g) && expN ? `<div style="display:flex;justify-content:space-between;font-size:15px"><span>Inbetalt ${paidN * priceOf(g)} av ${expN * priceOf(g)} kr</span><span class="tiny">${paidN}/${expN}</span></div><div class="prog"><i style="width:${expN ? (paidN / expN) * 100 : 0}%"></i></div>
       <div class="inline" style="margin-top:10px"><button class="btn sm" data-a="remind">Påminn de som inte betalat</button></div>` : ""}
     ${lateCancels.length ? `<h3>Sena avbokningar som ska betala</h3><ul class="due">${lateCancels.map((b) => `<li>${esc(nameOf(b))}<button class="pill ${b.pay === "paid" ? "on" : ""}" data-a="pay" data-id="${b.id}">${b.pay === "paid" ? ic("check", 14) + "Betald" : "Ej betald"}</button></li>`).join("")}</ul>` : ""}
