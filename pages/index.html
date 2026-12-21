@@ -186,9 +186,10 @@ form.banf input{flex:1 1 180px}form.banf select{width:auto}
 <script>
 {
 // Bump on every change, together with version.json, so the update check finds it.
-const APP_VERSION = "1.2.1";
+const APP_VERSION = "1.3.0";
 const APP_BUILT = "2026-12-21";
 const CHANGELOG = [
+  ["1.3.0", "Alla format från 2 mot 2 till 20 mot 20, till exempel 3 mot 3 eller 8 mot 8. Antal platser följer formatet."],
   ["1.2.1", "Appen fungerar även om databasen inte är uppdaterad än, och admin får en tydlig påminnelse om att köra SQL-filen."],
   ["1.2.0", "Logga in som gäst med bara ett namn. Gäster kan anmäla sig, chatta och betala, men inte skapa matcher eller grupper. Gästkontot kan sparas med Google."],
   ["1.1.2", "Mobil: din bild och ditt namn syns uppe till höger igen. Publik/Privat väljs bara när du redigerar matchen."],
@@ -210,9 +211,10 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const uid = () => Math.random().toString(36).slice(2, 10);
 const H = 36e5, D = 864e5;
 
-const FORMATS = { "5v5": "5 mot 5", "7v7": "7 mot 7", "9v9": "9 mot 9", "11v11": "11 mot 11" };
+// Any N v N from 2 to 20 (capacity tops out at 40 spots).
+const FORMATS = Object.fromEntries(Array.from({ length: 19 }, (_, i) => [`${i + 2}v${i + 2}`, `${i + 2} mot ${i + 2}`]));
 // Spots = both teams on the pitch, goalkeepers included.
-const FORMAT_SPOTS = { "5v5": 10, "7v7": 14, "9v9": 18, "11v11": 22 };
+const FORMAT_SPOTS = Object.fromEntries(Object.keys(FORMATS).map((k) => [k, 2 * parseInt(k, 10)]));
 const SURFACES = { turf: "Konstgräs", grass: "Gräs", indoor: "Inomhus", gravel: "Grus" };
 const LEVELS = { beginner: "Nybörjare", casual: "Motion", mixed: "Blandad", competitive: "Seriös" };
 const POSITIONS = { any: "Var som helst", goalkeeper: "Målvakt", defender: "Försvar", midfielder: "Mittfält", forward: "Anfall" };
@@ -1258,7 +1260,7 @@ document.body.addEventListener("change", async (e) => {
   if (e.target.dataset.s) { S.settings[e.target.dataset.s] = e.target.checked; save(); toast("Sparat"); }
 });
 $("#app").addEventListener("input", (e) => {
-  if (e.target.id === "nFormat" && FORMAT_SPOTS[e.target.value]) { $("#nCap").value = FORMAT_SPOTS[e.target.value]; $("#nMin").value = FORMAT_SPOTS[e.target.value] - 2; }
+  if (e.target.id === "nFormat" && FORMAT_SPOTS[e.target.value]) { $("#nCap").value = FORMAT_SPOTS[e.target.value]; $("#nMin").value = Math.max(2, FORMAT_SPOTS[e.target.value] - 2); }
   if (!["nCap", "nCost", "nGk", "nFormat"].includes(e.target.id)) return;
   const field = +$("#nCap").value - +$("#nGk").value, cost = +$("#nCost").value;
   if (field > 0) $("#nPrice").value = Math.ceil(cost / field);
