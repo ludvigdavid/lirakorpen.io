@@ -191,9 +191,10 @@ form.banf input{flex:1 1 180px}form.banf select{width:auto}
 <script>
 {
 // Bump on every change, together with version.json, so the update check finds it.
-const APP_VERSION = "1.3.2";
+const APP_VERSION = "1.3.3";
 const APP_BUILT = "2026-12-21";
 const CHANGELOG = [
+  ["1.3.3", "Bannern om att appen är under uppbyggnad är borttagen, och demoversionen är nedtagen."],
   ["1.3.2", "Inställningar på mobil: knappar och text kan inte längre hamna ovanpå varandra."],
   ["1.3.1", "Ny, renare design: alla emojis är utbytta mot enkla linjeikoner."],
   ["1.3.0", "Alla format från 2 mot 2 till 20 mot 20, till exempel 3 mot 3 eller 8 mot 8. Antal platser följer formatet."],
@@ -1178,7 +1179,7 @@ function download(name, text, type) { const a = document.createElement("a"); a.h
 function resetDemo() { S = seed(); save(); resetUi(); ui.update = null; go(S.me ? "#" : "#login"); toast(DEMO ? "Demon är återställd" : "Allt är raderat"); }
 
 addEventListener("hashchange", () => { resetUi(); render(); scrollTo(0, 0); });
-if (!DEMO) $(".demo").innerHTML = `Nytt: Lirakorpen är under uppbyggnad, säg till om något krånglar. <a href="demo/">Testa demon</a>`;
+if (!DEMO) $(".demo").remove();
 else $(".demo").insertAdjacentHTML("beforeend", ` · <a href="../">Till riktiga versionen</a>`);
 $("#reset")?.addEventListener("click", resetDemo);
 document.addEventListener("click", (e) => { if (ui.menu && !e.target.closest(".acct")) { ui.menu = false; render(); } });
