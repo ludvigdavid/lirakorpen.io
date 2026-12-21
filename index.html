@@ -207,9 +207,11 @@ form.banf input{flex:1 1 180px}form.banf select{width:auto}
 <script>
 {
 // Bump on every change, together with version.json, so the update check finds it.
-const APP_VERSION = "1.14.0";
+const PUSH_ON = false; // pushnotiser pausade tills vidare
+const APP_VERSION = "1.14.1";
 const APP_BUILT = "2026-12-21";
 const CHANGELOG = [
+  ["1.14.1", "Pushnotiser är pausade tills vidare: inställningen är dold."],
   ["1.14.0", "Pushnotiser: slå på under Inställningar, så får du en notis när en match ställs in, du får en plats från väntelistan eller en gruppmatch skapas. Lirakorpen kan läggas till på hemskärmen som en app."],
   ["1.13.0", "Grupper: flera admins, admins kan ta bort medlemmar, gruppmatcher kan vara bara för medlemmarna, och när någon går med syns det i gruppchatten."],
   ["1.12.0", "Ny bakgrund med svaga fotbollsikoner: boll, visselpipa, mål, koner, tröja, sko och mer, i både ljust och mörkt läge."],
@@ -1198,7 +1200,7 @@ function settingsView() {
   <section class="card"><h2>Utseende</h2><div class="seg" role="group" aria-label="Tema">${[["system", "Som telefonen"], ["light", "Ljust"], ["dark", "Mörkt"]].map(([v, l]) => `<button data-a="theme" data-id="${v}" class="${s.theme === v ? "on" : ""}">${l}</button>`).join("")}</div>
     <div class="set" style="margin-top:8px"><span style="flex:1"><b style="font-weight:600">Språk</b><span class="tiny">${DEMO ? "Engelska finns i riktiga appen" : "Fler språk kommer"}</span></span><select style="width:auto" aria-label="Språk"><option>Svenska</option></select></div></section>
   <section class="card"><h2>Aviseringar</h2>
-    ${DEMO ? sw("push", "Push-notiser", "På telefonen, även när appen är stängd") + sw("email", "E-post", "") : pushRow()}
+    ${DEMO ? sw("push", "Push-notiser", "På telefonen, även när appen är stängd") + sw("email", "E-post", "") : (PUSH_ON ? pushRow() : "")}
     ${sw("remind24", "Påminnelse 24 timmar innan", "")}${sw("remind2", "Påminnelse 2 timmar innan", "")}
     ${sw("waitlist", "När jag flyttas upp från väntelistan", "")}${sw("chat", "Nya chattmeddelanden", "Kan bli många i stora grupper")}</section>
   <section class="card"><h2>Integritet</h2>
