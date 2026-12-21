@@ -196,9 +196,10 @@ form.banf input{flex:1 1 180px}form.banf select{width:auto}
 <script>
 {
 // Bump on every change, together with version.json, so the update check finds it.
-const APP_VERSION = "1.4.1";
+const APP_VERSION = "1.4.2";
 const APP_BUILT = "2026-12-21";
 const CHANGELOG = [
+  ["1.4.2", "Arrangörsverktyg: fältet för antal platser har normal höjd, och betalningsrutan visar bara något när det finns någon som ska betala."],
   ["1.4.1", "Allt samlat under de tre prickarna i matchkortet, pennan är borttagen."],
   ["1.4.0", "Redigera, ställ in och avboka ligger nu i matchkortets övre högra hörn."],
   ["1.3.3", "Bannern om att appen är under uppbyggnad är borttagen, och demoversionen är nedtagen."],
@@ -859,14 +860,14 @@ function gameView(g) {
   const refunds = all.filter((b) => b.pay === "paid" && (cancelled || (["cancelled", "removed"].includes(b.status) && !b.owes)));
 
   const orgPanel = !isOrg || past ? "" : `<section class="card org"><h2>Arrangörsverktyg</h2>
-    ${g.price ? `<div style="display:flex;justify-content:space-between;font-size:15px"><span>Inbetalt ${paidN * g.price} av ${expN * g.price} kr</span><span class="tiny">${paidN}/${expN}</span></div><div class="prog"><i style="width:${expN ? (paidN / expN) * 100 : 0}%"></i></div>
+    ${g.price && !expN ? `<p class="sub" style="margin:0">Ingen har något att betala än. Du som arrangör spelar gratis, och här syns betalningarna när andra anmäler sig.</p>` : ""}
+    ${g.price && expN ? `<div style="display:flex;justify-content:space-between;font-size:15px"><span>Inbetalt ${paidN * g.price} av ${expN * g.price} kr</span><span class="tiny">${paidN}/${expN}</span></div><div class="prog"><i style="width:${expN ? (paidN / expN) * 100 : 0}%"></i></div>
       <div class="inline" style="margin-top:10px"><button class="btn sm" data-a="remind">Påminn de som inte betalat</button></div>` : ""}
     ${lateCancels.length ? `<h3>Sena avbokningar som ska betala</h3><ul class="due">${lateCancels.map((b) => `<li>${esc(nameOf(b))}<button class="pill ${b.pay === "paid" ? "on" : ""}" data-a="pay" data-id="${b.id}">${b.pay === "paid" ? ic("check", 14) + "Betald" : "Ej betald"}</button></li>`).join("")}</ul>` : ""}
     ${refunds.length ? `<h3>Ska få pengarna tillbaka</h3><ul class="due">${refunds.map((b) => `<li style="background:var(--soft)">${esc(nameOf(b))} · ${g.price} kr<button class="pill" data-a="refund" data-id="${b.id}">Återbetald</button></li>`).join("")}</ul>` : ""}
     ${cancelled ? "" : `<form class="inline" data-f="pin" style="margin-top:14px"><input id="pinBody" maxlength="200" placeholder="Viktigt till alla, t.ex. Vi är på plan 3"><button class="btn">Skicka</button></form>
-      <div class="inline" style="margin-top:12px;align-items:flex-end">
-      <label class="f" style="width:120px">Antal platser<input id="cap" type="number" min="2" max="40" value="${g.capacity}"></label>
-      <button class="btn" data-a="cap">Spara</button></div>`}
+      <label for="cap" style="display:block;font-weight:700;font-size:14px;margin:14px 0 6px">Antal platser</label>
+      <div class="inline"><input id="cap" type="number" min="2" max="40" value="${g.capacity}" style="flex:0 0 96px;width:96px"><button class="btn" data-a="cap">Spara</button></div>`}
   </section>`;
 
   let after = "";
