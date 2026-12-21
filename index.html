@@ -37,7 +37,7 @@ header{background:var(--g3);color:#fff;position:sticky;top:0;z-index:5}
 .tabs{display:none}
 @media(max-width:640px){.bar .nav.t{display:none}.tabs{display:flex;position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--line);z-index:5;padding-bottom:env(safe-area-inset-bottom)}
 .tabs a{flex:1;text-align:center;padding:9px 0 10px;font-size:12px;font-weight:700;color:var(--mute);text-decoration:none}.tabs a.on{color:var(--g2)}.tabs a span{display:block;font-size:19px;line-height:1.2}
-main{padding-bottom:90px!important}.acct>button span{display:none}.acct>button{padding:4px}}
+main{padding-bottom:90px!important}.acct>button{padding:4px 10px 4px 4px}.acct>button .who{max-width:84px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bar{gap:2px;padding:8px 10px}.brand{font-size:19px;min-width:0}.nav{padding:8px 9px}}
 .demo{background:var(--soft);color:var(--mute);font-size:13px;text-align:center;padding:6px 12px}
 .demo button{background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;padding:0 3px}
 main{max-width:820px;margin:auto;padding:18px 14px 60px;display:flex;flex-direction:column;gap:14px}
@@ -186,9 +186,10 @@ form.banf input{flex:1 1 180px}form.banf select{width:auto}
 <script>
 {
 // Bump on every change, together with version.json, so the update check finds it.
-const APP_VERSION = "1.1.1";
+const APP_VERSION = "1.1.2";
 const APP_BUILT = "2026-12-21";
 const CHANGELOG = [
+  ["1.1.2", "Mobil: din bild och ditt namn syns uppe till höger igen. Publik/Privat väljs bara när du redigerar matchen."],
   ["1.1.1", "Redigera-knappen och valet Publik/Privat ligger nu högst upp på matchsidan och först i redigeringsformuläret."],
   ["1.1.0", "Bevis på bokad plan: arrangören laddar upp bokningsbekräftelsen (bild eller PDF), alla anmälda kan se den och admin kan verifiera den. Redigera match (format, tid, plan, pris med mera). Tydligt val mellan publik och privat match. Alla publika matcher syns under Hitta en match, även dina egna. Rättat: formatet kunde hoppa tillbaka till 7 mot 7 när sidan uppdaterades medan du fyllde i formuläret."],
   ["1.0.0", "Live! Riktig Google-inloggning och delad data via Supabase: alla ser samma matcher, anmälningar och chattar, och sidan uppdateras direkt när något ändras. Reglerna för platser, väntelista och avstängning körs i databasen."],
@@ -838,7 +839,7 @@ function gameView(g) {
 
   const canEdit = (isOrg || isSiteAdmin()) && !cancelled && !past;
   return `<a class="back" href="${grp ? "#grp-" + grp.code : "#"}">← ${grp ? esc(grp.name) : "Alla matcher"}</a>
-    ${canEdit ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin:-4px 0 12px"><a class="btn sm p" href="#edit-${g.code}">✏️ Redigera match</a><button class="btn sm" data-a="toggleVis" title="Byt mellan publik och privat">${g.visibility === "public" ? "🌍 Publik · gör privat" : "🔒 Privat · gör publik"}</button></div>` : ""}
+    ${canEdit ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin:-4px 0 12px"><a class="btn sm p" href="#edit-${g.code}">✏️ Redigera match</a></div>` : ""}
   <section class="card top"><div class="head">
     <div class="meta">${esc(FORMATS[g.format])} · ${esc(SURFACES[g.surface])} · ${esc(LEVELS[g.level])} · ${g.duration} min${g.series ? " · Varje vecka" : ""}${g.visibility !== "public" ? " · Privat, bara via länk" : ""}</div>
     <h1 style="margin-top:4px">${esc(g.title)}</h1>
@@ -1040,7 +1041,7 @@ function settingsView() {
     : u.state === "new" ? `<span class="chip wn">Version ${esc(u.version)} finns</span> <button class="btn sm p" data-a="reload">Uppdatera nu</button>` : `<span class="tiny">Kunde inte söka efter uppdatering (${esc(u.msg)})</span>`;
   return `<a class="back" href="#">← Tillbaka</a><h1>Inställningar</h1>
   <section class="card"><h2>Utseende</h2><div class="seg" role="group" aria-label="Tema">${[["system", "Som telefonen"], ["light", "Ljust"], ["dark", "Mörkt"]].map(([v, l]) => `<button data-a="theme" data-id="${v}" class="${s.theme === v ? "on" : ""}">${l}</button>`).join("")}</div>
-    <div class="set" style="margin-top:8px"><span style="flex:1"><b style="font-weight:600">Språk</b><span class="tiny">Engelska finns i riktiga appen</span></span><select style="width:auto" aria-label="Språk"><option>Svenska</option></select></div></section>
+    <div class="set" style="margin-top:8px"><span style="flex:1"><b style="font-weight:600">Språk</b><span class="tiny">${DEMO ? "Engelska finns i riktiga appen" : "Fler språk kommer"}</span></span><select style="width:auto" aria-label="Språk"><option>Svenska</option></select></div></section>
   <section class="card"><h2>Aviseringar</h2>
     ${sw("push", "Push-notiser", "På telefonen, även när appen är stängd")}${sw("email", "E-post", "")}
     ${sw("remind24", "Påminnelse 24 timmar innan", "")}${sw("remind2", "Påminnelse 2 timmar innan", "")}
@@ -1083,7 +1084,7 @@ function header() {
   return `<a class="nav t ${on(!h || h.startsWith("g-"))}" href="#">Matcher</a><a class="nav t ${on(h.startsWith("gr"))}" href="#groups">Grupper</a><a class="nav t ${on(h === "new")}" href="#new">Ny match</a>${isSiteAdmin() ? `<a class="nav t ${on(h === "admin")}" href="#admin">Admin</a>` : ""}
     <a class="nav bell" href="#notifs" aria-label="Aviseringar">🔔${unread ? `<b>${unread}</b>` : ""}</a>
     <a class="nav" href="#settings" aria-label="Inställningar" style="font-size:19px">⚙︎</a>
-    <div class="acct"><button type="button" data-a="menu" aria-expanded="${ui.menu}" aria-label="${esc(p.name)}">${avatar(p.name, "s")}<span>${esc(p.name)}</span></button>
+    <div class="acct"><button type="button" data-a="menu" aria-expanded="${ui.menu}" aria-label="${esc(p.name)}">${avatar(p.name, "s")}<span class="who">${esc(p.name.split(" ")[0])}</span></button>
       <div class="menu ${ui.menu ? "open" : ""}"><a href="#p-${p.id}">Min profil och statistik</a>${isSiteAdmin() ? `<a href="#admin">Admin</a>` : ""}<a href="#settings">Inställningar</a>${DEMO ? `<hr><div class="lbl">Byt spelare (demo)</div>
       ${S.players.filter((x) => x.id !== S.me).map((x) => `<button data-a="switch" data-id="${x.id}">${avatar(x.name, "s")}${esc(x.name)}${x.role === "admin" ? " · admin" : banOf(x.id) ? " · avstängd" : ""}</button>`).join("")}` : ""}<hr><button data-a="logout">Logga ut</button></div></div>`;
 }
