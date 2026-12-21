@@ -340,10 +340,19 @@ create policy lk_members_insert on public.lk_group_members for insert to authent
   public.lk_is_admin() or public.lk_group_admin(group_id)
   or (user_id = auth.uid() and not public.lk_is_banned() and (role = 'member'
       or exists (select 1 from public.lk_groups g where g.id = group_id and g.created_by = auth.uid()))));
-create policy lk_members_update on public.lk_group_members for update to authenticated using (public.lk_group_admin(group_id) or public.lk_is_admin());
-create policy lk_members_delete on public.lk_group_members for delete to authenticated using (user_id = auth.uid() or public.lk_group_admin(group_id) or public.lk_is_admin());
+-- Group admins manage members (several admins allowed), but only a site admin can touch the group's creator.
+create policy lk_members_update on public.lk_group_members for update to authenticated using (public.lk_is_admin()
+  or (public.lk_group_admin(group_id) and user_id <> (select created_by from public.lk_groups where id = group_id)));
+create policy lk_members_delete on public.lk_group_members for delete to authenticated using (user_id = auth.uid() or public.lk_is_admin()
+  or (public.lk_group_admin(group_id) and user_id <> (select created_by from public.lk_groups where id = group_id)));
 
-create policy lk_games_read on public.lk_games for select to authenticated using (true);
+-- 1.13: a members-only group game is visible only to the group, its organiser and admins.
+create or replace function public.lk_can_see_game(g public.lk_games) returns boolean
+language sql stable security definer set search_path = public as $$
+  select not coalesce((g.data ->> 'membersOnly')::boolean, false) or g.group_id is null or g.organiser = auth.uid() or lk_is_admin()
+    or exists (select 1 from lk_group_members m where m.group_id = g.group_id and m.user_id = auth.uid())
+$$;
+create policy lk_games_read on public.lk_games for select to authenticated using (public.lk_can_see_game(lk_games));
 create policy lk_games_insert on public.lk_games for insert to authenticated with check (
   organiser = auth.uid() and status = 'open' and not public.lk_is_banned() and not public.lk_is_guest() and (group_id is null or public.lk_group_admin(group_id)));
 create policy lk_games_update on public.lk_games for update to authenticated using (organiser = auth.uid() or public.lk_is_admin());
@@ -406,6 +415,7 @@ begin
   if g.status <> 'open' then raise exception 'Matchen är inställd.'; end if;
   if g.starts <= now() then raise exception 'Matchen har redan börjat.'; end if;
   if p_role not in ('field', 'gk') then raise exception 'Okänd roll.'; end if;
+  if not lk_can_see_game(g) then raise exception 'Matchen är bara för gruppens medlemmar.'; end if;
   if g.group_id is not null and not exists (select 1 from lk_group_members where group_id = g.group_id and user_id = me.id) then
     select * into grp from lk_groups where id = g.group_id;
     opens := g.starts - make_interval(hours => grp.priority_hours);
@@ -585,7 +595,7 @@ grant execute on function public.lk_join(text, text, text), public.lk_leave(text
 
 -- ---------- schema version ----------
 -- The page compares this with the version it expects and tells admins to rerun this file when it is behind.
-create or replace function public.lk_schema_version() returns int language sql immutable as $$ select 8 $$;
+create or replace function public.lk_schema_version() returns int language sql immutable as $$ select 9 $$;
 grant execute on function public.lk_schema_version() to authenticated, anon;
 
 -- ---------- live updates ----------
