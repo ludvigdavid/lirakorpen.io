@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="sv">
+<html lang="sv" data-mode="live">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -186,15 +186,18 @@ form.banf input{flex:1 1 180px}form.banf select{width:auto}
 <script>
 {
 // Bump on every change, together with version.json, so the update check finds it.
-const APP_VERSION = "0.3.0";
+const APP_VERSION = "0.4.0";
 const APP_BUILT = "2026-12-21";
 const CHANGELOG = [
+  ["0.4.0", "Två versioner: en tom riktig version där den första som loggar in blir admin, och demon med exempeldata på /demo/. Delade matchlänkar öppnar rätt match efter inloggning."],
   ["0.3.0", "Adminpanel: översikt över alla spelare, matcher, betalningar och chattar, avstängning med anledning och tid, adminlogg och export av all data. Pålitlighet och no-shows syns nu bara för arrangören, admin och spelaren själv."],
   ["0.2.1", "Antal platser följer formatet: 5 mot 5 ger 10 platser, 7 mot 7 ger 14, 9 mot 9 ger 18 och 11 mot 11 ger 22. Exempelmatcherna är rättade."],
   ["0.2.0", "Inloggning med Google, grupper med förtur och gruppchatt, lagdelning efter nivå, statistik och betyg, närvaro och resultat, målvaktsplatser, minsta antal spelare, återkommande matcher, aviseringar, kalender och inställningar."],
   ["0.1.0", "Första demon: matcher, anmälan, väntelista, kompisar, Swish, chatt och arrangörsverktyg."],
 ];
-const KEY = "lirakorpen-demo-v2";
+// The same file runs as the demo (sample data, player switcher) and as the empty real app.
+const DEMO = document.documentElement.dataset.mode === "demo";
+const KEY = DEMO ? "lirakorpen-demo-v2" : "lirakorpen-v1";
 const TZ = "Europe/Stockholm";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -234,7 +237,9 @@ function localToIso(y, m, d, hh, mm) {
 }
 
 // ---------- seed ----------
+const DEFAULT_SETTINGS = () => ({ theme: "system", push: true, email: true, remind24: true, remind2: true, waitlist: true, chat: false, showLevel: true, showStats: true, autoBalance: false });
 function seed() {
+  if (!DEMO) return { players: [], me: null, groups: [], games: [], bookings: [], messages: [], notifs: [], audit: [], settings: DEFAULT_SETTINGS() };
   const P = (name, email, level, position, swish = "") => ({ id: uid(), name, email, level, position, swish, ratings: [] });
   const players = [
     P("Ludvig", "ludvig@gmail.com", 3, "midfielder", "0701234567"), P("Anna Svensson", "anna.s@gmail.com", 4, "forward", "0739876543"),
@@ -301,14 +306,14 @@ function seed() {
     N(er, "Du står som nummer 1 på väntelistan till Inomhus 5 mot 5", "#g-" + g3.code, 400),
   ];
   return { players, me: lu, groups, games: [past2, past1, yest, g1, g1b, g2, g3, g4], bookings, messages, notifs, audit: [],
-    settings: { theme: "system", push: true, email: true, remind24: true, remind2: true, waitlist: true, chat: false, showLevel: true, showStats: true, autoBalance: false } };
+    settings: DEFAULT_SETTINGS() };
 }
 let S;
 try { S = JSON.parse(localStorage.getItem(KEY)); } catch { S = null; }
 if (!S || !S.players) S = seed();
 S.settings ||= seed().settings;
 S.audit ||= [];
-if (!S.players.some((p) => p.role === "admin")) S.players[0].role = "admin";
+if (S.players.length && !S.players.some((p) => p.role === "admin")) S.players[0].role = "admin";
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
 const applyTheme = () => { const t = S.settings.theme; if (t === "system") delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t; };
 
@@ -521,8 +526,9 @@ function loginView() {
   return `<section class="card login"><h1 style="font-size:26px">Logga in på Lirakorpen</h1><p class="sub">Du behöver ett konto för att anmäla dig, så arrangören vet vem som kommer.</p>
     ${ui.chooser ? `<div style="text-align:left;border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-top:14px">
       <div style="padding:12px 14px;display:flex;gap:10px;align-items:center">${gIcon()}<b>Välj ett konto</b></div>
-      ${S.players.map((p) => `<button class="gacc" data-a="loginAs" data-id="${p.id}">${avatar(p.name)}<span><b>${esc(p.name)}</b><br><span class="tiny">${esc(p.email)}</span></span></button>`).join("")}</div>
-      <p class="tiny" style="margin-top:10px">I demon låtsas vi vara Google. I riktiga appen öppnas Googles inloggning.</p>`
+      ${S.players.map((p) => `<button class="gacc" data-a="loginAs" data-id="${p.id}">${avatar(p.name)}<span><b>${esc(p.name)}</b><br><span class="tiny">${esc(p.email)}</span></span></button>`).join("")}
+      ${DEMO ? "" : `<form class="stack" data-f="gsignup" style="padding:12px 14px;border-top:1px solid var(--line)"><b style="font-weight:600">${S.players.length ? "Använd ett annat konto" : "Skapa ditt konto"}</b><input id="suName" required maxlength="60" placeholder="Namn" autocomplete="name"><input id="suEmail" type="email" required placeholder="Gmail-adress" autocomplete="email"><button class="btn p">Fortsätt</button></form>`}</div>
+      <p class="tiny" style="margin-top:10px">${DEMO ? "I demon låtsas vi vara Google. I riktiga appen öppnas Googles inloggning." : `Googles inloggning kopplas på senare. Tills dess skriver du namn och e-post här.${S.players.length ? "" : " Den första som loggar in blir admin."}`}</p>`
     : `<button class="gbtn" data-a="chooser" style="margin-top:14px">${gIcon()}Fortsätt med Google</button>
       <div class="tiny" style="margin:12px 0">eller</div><form class="stack" data-f="email"><input type="email" id="loginEmail" placeholder="Din e-post" required><button class="btn p">Skicka inloggningslänk</button></form>`}
   </section>`;
@@ -542,14 +548,14 @@ function home() {
   return `
   <section class="hero"><svg class="pitch" viewBox="0 0 200 130" fill="none" stroke="#fff" stroke-width="3"><rect x="4" y="4" width="192" height="122" rx="4"/><line x1="100" y1="4" x2="100" y2="126"/><circle cx="100" cy="65" r="22"/><rect x="4" y="35" width="30" height="60"/><rect x="166" y="35" width="30" height="60"/></svg>
     <h1>Hej ${esc(me().name.split(" ")[0])}!</h1>
-    <p>${st.upcoming ? `Du har ${st.upcoming} ${st.upcoming === 1 ? "match" : "matcher"} på gång.` : "Inga matcher inbokade än."} ${st.played} spelade, ${st.reliability} % pålitlighet.</p>
+    <p>${st.upcoming ? `Du har ${st.upcoming} ${st.upcoming === 1 ? "match" : "matcher"} på gång.` : "Inga matcher inbokade än."}${st.played ? ` ${st.played} spelade, ${st.reliability} % pålitlighet.` : ""}</p>
     <a class="btn" style="background:#fff;color:#0f3d29;border:0" href="#new">Skapa en match</a></section>
   ${toRecord.map((g) => `<a class="banner wn" href="#g-${g.code}" style="text-decoration:none">${esc(g.title)} är spelad. Fyll i närvaro och resultat →</a>`).join("")}
   ${mine.length ? `<h2 style="margin:6px 0 0">Mina matcher</h2><div class="list">${mine.map(gameCard).join("")}</div>` : ""}
   ${myGroups.length ? `<h2 style="margin:6px 0 0">Mina grupper</h2><div class="g2">${myGroups.map((g) => `<a class="card" href="#grp-${g.code}" style="text-decoration:none;padding:14px"><b>${esc(g.name)}</b><div class="tiny">${g.members.length} medlemmar · ${S.games.filter((x) => x.group === g.id && !isPast(x) && x.status === "open").length} kommande</div></a>`).join("")}</div>` : ""}
-  <h2 style="margin:6px 0 0">Hitta en match</h2>
-  <div class="filters"><select id="fFormat" aria-label="Format">${opts(FORMATS, f.format, "Alla format")}</select><select id="fLevel" aria-label="Nivå">${opts(LEVELS, f.level, "Alla nivåer")}</select><select id="fWhen" aria-label="När"><option value="">När som helst</option><option value="week" ${f.when ? "selected" : ""}>Inom en vecka</option></select></div>
-  ${open.length ? `<div class="list">${open.map(gameCard).join("")}</div>` : `<p class="card sub" style="margin:0">Inga öppna matcher som matchar.</p>`}`;
+  ${S.games.length ? `<h2 style="margin:6px 0 0">Hitta en match</h2>
+  <div class="filters"><select id="fFormat" aria-label="Format">${opts(FORMATS, f.format, "Alla format")}</select><select id="fLevel" aria-label="Nivå">${opts(LEVELS, f.level, "Alla nivåer")}</select><select id="fWhen" aria-label="När"><option value="">När som helst</option><option value="week" ${f.when ? "selected" : ""}>Inom en vecka</option></select></div>` : ""}
+  ${open.length ? `<div class="list">${open.map(gameCard).join("")}</div>` : (S.games.length ? `<p class="card sub" style="margin:0">Inga öppna matcher som matchar.</p>` : `<section class="card"><h2>Inga matcher ännu</h2><p class="sub" style="margin:0 0 12px">Skapa den första matchen och dela länken i forumet eller gruppchatten. Den som öppnar länken kan anmäla sig direkt.</p><a class="btn p" href="#new">Skapa en match</a></section>`)}`;
 }
 
 function gameView(g) {
@@ -891,7 +897,7 @@ function settingsView() {
   <section class="card"><h2>Konto</h2>
     <div class="set"><span style="flex:1"><b style="font-weight:600">Inloggad med Google</b><span class="tiny">${esc(p.email)}</span></span><button class="btn sm" data-a="logout">Logga ut</button></div>
     <div class="set"><span style="flex:1"><b style="font-weight:600">Mina data</b><span class="tiny">Profil, bokningar och meddelanden som en fil</span></span><button class="btn sm" data-a="export">Ladda ner</button></div>
-    <div class="set"><span style="flex:1"><b style="font-weight:600">Börja om demon</b><span class="tiny">Tar bort allt du ändrat</span></span>${ui.confirmReset ? `<button class="btn sm dd" data-a="doReset">Ja, börja om</button>` : `<button class="btn sm d" data-a="askReset">Börja om</button>`}</div></section>
+    <div class="set"><span style="flex:1"><b style="font-weight:600">${DEMO ? "Börja om demon" : "Radera all data på den här enheten"}</b><span class="tiny">${DEMO ? "Tar bort allt du ändrat" : "Alla konton, matcher och chattar i den här webbläsaren"}</span></span>${ui.confirmReset ? `<button class="btn sm dd" data-a="doReset">Ja, börja om</button>` : `<button class="btn sm d" data-a="askReset">Börja om</button>`}</div></section>
   <section class="card"><h2>Om Lirakorpen</h2>
     <div class="set"><span style="flex:1"><b style="font-weight:600">Version ${APP_VERSION}</b><span class="tiny">Byggd ${APP_BUILT} · demo</span></span><button class="btn sm" data-a="checkUpdate">Sök efter uppdatering</button></div>
     <div style="min-height:24px">${upd}</div>
@@ -922,14 +928,14 @@ function header() {
     <a class="nav bell" href="#notifs" aria-label="Aviseringar">🔔${unread ? `<b>${unread}</b>` : ""}</a>
     <a class="nav" href="#settings" aria-label="Inställningar" style="font-size:19px">⚙︎</a>
     <div class="acct"><button type="button" data-a="menu" aria-expanded="${ui.menu}" aria-label="${esc(p.name)}">${avatar(p.name, "s")}<span>${esc(p.name)}</span></button>
-      <div class="menu ${ui.menu ? "open" : ""}"><a href="#p-${p.id}">Min profil och statistik</a>${isSiteAdmin() ? `<a href="#admin">Admin</a>` : ""}<a href="#settings">Inställningar</a><hr><div class="lbl">Byt spelare (demo)</div>
-      ${S.players.filter((x) => x.id !== S.me).map((x) => `<button data-a="switch" data-id="${x.id}">${avatar(x.name, "s")}${esc(x.name)}${x.role === "admin" ? " · admin" : banOf(x.id) ? " · avstängd" : ""}</button>`).join("")}<hr><button data-a="logout">Logga ut</button></div></div>`;
+      <div class="menu ${ui.menu ? "open" : ""}"><a href="#p-${p.id}">Min profil och statistik</a>${isSiteAdmin() ? `<a href="#admin">Admin</a>` : ""}<a href="#settings">Inställningar</a>${DEMO ? `<hr><div class="lbl">Byt spelare (demo)</div>
+      ${S.players.filter((x) => x.id !== S.me).map((x) => `<button data-a="switch" data-id="${x.id}">${avatar(x.name, "s")}${esc(x.name)}${x.role === "admin" ? " · admin" : banOf(x.id) ? " · avstängd" : ""}</button>`).join("")}` : ""}<hr><button data-a="logout">Logga ut</button></div></div>`;
 }
 function render() {
   applyTheme();
   autoCancel();
   const h = location.hash.slice(1);
-  if (!S.me && h !== "login") { location.replace("#login"); return; }
+  if (!S.me && h !== "login") { if (h) ui.after = "#" + h; location.replace("#login"); return; }
   $("#headNav").innerHTML = header();
   $("#headNav").style.cssText = "display:flex;align-items:center;gap:2px";
   $("#tabs").innerHTML = S.me ? [["#", "⚽", "Matcher", !h || h.startsWith("g-")], ["#groups", "👥", "Grupper", h.startsWith("gr")], ["#new", "＋", "Ny match", h === "new"], ["#p-" + S.me, "📊", "Profil", h.startsWith("p-")], ...(isSiteAdmin() ? [["#admin", "🛡️", "Admin", h === "admin"]] : [])].map(([href, i, l, on]) => `<a href="${href}" class="${on ? "on" : ""}"><span>${i}</span>${l}</a>`).join("") : "";
@@ -962,10 +968,12 @@ function act(fn, ok) {
 }
 async function copy(text, msg = "Kopierat!") { try { await navigator.clipboard.writeText(text); toast(msg); } catch { toast("Kunde inte kopiera här"); } }
 function download(name, text, type) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; document.body.append(a); a.click(); a.remove(); }
-function resetDemo() { S = seed(); save(); resetUi(); ui.update = null; go("#"); toast("Demon är återställd"); }
+function resetDemo() { S = seed(); save(); resetUi(); ui.update = null; go(S.me ? "#" : "#login"); toast(DEMO ? "Demon är återställd" : "Allt är raderat"); }
 
 addEventListener("hashchange", () => { resetUi(); render(); scrollTo(0, 0); });
-$("#reset").onclick = resetDemo;
+if (!DEMO) $(".demo").innerHTML = `Testversion: allt sparas bara i den här webbläsaren tills servern kopplas på. <a href="demo/">Se demon med exempeldata</a>`;
+else $(".demo").insertAdjacentHTML("beforeend", ` · <a href="../">Till riktiga versionen</a>`);
+$("#reset")?.addEventListener("click", resetDemo);
 document.addEventListener("click", (e) => { if (ui.menu && !e.target.closest(".acct")) { ui.menu = false; render(); } });
 
 document.body.addEventListener("click", async (e) => {
@@ -976,7 +984,7 @@ document.body.addEventListener("click", async (e) => {
   if (a === "switch") { S.me = id; resetUi(); save(); render(); return toast(`Inloggad som ${me().name}`); }
   if (a === "logout") { S.me = null; resetUi(); save(); return go("#login"); }
   if (a === "chooser") { ui.chooser = true; return render(); }
-  if (a === "loginAs") { S.me = id; ui.chooser = false; save(); go("#"); return toast(`Välkommen ${me().name.split(" ")[0]}!`); }
+  if (a === "loginAs") { S.me = id; ui.chooser = false; save(); go(ui.after || "#"); ui.after = null; return toast(`Välkommen ${me().name.split(" ")[0]}!`); }
   if (a === "theme") { S.settings.theme = id; return render(); }
   if (a === "checkUpdate") return checkUpdate();
   if (a === "reload") return location.reload();
@@ -1038,7 +1046,18 @@ $("#app").addEventListener("input", (e) => {
 $("#app").addEventListener("submit", (e) => {
   e.preventDefault();
   const f = e.target.dataset.f, g = currentGame();
-  if (f === "email") return toast("I demon loggar du in med Google-knappen.");
+  if (f === "email") return toast(DEMO ? "I demon loggar du in med Google-knappen." : "Inloggningslänkar kommer när servern är på plats. Använd Google-knappen så länge.");
+  if (f === "gsignup") {
+    const name = $("#suName").value.trim(), email = $("#suEmail").value.trim().toLowerCase();
+    if (!name || !email) return;
+    let p = S.players.find((x) => x.email === email);
+    const first = !S.players.length;
+    if (!p) { p = { id: uid(), name, email, level: null, position: "any", swish: "", ratings: [], role: first ? "admin" : null, joined: Date.now() }; S.players.push(p); }
+    S.me = p.id; ui.chooser = false;
+    if (first) { notify(p.id, "Välkommen! Du är den första som loggat in och är därför admin.", "#admin"); logAdmin(`${p.name} blev admin som första användare`); }
+    save(); go(ui.after || "#"); ui.after = null;
+    return toast(first ? `Välkommen ${name.split(" ")[0]}! Du är admin.` : `Välkommen ${name.split(" ")[0]}!`);
+  }
   const myBan = banOf(S.me);
   if (myBan && ["guest", "chat", "gchat", "pin", "new", "newGroup"].includes(f)) return toast(`Ditt konto är avstängt ${banText(myBan)}.`);
   if (f === "ban") {
