@@ -412,7 +412,8 @@ create policy lk_notifs_update on public.lk_notifs for update to authenticated u
 create policy lk_notifs_delete on public.lk_notifs for delete to authenticated using (user_id = auth.uid());
 
 create policy lk_ratings_read on public.lk_ratings for select to authenticated using (true);
-create policy lk_ratings_write on public.lk_ratings for insert to authenticated with check (by_user = auth.uid());
+-- 1.16.1: players no longer rate each other, so nobody can add ratings.
+create policy lk_ratings_write on public.lk_ratings for insert to authenticated with check (false);
 create policy lk_ratings_update on public.lk_ratings for update to authenticated using (by_user = auth.uid());
 create policy lk_ratings_delete on public.lk_ratings for delete to authenticated using (by_user = auth.uid());
 
