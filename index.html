@@ -217,9 +217,10 @@ form.banf input{flex:1 1 180px}form.banf select{width:auto}
 {
 // Bump on every change, together with version.json, so the update check finds it.
 const PUSH_ON = false; // pushnotiser pausade tills vidare
-const APP_VERSION = "1.15.0";
+const APP_VERSION = "1.15.1";
 const APP_BUILT = "2026-12-21";
 const CHANGELOG = [
+  ["1.15.1", "Menyn: Ny match är borttagen (skapa match från Matcher), ordningen är Matcher, Grupper, Planer."],
   ["1.15.0", "Planera ihop: datumomröstning i grupper (Kan, Kanske, Kan inte) och match direkt från bästa dagen. Matcher kan börja som en förfrågan och går sedan Planeras, Bekräftad och Bokad. Nya villkor godkänns med ett tryck, Swish öppnar när planen är bokad, och i gruppmatcher syns vem som inte kan och vem som inte svarat. Att gå med i en grupp är nu en förfrågan som gruppens admins godkänner eller nekar."],
   ["1.14.1", "Pushnotiser är pausade tills vidare: inställningen är dold."],
   ["1.14.0", "Pushnotiser: slå på under Inställningar, så får du en notis när en match ställs in, du får en plats från väntelistan eller en gruppmatch skapas. Lirakorpen kan läggas till på hemskärmen som en app."],
@@ -1359,7 +1360,7 @@ function header() {
   if (!S.me) return `<a class="nav" href="#login">Logga in</a>`;
   const p = me();
   const on = (c) => (c ? "on" : "");
-  return `<a class="nav t ${on(!h || h.startsWith("g-"))}" href="#">Matcher</a><a class="nav t ${on(h === "venues")}" href="#venues">Planer</a><a class="nav t ${on(h.startsWith("gr"))}" href="#groups">Grupper</a><a class="nav t ${on(h === "new")}" href="#new">Ny match</a>
+  return `<a class="nav t ${on(!h || h.startsWith("g-") || h === "new")}" href="#">Matcher</a><a class="nav t ${on(h.startsWith("gr"))}" href="#groups">Grupper</a><a class="nav t ${on(h === "venues")}" href="#venues">Planer</a>
     <a class="nav bell" href="#notifs" aria-label="Aviseringar">${ic("bell", 21)}${unread ? `<b>${unread}</b>` : ""}</a>
     <div class="acct"><button type="button" data-a="menu" aria-expanded="${ui.menu}" aria-label="${esc(p.name)}">${avatar(p.name, "s")}<span class="who">${esc(p.name.split(" ")[0])}</span></button>
       <div class="menu ${ui.menu ? "open" : ""}"><a href="#p-${p.id}">${ic("user", 18)} Min profil</a><a href="#settings">${ic("settings", 18)} Inställningar</a>${isSiteAdmin() ? `<a href="#admin">${ic("shield", 18)} Admin</a>` : ""}${DEMO ? `<hr><div class="lbl">Byt spelare (demo)</div>
@@ -1377,7 +1378,7 @@ function render() {
   if (!S.me && h !== "login") { if (h) ui.after = "#" + h; location.replace("#login"); return; }
   $("#headNav").innerHTML = header();
   $("#headNav").style.cssText = "display:flex;align-items:center;gap:2px";
-  $("#tabs").innerHTML = S.me ? [["#", ic("calendar", 22), "Matcher", !h || h.startsWith("g-")], ["#groups", ic("users", 22), "Grupper", h.startsWith("gr")], ["#new", ic("plus", 22), "Ny match", h === "new"], ["#venues", ic("field", 22), "Planer", h === "venues"]].map(([href, i, l, on]) => `<a href="${href}" class="${on ? "on" : ""}"><span>${i}</span>${l}</a>`).join("") : "";
+  $("#tabs").innerHTML = S.me ? [["#", ic("calendar", 22), "Matcher", !h || h.startsWith("g-") || h === "new"], ["#groups", ic("users", 22), "Grupper", h.startsWith("gr")], ["#venues", ic("field", 22), "Planer", h === "venues"]].map(([href, i, l, on]) => `<a href="${href}" class="${on ? "on" : ""}"><span>${i}</span>${l}</a>`).join("") : "";
   if (h.startsWith("ok-")) {
     // From a notification: one tap accepts the new plan, time and price.
     const g = S.games.find((x) => x.code === h.slice(3)), b = g && bookingsOf(g.id).find((x) => x.user === S.me && !x.guest && active(x));
