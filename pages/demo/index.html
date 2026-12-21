@@ -186,9 +186,10 @@ form.banf input{flex:1 1 180px}form.banf select{width:auto}
 <script>
 {
 // Bump on every change, together with version.json, so the update check finds it.
-const APP_VERSION = "1.1.2";
+const APP_VERSION = "1.2.0";
 const APP_BUILT = "2026-12-21";
 const CHANGELOG = [
+  ["1.2.0", "Logga in som gäst med bara ett namn. Gäster kan anmäla sig, chatta och betala, men inte skapa matcher eller grupper. Gästkontot kan sparas med Google."],
   ["1.1.2", "Mobil: din bild och ditt namn syns uppe till höger igen. Publik/Privat väljs bara när du redigerar matchen."],
   ["1.1.1", "Redigera-knappen och valet Publik/Privat ligger nu högst upp på matchsidan och först i redigeringsformuläret."],
   ["1.1.0", "Bevis på bokad plan: arrangören laddar upp bokningsbekräftelsen (bild eller PDF), alla anmälda kan se den och admin kan verifiera den. Redigera match (format, tid, plan, pris med mera). Tydligt val mellan publik och privat match. Alla publika matcher syns under Hitta en match, även dina egna. Rättat: formatet kunde hoppa tillbaka till 7 mot 7 när sidan uppdaterades medan du fyllde i formuläret."],
@@ -379,7 +380,7 @@ async function pull() {
   const uid = S.me; if (!uid) return;
   const q = async (p) => { const { data, error } = await p; if (error) throw error; return data || []; };
   const [players, emails, groups, members, games, bookings, messages, notifs, ratings] = await Promise.all([
-    q(sb.from("lk_players").select("id,name,level,position,swish,role,ban,joined")), q(sb.rpc("lk_emails")),
+    q(sb.from("lk_players").select("id,name,level,position,swish,role,ban,joined,guest")), q(sb.rpc("lk_emails")),
     q(sb.from("lk_groups").select("*")), q(sb.from("lk_group_members").select("*")), q(sb.from("lk_games").select("*")),
     q(sb.from("lk_bookings").select("*").order("at")), q(sb.from("lk_messages").select("*").order("at", { ascending: false }).limit(1000)),
     q(sb.from("lk_notifs").select("*").eq("user_id", uid).order("at", { ascending: false }).limit(100)), q(sb.from("lk_ratings").select("*")),
@@ -390,7 +391,7 @@ async function pull() {
   if (!players.some((p) => p.id === uid)) { await sb.auth.signOut(); return location.reload(); }
   const em = Object.fromEntries(emails.map((e) => [e.id, e.email]));
   S = { ...S,
-    players: players.map((p) => ({ id: p.id, name: p.name, email: em[p.id] || "", level: p.level, position: p.position, swish: p.swish, role: p.role, ban: p.ban, joined: msOf(p.joined),
+    players: players.map((p) => ({ id: p.id, name: p.name, email: em[p.id] || "", level: p.level, position: p.position, swish: p.swish, role: p.role, ban: p.ban, guest: !!p.guest, joined: msOf(p.joined),
       ratings: ratings.filter((x) => x.to_user === p.id).map((x) => ({ by: x.by_user, value: x.value, game: x.game_id })) })),
     groups: groups.map((g) => ({ id: g.id, code: g.code, name: g.data?.name || "", desc: g.data?.desc || "", priorityHours: g.priority_hours, members: members.filter((m) => m.group_id === g.id).map((m) => ({ user: m.user_id, role: m.role })) })),
     games: games.map((row) => { const g = { ...row.data }; for (const [k, c] of Object.entries(GAME_COLS)) g[k] = row[c]; return g; }),
@@ -439,12 +440,13 @@ async function startSession(session) {
   }
   S.me = u.id;
   await pull();
+  if (me()?.guest && !u.is_anonymous) { await sb.from("lk_players").update({ name: me().name }).eq("id", u.id); await pull(); toast("Ditt gästkonto är nu sparat med Google."); }
   S.loading = false;
   sb.channel("lk-live").on("postgres_changes", { event: "*", schema: "public" }, (ev) => { if (String(ev.table).startsWith("lk_")) schedulePull(); }).subscribe();
   setInterval(schedulePull, 60000);
   addEventListener("visibilitychange", () => document.visibilityState === "visible" && schedulePull());
   sb.rpc("lk_auto_cancel").then(({ error: e3 }) => !e3 && schedulePull());
-  const after = localStorage.getItem("lk.after"); localStorage.removeItem("lk.after");
+  const after = localStorage.getItem("lk.after") || ui.after || (location.hash === "#login" ? "#" : ""); localStorage.removeItem("lk.after"); ui.after = null;
   if (after && after !== location.hash) go(after); else render();
   if (fresh) toast(isSiteAdmin() ? `Välkommen ${me().name.split(" ")[0]}! Du var först och är admin.` : `Välkommen ${me().name.split(" ")[0]}!`);
 }
@@ -466,6 +468,8 @@ const isMember = (grp, u) => !!grp?.members.some((m) => m.user === u);
 const isAdmin = (grp, u) => !!grp?.members.some((m) => m.user === u && m.role === "admin");
 // Site-wide admin (whoever runs the app), not the same as a group admin.
 const isSiteAdmin = (u = S.me) => player(u)?.role === "admin";
+const isGuest = (u = S.me) => !!player(u)?.guest;
+const guestChip = (p) => (p?.guest ? ` <span class="chip wn">Gäst</span>` : "");
 const banOf = (u) => { const b = player(u)?.ban; return b && (b.until == null || b.until > Date.now()) ? b : null; };
 const banText = (b) => (b.until == null ? "tills vidare" : `till ${fmt({ day: "numeric", month: "short" }).format(new Date(b.until)).replace(/\.$/, "")}`);
 function guardBan() { const b = banOf(S.me); if (b) throw new Rule(`Ditt konto är avstängt ${banText(b)}.${b.reason ? " Anledning: " + b.reason : ""}`); }
@@ -665,7 +669,11 @@ function loginView() {
   if (!DEMO) return `<section class="card login"><h1 style="font-size:26px">Logga in på Lirakorpen</h1><p class="sub">Du behöver ett konto för att anmäla dig, så arrangören vet vem som kommer.</p>
     <button class="gbtn" data-a="google" style="margin-top:14px">${gIcon()}Fortsätt med Google</button>
     <div class="tiny" style="margin:12px 0">eller</div><form class="stack" data-f="email"><input type="email" id="loginEmail" placeholder="Din e-post" required autocomplete="email"><button class="btn p">Skicka inloggningslänk</button></form>
-    <p class="tiny" style="margin-top:12px">Öppna länken i samma webbläsare som du begärde den i.</p></section>`;
+    <div class="tiny" style="margin:12px 0">eller</div>
+    ${ui.guestLogin ? `<form class="stack" data-f="guestLogin"><input id="guestLoginName" required maxlength="40" placeholder="Ditt namn, som arrangören ser" autocomplete="name"><button class="btn">Fortsätt som gäst</button></form>
+      <p class="tiny" style="margin-top:8px">Som gäst kan du anmäla dig, chatta och betala, men inte skapa matcher. Kontot finns bara i den här webbläsaren tills du sparar det med Google.</p>`
+      : `<button class="btn" data-a="guestLogin" style="width:100%">Fortsätt som gäst</button>`}
+    <p class="tiny" style="margin-top:12px">Öppna e-postlänken i samma webbläsare som du begärde den i.</p></section>`;
   return `<section class="card login"><h1 style="font-size:26px">Logga in på Lirakorpen</h1><p class="sub">Du behöver ett konto för att anmäla dig, så arrangören vet vem som kommer.</p>
     ${ui.chooser ? `<div style="text-align:left;border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-top:14px">
       <div style="padding:12px 14px;display:flex;gap:10px;align-items:center">${gIcon()}<b>Välj ett konto</b></div>
@@ -677,6 +685,7 @@ function loginView() {
   </section>`;
 }
 
+const guestBanner = () => (!DEMO && isGuest() ? `<div class="banner bl" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px"><span style="flex:1">Du är inloggad som gäst. Kontot finns bara i den här webbläsaren, så spara det med Google för att inte tappa dina matcher.</span><button class="btn sm" data-a="linkGoogle">Spara med Google</button></div>` : "");
 function home() {
   const soon = S.games.filter((g) => !isPast(g)).sort((a, b) => new Date(a.starts) - new Date(b.starts));
   const myIds = new Set(S.bookings.filter((b) => b.user === S.me && active(b)).map((b) => b.game));
@@ -878,7 +887,7 @@ function groupsView() {
   return `<h1>Grupper</h1><p class="sub" style="margin:-6px 0 0">Gänget du spelar med. Medlemmar får förtur till gruppens matcher och en egen chatt.</p>
   ${mineG.length ? `<h2 style="margin:6px 0 0">Mina grupper</h2><div class="list">${mineG.map(card).join("")}</div>` : ""}
   ${others.length ? `<h2 style="margin:6px 0 0">Andra grupper</h2><div class="list">${others.map(card).join("")}</div>` : ""}
-  <section class="card"><h2>Skapa en grupp</h2><form data-f="newGroup" class="stack"><input id="ngName" required maxlength="60" placeholder="Gruppens namn, t.ex. Onsdagsgänget"><input id="ngDesc" maxlength="200" placeholder="Kort beskrivning"><button class="btn p">Skapa grupp</button></form></section>`;
+  ${!DEMO && isGuest() ? "" : `<section class="card"><h2>Skapa en grupp</h2><form data-f="newGroup" class="stack"><input id="ngName" required maxlength="60" placeholder="Gruppens namn, t.ex. Onsdagsgänget"><input id="ngDesc" maxlength="200" placeholder="Kort beskrivning"><button class="btn p">Skapa grupp</button></form></section>`}`;
 }
 
 function groupView(grp) {
@@ -938,7 +947,7 @@ function profileView(pid) {
   const history = S.bookings.filter((b) => b.user === pid && !b.guest && b.status === "confirmed" && isPast(game(b.game)) && game(b.game).recorded).sort((a, b) => new Date(game(b.game).starts) - new Date(game(a.game).starts)).slice(0, 6);
   const res = (b) => { const g = game(b.game); if (!b.attended) return `<span class="chip rd">No-show</span>`; if (!g.result || !g.teams) return ""; const side = g.teams.light.includes(b.id) ? "light" : "dark"; const us = g.result[side], th = g.result[side === "light" ? "dark" : "light"]; return `<span class="chip ${us > th ? "" : us === th ? "bl" : "wn"}">${us > th ? "V" : us === th ? "O" : "F"} ${us}–${th}</span>`; };
   return `<a class="back" href="#">← Tillbaka</a>
-  <section class="card"><div class="status">${avatar(p.name, "l")}<div><h1 style="font-size:26px">${esc(p.name)}</h1><div class="sub">${esc(POSITIONS[p.position] || "Ingen position")} · ${S.groups.filter((g) => isMember(g, pid)).map((g) => esc(g.name)).join(", ") || "Ingen grupp"}</div></div></div>
+  <section class="card"><div class="status">${avatar(p.name, "l")}<div><h1 style="font-size:26px">${esc(p.name)}${guestChip(p)}</h1><div class="sub">${esc(POSITIONS[p.position] || "Ingen position")} · ${S.groups.filter((g) => isMember(g, pid)).map((g) => esc(g.name)).join(", ") || "Ingen grupp"}</div></div></div>
     <div class="g2" style="margin-top:14px"><div><div class="tiny">Egen nivå</div>${p.level ? `${lvlDots(p.level)} <b>${p.level}</b>` : "–"}</div><div><div class="tiny">Andras betyg (${p.ratings.length})</div>${pl ? `${lvlDots(pl)} <b>${pl.toFixed(1)}</b>` : "<span class='tiny'>Inga betyg än</span>"}</div></div></section>
   ${isSiteAdmin() && !own ? adminCard(p) : ""}
   <div class="g3">${[[s.played, "Matcher"], [s.goals, "Mål"], [s.assists, "Assist"], ...(seesReliability(pid) ? [[`${s.reliability} %`, "Pålitlighet"], [s.noShows, "No-shows"], [s.late, "Sena avbokn."]] : [])].map(([v, l]) => `<div class="card kpi"><b>${v}</b><span class="tiny">${l}</span></div>`).join("")}</div>
@@ -1000,7 +1009,7 @@ function adminView() {
     const f = ui.admFilter || "all";
     const list = S.players.filter((p) => f === "all" || (f === "banned" ? banOf(p.id) : f === "low" ? lowRel.includes(p) : debtOf(p.id) > 0));
     body = `<div class="seg" style="margin-bottom:10px">${[["all", "Alla"], ["banned", "Avstängda"], ["low", "Låg pålitlighet"], ["debt", "Obetalt"]].map(([k, l]) => `<button data-a="admFilter" data-id="${k}" class="${f === k ? "on" : ""}">${l}</button>`).join("")}</div>
-    <section class="card">${tbl(["Spelare", ">Matcher", ">Pålitlig", ">No-shows", ">Sena", ">Obetalt", "Status", ""], list.map((p) => { const s = stats[p.id], b = banOf(p.id); return `<tr class="${b ? "ban" : ""}"><td>${pName(p.id)}${p.role === "admin" ? ` <span class="chip bl">Admin</span>` : ""}<br><span class="tiny">${esc(p.email)}</span></td><td class="n">${s.played}</td><td class="n">${s.reliability} %</td><td class="n">${s.noShows}</td><td class="n">${s.late}</td><td class="n">${debtOf(p.id)} kr</td><td>${b ? `<span class="chip rd">Avstängd</span><br><span class="tiny">${esc(banText(b))}</span>` : `<span class="chip">Aktiv</span>`}</td><td><div class="acts">${banButtons(p)}</div></td></tr>${ui.banFor === p.id ? `<tr><td colspan="8">${banForm(p.id)}</td></tr>` : ""}`; }))}</section>`;
+    <section class="card">${tbl(["Spelare", ">Matcher", ">Pålitlig", ">No-shows", ">Sena", ">Obetalt", "Status", ""], list.map((p) => { const s = stats[p.id], b = banOf(p.id); return `<tr class="${b ? "ban" : ""}"><td>${pName(p.id)}${p.role === "admin" ? ` <span class="chip bl">Admin</span>` : ""}${guestChip(p)}<br><span class="tiny">${esc(p.email)}</span></td><td class="n">${s.played}</td><td class="n">${s.reliability} %</td><td class="n">${s.noShows}</td><td class="n">${s.late}</td><td class="n">${debtOf(p.id)} kr</td><td>${b ? `<span class="chip rd">Avstängd</span><br><span class="tiny">${esc(banText(b))}</span>` : `<span class="chip">Aktiv</span>`}</td><td><div class="acts">${banButtons(p)}</div></td></tr>${ui.banFor === p.id ? `<tr><td colspan="8">${banForm(p.id)}</td></tr>` : ""}`; }))}</section>`;
   } else if (tab === "games") {
     const list = [...S.games].sort((a, b) => new Date(b.starts) - new Date(a.starts));
     body = `<section class="card">${tbl(["Match", "Arrangör", ">Platser", ">Betalt", "Status", ""], list.map((g) => {
@@ -1052,7 +1061,7 @@ function settingsView() {
     <div class="set"><span style="flex:1"><b style="font-weight:600">Swish-nummer</b><span class="tiny">${p.swish ? esc(phoneFmt(p.swish)) : "Inte angivet"}</span></span><a class="btn sm" href="#p-${p.id}">Ändra</a></div>
     ${sw("autoBalance", "Dela upp lag automatiskt", "Två timmar innan avspark")}</section>
   <section class="card"><h2>Konto</h2>
-    <div class="set"><span style="flex:1"><b style="font-weight:600">Inloggad med Google</b><span class="tiny">${esc(p.email)}</span></span><button class="btn sm" data-a="logout">Logga ut</button></div>
+    <div class="set"><span style="flex:1"><b style="font-weight:600">${p.guest ? "Gästkonto" : "Inloggad"}</b><span class="tiny">${p.guest ? "Finns bara i den här webbläsaren" : esc(p.email)}</span></span>${p.guest ? `<button class="btn sm p" data-a="linkGoogle">Spara med Google</button>` : ""}<button class="btn sm" data-a="logout">Logga ut</button></div>
     <div class="set"><span style="flex:1"><b style="font-weight:600">Mina data</b><span class="tiny">Profil, bokningar och meddelanden som en fil</span></span><button class="btn sm" data-a="export">Ladda ner</button></div>
     ${DEMO ? `<div class="set"><span style="flex:1"><b style="font-weight:600">${DEMO ? "Börja om demon" : "Radera all data på den här enheten"}</b><span class="tiny">${DEMO ? "Tar bort allt du ändrat" : "Alla konton, matcher och chattar i den här webbläsaren"}</span></span>${ui.confirmReset ? `<button class="btn sm dd" data-a="doReset">Ja, börja om</button>` : `<button class="btn sm d" data-a="askReset">Börja om</button>`}</div>` : ""}</section>
   <section class="card"><h2>Om Lirakorpen</h2>
@@ -1103,7 +1112,7 @@ function render() {
   $("#tabs").innerHTML = S.me ? [["#", "⚽", "Matcher", !h || h.startsWith("g-")], ["#groups", "👥", "Grupper", h.startsWith("gr")], ["#new", "＋", "Ny match", h === "new"], ["#p-" + S.me, "📊", "Profil", h.startsWith("p-")], ...(isSiteAdmin() ? [["#admin", "🛡️", "Admin", h === "admin"]] : [])].map(([href, i, l, on]) => `<a href="${href}" class="${on ? "on" : ""}"><span>${i}</span>${l}</a>`).join("") : "";
   let html;
   if (h === "login") html = loginView();
-  else if (h === "new") html = newView();
+  else if (h === "new") html = !DEMO && isGuest() ? `<a class="back" href="#">← Tillbaka</a><section class="card"><h2>Gäster kan inte skapa matcher</h2><p class="sub">Spara ditt konto med Google, så kan du skapa och arrangera matcher.</p><button class="btn p" data-a="linkGoogle">Spara med Google</button></section>` : newView();
   else if (h.startsWith("edit-")) { const g = S.games.find((x) => x.code === h.slice(5)); html = !g ? `<p class="card">Matchen finns inte.</p>` : g.organiser === S.me || isSiteAdmin() ? newView(g) : `<p class="card">Bara arrangören kan ändra matchen.</p>`; }
   else if (h === "groups") html = groupsView();
   else if (h === "notifs") html = notifView();
@@ -1112,7 +1121,7 @@ function render() {
   else if (h.startsWith("p-")) html = profileView(h.slice(2));
   else if (h.startsWith("grp-")) { const g = S.groups.find((x) => x.code === h.slice(4)); html = g ? groupView(g) : `<p class="card">Gruppen finns inte.</p>`; }
   else if (h.startsWith("g-")) { const g = S.games.find((x) => x.code === h.slice(2)); html = g ? gameView(g) : `<p class="card">Matchen finns inte.</p>`; }
-  else html = home();
+  else html = guestBanner() + home();
   const myBan = S.me && h !== "login" ? banOf(S.me) : null;
   if (myBan) html = `<div class="ad" style="margin-bottom:12px">Ditt konto är avstängt ${esc(banText(myBan))}.${myBan.reason ? ` Anledning: ${esc(myBan.reason)}.` : ""} Du kan se matcher men inte anmäla dig, chatta eller skapa matcher.</div>` + html;
   const keep = document.activeElement?.id;
@@ -1148,6 +1157,12 @@ document.body.addEventListener("click", async (e) => {
   if (a === "logout" && !DEMO) { await sb.auth.signOut(); location.hash = ""; return location.reload(); }
   if (a === "logout") { S.me = null; resetUi(); save(); return go("#login"); }
   if (a === "chooser") { ui.chooser = true; return render(); }
+  if (a === "guestLogin") { ui.guestLogin = true; render(); return $("#guestLoginName")?.focus(); }
+  if (a === "linkGoogle") {
+    localStorage.setItem("lk.after", location.hash);
+    const { error } = await sb.auth.linkIdentity({ provider: "google", options: { redirectTo: location.origin + location.pathname } });
+    return error && toast(/manual linking/i.test(error.message) ? "Att spara gästkonton med Google är inte påslaget än." : "Kunde inte koppla Google: " + error.message);
+  }
   if (a === "google") {
     localStorage.setItem("lk.after", ui.after || "");
     const { error } = await sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + location.pathname } });
@@ -1239,9 +1254,17 @@ $("#app").addEventListener("input", (e) => {
   const field = +$("#nCap").value - +$("#nGk").value, cost = +$("#nCost").value;
   if (field > 0) $("#nPrice").value = Math.ceil(cost / field);
 });
-$("#app").addEventListener("submit", (e) => {
+$("#app").addEventListener("submit", async (e) => {
   e.preventDefault();
   const f = e.target.dataset.f, g = currentGame();
+  if (f === "guestLogin") {
+    const name = $("#guestLoginName").value.trim(); if (!name) return;
+    const { data, error } = await sb.auth.signInAnonymously({ options: { data: { full_name: name.slice(0, 40) } } });
+    if (error) return toast(/disabled/i.test(error.message) ? "Gästinloggning är inte påslagen än." : "Kunde inte logga in: " + error.message);
+    S.loading = true; render();
+    try { await startSession(data.session); } catch (err) { S.loading = false; S.offline = err.message; render(); }
+    return;
+  }
   if (f === "email" && DEMO) return toast("I demon loggar du in med Google-knappen.");
   if (f === "email") {
     localStorage.setItem("lk.after", ui.after || "");

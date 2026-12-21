@@ -52,6 +52,9 @@ create table if not exists public.lk_games (
   created_at timestamptz not null default now()
 );
 
+-- Added in 1.2: guest accounts (Supabase anonymous sign-in).
+alter table public.lk_players add column if not exists guest boolean not null default false;
+
 -- Added in 1.1: an admin's check of the organiser's booking confirmation.
 alter table public.lk_games add column if not exists proof_verified boolean not null default false;
 
@@ -114,6 +117,9 @@ language sql stable security definer set search_path = public as $$
   select exists (select 1 from lk_players where id = auth.uid() and role = 'admin')
 $$;
 
+create or replace function public.lk_is_guest() returns boolean
+language sql stable as $$ select coalesce((auth.jwt() ->> 'is_anonymous')::boolean, false) $$;
+
 create or replace function public.lk_is_banned(u uuid default auth.uid()) returns boolean
 language sql stable security definer set search_path = public as $$
   select exists (select 1 from lk_players where id = u and ban is not null
@@ -143,13 +149,18 @@ begin
     lock table lk_players in share row exclusive mode;
     new.id := auth.uid();
     new.email := (select email from auth.users where id = auth.uid());
-    new.role := case when not exists (select 1 from lk_players) then 'admin' end;
+    new.guest := lk_is_guest();
+    new.role := case when not new.guest and not exists (select 1 from lk_players where not guest) then 'admin' end;
     new.ban := null;
     new.joined := now();
   else
     new.id := old.id;
     new.email := old.email;
     new.joined := old.joined;
+    -- A guest who links Google becomes a normal player; nobody can make themself a guest or not by hand.
+    new.guest := case when old.id = auth.uid() then lk_is_guest() else old.guest end;
+    if new.id = auth.uid() and old.guest and not new.guest then new.email := (select email from auth.users where id = auth.uid()); end if;
+    if new.guest then new.role := null; end if;
     if not lk_is_admin() then new.role := old.role; new.ban := old.ban; end if;
   end if;
   return new;
@@ -215,14 +226,14 @@ revoke all on public.lk_players, public.lk_groups, public.lk_group_members, publ
 
 -- E-mail addresses are hidden from other players: only admins see them, through lk_emails().
 revoke select on public.lk_players from authenticated;
-grant select (id, name, level, position, swish, role, ban, joined) on public.lk_players to authenticated;
+grant select (id, name, level, position, swish, role, ban, joined, guest) on public.lk_players to authenticated;
 create policy lk_players_read on public.lk_players for select to authenticated using (true);
 create policy lk_players_insert on public.lk_players for insert to authenticated with check (id = auth.uid());
 create policy lk_players_update on public.lk_players for update to authenticated using (id = auth.uid() or public.lk_is_admin());
 create policy lk_players_delete on public.lk_players for delete to authenticated using (id = auth.uid() or public.lk_is_admin());
 
 create policy lk_groups_read on public.lk_groups for select to authenticated using (true);
-create policy lk_groups_insert on public.lk_groups for insert to authenticated with check (created_by = auth.uid() and not public.lk_is_banned());
+create policy lk_groups_insert on public.lk_groups for insert to authenticated with check (created_by = auth.uid() and not public.lk_is_banned() and not public.lk_is_guest());
 create policy lk_groups_update on public.lk_groups for update to authenticated using (public.lk_group_admin(id) or public.lk_is_admin());
 create policy lk_groups_delete on public.lk_groups for delete to authenticated using (public.lk_group_admin(id) or public.lk_is_admin());
 
@@ -236,7 +247,7 @@ create policy lk_members_delete on public.lk_group_members for delete to authent
 
 create policy lk_games_read on public.lk_games for select to authenticated using (true);
 create policy lk_games_insert on public.lk_games for insert to authenticated with check (
-  organiser = auth.uid() and status = 'open' and not public.lk_is_banned() and (group_id is null or public.lk_group_admin(group_id)));
+  organiser = auth.uid() and status = 'open' and not public.lk_is_banned() and not public.lk_is_guest() and (group_id is null or public.lk_group_admin(group_id)));
 create policy lk_games_update on public.lk_games for update to authenticated using (organiser = auth.uid() or public.lk_is_admin());
 create policy lk_games_delete on public.lk_games for delete to authenticated using (public.lk_is_admin());
 
@@ -443,7 +454,7 @@ $$;
 revoke execute on function public.lk_promote(text), public.lk_notify(uuid, text, text) from public, anon, authenticated;
 grant execute on function public.lk_join(text, text, text), public.lk_leave(text), public.lk_remove(text), public.lk_set_capacity(text, int),
   public.lk_cancel_game(text, text), public.lk_auto_cancel(), public.lk_ban(uuid, int, text), public.lk_unban(uuid), public.lk_emails(),
-  public.lk_is_admin(), public.lk_is_banned(uuid), public.lk_group_admin(text), public.lk_organises(text) to authenticated;
+  public.lk_is_admin(), public.lk_is_banned(uuid), public.lk_is_guest(), public.lk_group_admin(text), public.lk_organises(text) to authenticated;
 
 -- ---------- live updates ----------
 do $$ declare t text; begin
