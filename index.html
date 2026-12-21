@@ -7,6 +7,11 @@
 <meta name="description" content="Boka och anmäl dig till amatörfotboll: matcher, väntelista, Swish, chatt och planer i Göteborg.">
 <meta property="og:title" content="Lirakorpen">
 <meta property="og:description" content="Boka och anmäl dig till amatörfotboll: matcher, väntelista, Swish, chatt och planer i Göteborg.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#0f3d29">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Lirakorpen">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -202,9 +207,10 @@ form.banf input{flex:1 1 180px}form.banf select{width:auto}
 <script>
 {
 // Bump on every change, together with version.json, so the update check finds it.
-const APP_VERSION = "1.13.0";
+const APP_VERSION = "1.14.0";
 const APP_BUILT = "2026-12-21";
 const CHANGELOG = [
+  ["1.14.0", "Pushnotiser: slå på under Inställningar, så får du en notis när en match ställs in, du får en plats från väntelistan eller en gruppmatch skapas. Lirakorpen kan läggas till på hemskärmen som en app."],
   ["1.13.0", "Grupper: flera admins, admins kan ta bort medlemmar, gruppmatcher kan vara bara för medlemmarna, och när någon går med syns det i gruppchatten."],
   ["1.12.0", "Ny bakgrund med svaga fotbollsikoner: boll, visselpipa, mål, koner, tröja, sko och mer, i både ljust och mörkt läge."],
   ["1.11.1", "Ljust läge: kort, knappar och fält har mjuka skuggor och tydligare kanter. Inställda matcher räknas inte längre som matcher på gång."],
@@ -399,7 +405,7 @@ const save = () => {
 // pull and written to the lk_ tables; spot changes go through database functions.
 const SB_URL = "https://ewpphazmmvgoazbuzzho.supabase.co", SB_KEY = "sb_publishable_lWFKbW4At1jGYFqGjjnZlw_u6yk2G3r";
 const SB_LIB = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js";
-const SCHEMA_WANTED = 9; // bump together with lk_schema_version() in supabase.sql
+const SCHEMA_WANTED = 10; // bump together with lk_schema_version() in supabase.sql
 let schemaOld = false, noGuestCol = false, schemaVer = 0, mySwish = null;
 let sb = null, snap = null, dirty = false, pullT = null, queue = Promise.resolve();
 const msOf = (t) => (t ? new Date(t).getTime() : null), isoOf = (n) => new Date(n).toISOString();
@@ -1192,7 +1198,7 @@ function settingsView() {
   <section class="card"><h2>Utseende</h2><div class="seg" role="group" aria-label="Tema">${[["system", "Som telefonen"], ["light", "Ljust"], ["dark", "Mörkt"]].map(([v, l]) => `<button data-a="theme" data-id="${v}" class="${s.theme === v ? "on" : ""}">${l}</button>`).join("")}</div>
     <div class="set" style="margin-top:8px"><span style="flex:1"><b style="font-weight:600">Språk</b><span class="tiny">${DEMO ? "Engelska finns i riktiga appen" : "Fler språk kommer"}</span></span><select style="width:auto" aria-label="Språk"><option>Svenska</option></select></div></section>
   <section class="card"><h2>Aviseringar</h2>
-    ${sw("push", "Push-notiser", "På telefonen, även när appen är stängd")}${sw("email", "E-post", "")}
+    ${DEMO ? sw("push", "Push-notiser", "På telefonen, även när appen är stängd") + sw("email", "E-post", "") : pushRow()}
     ${sw("remind24", "Påminnelse 24 timmar innan", "")}${sw("remind2", "Påminnelse 2 timmar innan", "")}
     ${sw("waitlist", "När jag flyttas upp från väntelistan", "")}${sw("chat", "Nya chattmeddelanden", "Kan bli många i stora grupper")}</section>
   <section class="card"><h2>Integritet</h2>
@@ -1256,7 +1262,7 @@ function render() {
   else if (h === "groups") html = groupsView();
   else if (h === "venues") html = venuesView();
   else if (h === "notifs") html = notifView();
-  else if (h === "settings") html = settingsView();
+  else if (h === "settings") { html = settingsView(); if (!DEMO) refreshPushState(); }
   else if (h === "admin") html = adminView();
   else if (h.startsWith("p-")) html = profileView(h.slice(2));
   else if (h.startsWith("grp-")) { const g = S.groups.find((x) => x.code === h.slice(4)); html = g ? groupView(g) : `<p class="card">Gruppen finns inte.</p>`; }
@@ -1273,6 +1279,39 @@ function render() {
 const PRIVACY_URL = DEMO ? "../privacy.html" : "privacy.html";
 const privacyLink = (txt = "Integritetspolicy") => `<a href="${PRIVACY_URL}" target="_blank" rel="noreferrer">${txt}</a>`;
 const termsLink = (txt = "Användarvillkor") => `<a href="${PRIVACY_URL.replace("privacy", "terms")}" target="_blank" rel="noreferrer">${txt}</a>`;
+// ---------- push notifications (live site only) ----------
+const VAPID_PUBLIC = "BGu3jNR-ySwhiNLPrWa_8jqef9-PvoFTfMWSXzjbzOYU1rn_R3sGLPHaGBCk2RBeAGxiQbUOj0TTyn98-ibL0nw";
+const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const standalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const pushSupported = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+const b64u = (s) => Uint8Array.from(atob((s + "===".slice((s.length + 3) % 4)).replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+async function pushSub() { const reg = await navigator.serviceWorker.getRegistration(); return reg ? reg.pushManager.getSubscription() : null; }
+async function refreshPushState() {
+  let st = "off";
+  try { st = !pushSupported() ? (isIOS() && !standalone() ? "ios" : "unsupported") : (await pushSub()) ? "on" : Notification.permission === "denied" ? "denied" : "off"; } catch { st = "unsupported"; }
+  if (ui.push !== st) { ui.push = st; if (location.hash === "#settings") render(); }
+}
+async function enablePush() {
+  const reg = await navigator.serviceWorker.register("sw.js");
+  if ((await Notification.requestPermission()) !== "granted") throw new Rule("Notiser är blockerade. Tillåt dem för sidan i webbläsarens inställningar.");
+  await navigator.serviceWorker.ready;
+  const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(VAPID_PUBLIC) }));
+  const j = sub.toJSON();
+  const { error } = await sb.rpc("lk_save_push", { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth });
+  if (error) throw new Rule("Kunde inte spara: " + error.message);
+}
+async function disablePush() {
+  const sub = await pushSub(); if (!sub) return;
+  await sb.rpc("lk_drop_push", { p_endpoint: sub.endpoint }).catch(() => {});
+  await sub.unsubscribe();
+}
+const pushRow = () => {
+  const st = ui.push || "off";
+  const hint = { on: "På. Du får notiser på den här enheten även när sidan är stängd.", off: "Få en notis när en match ställs in, du får en plats, eller en gruppmatch skapas.", denied: "Blockerade. Tillåt notiser för sidan i webbläsarens inställningar.",
+    ios: "På iPhone: tryck Dela och Lägg till på hemskärmen, öppna Lirakorpen därifrån och slå på här.", unsupported: "Den här webbläsaren stöder inte pushnotiser." }[st];
+  const btn = st === "on" ? `<button class="btn sm" data-a="pushOff">Stäng av</button>` : st === "off" ? `<button class="btn sm p" data-a="pushOn">Slå på</button>` : "";
+  return `<div class="set"><span style="flex:1"><b style="font-weight:600">Pushnotiser</b><span class="tiny">${hint}</span></span>${btn}</div>`;
+};
 let prefillVenue = null;
 const KINDS = { turf: "Konstgräs", grass: "Gräs", indoor: "Inomhus" };
 const safeUrl = (u) => (/^(https?:|mailto:|tel:)/i.test(u || "") ? u : "");
@@ -1336,7 +1375,9 @@ document.body.addEventListener("click", async (e) => {
   if (a === "venueDel") { if (!isSiteAdmin()) return; return act(() => { const x = S.venues.find((v) => v.id === id); S.venues = S.venues.filter((v) => v.id !== id); ui.venueEdit = null; logAdmin(`Tog bort planen ${x?.name}`); }, "Planen är borttagen"); }
   if (a === "venueMatch") { prefillVenue = S.venues.find((v) => v.id === id) || null; return go("#new"); }
   if (a === "switch") { S.me = id; resetUi(); save(); render(); return toast(`Inloggad som ${me().name}`); }
-  if (a === "logout" && !DEMO) { await sb.auth.signOut(); location.hash = ""; return location.reload(); }
+  if (a === "pushOn") return act(async () => { await enablePush(); await refreshPushState(); }, "Pushnotiser är på");
+  if (a === "pushOff") return act(async () => { await disablePush(); await refreshPushState(); }, "Pushnotiser är av");
+  if (a === "logout" && !DEMO) { await disablePush().catch(() => {}); await sb.auth.signOut(); location.hash = ""; return location.reload(); }
   if (a === "logout") { S.me = null; resetUi(); save(); return go("#login"); }
   if (a === "chooser") { ui.chooser = true; return render(); }
   if (a === "guestLogin") { ui.guestLogin = true; render(); return $("#guestLoginName")?.focus(); }
