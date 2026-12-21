@@ -186,9 +186,10 @@ form.banf input{flex:1 1 180px}form.banf select{width:auto}
 <script>
 {
 // Bump on every change, together with version.json, so the update check finds it.
-const APP_VERSION = "0.4.0";
+const APP_VERSION = "1.0.0";
 const APP_BUILT = "2026-12-21";
 const CHANGELOG = [
+  ["1.0.0", "Live! Riktig Google-inloggning och delad data via Supabase: alla ser samma matcher, anmälningar och chattar, och sidan uppdateras direkt när något ändras. Reglerna för platser, väntelista och avstängning körs i databasen."],
   ["0.4.0", "Två versioner: en tom riktig version där den första som loggar in blir admin, och demon med exempeldata på /demo/. Delade matchlänkar öppnar rätt match efter inloggning."],
   ["0.3.0", "Adminpanel: översikt över alla spelare, matcher, betalningar och chattar, avstängning med anledning och tid, adminlogg och export av all data. Pålitlighet och no-shows syns nu bara för arrangören, admin och spelaren själv."],
   ["0.2.1", "Antal platser följer formatet: 5 mot 5 ger 10 platser, 7 mot 7 ger 14, 9 mot 9 ger 18 och 11 mot 11 ger 22. Exempelmatcherna är rättade."],
@@ -309,12 +310,138 @@ function seed() {
     settings: DEFAULT_SETTINGS() };
 }
 let S;
-try { S = JSON.parse(localStorage.getItem(KEY)); } catch { S = null; }
+if (DEMO) { try { S = JSON.parse(localStorage.getItem(KEY)); } catch { S = null; } }
+else { localStorage.removeItem(KEY); S = null; }
 if (!S || !S.players) S = seed();
+if (!DEMO) { try { S.settings = { ...DEFAULT_SETTINGS(), ...JSON.parse(localStorage.getItem("lk.settings")) }; } catch {} S.loading = true; }
 S.settings ||= seed().settings;
 S.audit ||= [];
 if (S.players.length && !S.players.some((p) => p.role === "admin")) S.players[0].role = "admin";
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
+const save = () => {
+  try { if (DEMO) localStorage.setItem(KEY, JSON.stringify(S)); else localStorage.setItem("lk.settings", JSON.stringify(S.settings)); } catch {}
+  if (!DEMO) liveSave();
+};
+
+// ---------- live backend (Supabase) ----------
+// The page keeps all data in S like the demo. Edits are diffed against the last
+// pull and written to the lk_ tables; spot changes go through database functions.
+const SB_URL = "https://ewpphazmmvgoazbuzzho.supabase.co", SB_KEY = "sb_publishable_lWFKbW4At1jGYFqGjjnZlw_u6yk2G3r";
+const SB_LIB = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js";
+let sb = null, snap = null, dirty = false, pullT = null, queue = Promise.resolve();
+const msOf = (t) => (t ? new Date(t).getTime() : null), isoOf = (n) => new Date(n).toISOString();
+const GAME_COLS = { id: "id", code: "code", organiser: "organiser", status: "status", starts: "starts", duration: "duration", capacity: "capacity", gkSlots: "gk_slots", price: "price", freeCancel: "free_cancel", refund: "refund", group: "group_id", minPlayers: "min_players", recorded: "recorded" };
+const SPECS = [
+  { t: "lk_players", pk: ["id"], ins: false, rows: () => S.players.map((p) => ({ id: p.id, name: p.name, level: p.level || null, position: p.position || "any", swish: p.swish || "", role: p.role || null, ban: p.ban || null })) },
+  { t: "lk_groups", pk: ["id"], rows: () => S.groups.map((g) => ({ id: g.id, code: g.code, priority_hours: g.priorityHours ?? 48, data: { name: g.name, desc: g.desc } })) },
+  { t: "lk_group_members", pk: ["group_id", "user_id"], del: true, rows: () => S.groups.flatMap((g) => g.members.map((m) => ({ group_id: g.id, user_id: m.user, role: m.role }))) },
+  { t: "lk_games", pk: ["id"], rows: () => S.games.map((g) => { const row = { data: {} }; for (const [k, v] of Object.entries(g)) GAME_COLS[k] ? (row[GAME_COLS[k]] = v) : (row.data[k] = v); return row; }) },
+  { t: "lk_bookings", pk: ["id"], rows: () => S.bookings.map((b) => ({ id: b.id, game_id: b.game, user_id: b.user, guest: b.guest, role: b.role, status: b.status, pay: b.pay, owes: !!b.owes, at: isoOf(b.at), data: { attended: b.attended ?? null, goals: b.goals || 0, assists: b.assists || 0 } })) },
+  { t: "lk_messages", pk: ["id"], del: true, rows: () => S.messages.map((m) => ({ id: m.id, game_id: m.game || null, group_id: m.group || null, user_id: m.user, body: m.body, pin: !!m.pin, at: isoOf(m.at) })) },
+  { t: "lk_ratings", pk: ["by_user", "to_user", "game_id"], del: true, rows: () => S.players.flatMap((p) => p.ratings.map((x) => ({ by_user: x.by, to_user: p.id, game_id: x.game, value: x.value }))) },
+  { t: "lk_notifs", pk: ["id"], rows: () => S.notifs.map((n) => ({ id: n.id, user_id: n.user, text: n.text, link: n.link || null, at: isoOf(n.at), read: !!n.read })) },
+  { t: "lk_audit", pk: ["id"], rows: () => S.audit.map((a) => ({ id: a.id, by_user: a.by, text: a.text, at: isoOf(a.at) })) },
+];
+const snapshot = () => SPECS.map((sp) => new Map(sp.rows().map((row) => [sp.pk.map((k) => row[k]).join("|"), JSON.stringify(row)])));
+const sameSnap = (a, b) => a.every((m, i) => m.size === b[i].size && [...m].every(([k, v]) => b[i].get(k) === v));
+const enqueue = (fn) => (queue = queue.then(fn).catch((e) => { console.error(e); toast("Något gick fel: " + (e.message || e)); }));
+function liveSave() {
+  if (!sb || !snap || !S.me || S.loading) return;
+  if (sameSnap(snap, snapshot())) return;
+  dirty = true;
+  enqueue(async () => { dirty = false; const n = await pushChanges(); if (n) await pull(); });
+}
+async function pushChanges() {
+  const now = snapshot(), before = snap, errs = []; let ops = 0;
+  const pkOf = (sp, row) => Object.fromEntries(sp.pk.map((k) => [k, row[k]]));
+  const run = async (q) => { ops++; const { error } = await q; if (error) errs.push(error.message); };
+  for (let i = 0; i < SPECS.length; i++) {
+    const sp = SPECS[i];
+    for (const [k, j] of now[i]) {
+      if (!before[i].has(k)) { if (sp.ins !== false) await run(sb.from(sp.t).insert(JSON.parse(j))); continue; }
+      if (before[i].get(k) === j) continue;
+      const a = JSON.parse(j), b = JSON.parse(before[i].get(k)), ch = {};
+      for (const c in a) if (JSON.stringify(a[c]) !== JSON.stringify(b[c])) ch[c] = a[c];
+      await run(sb.from(sp.t).update(ch).match(pkOf(sp, a)));
+    }
+  }
+  for (let i = SPECS.length - 1; i >= 0; i--) {
+    const sp = SPECS[i]; if (!sp.del) continue;
+    for (const [k, j] of before[i]) if (!now[i].has(k)) await run(sb.from(sp.t).delete().match(pkOf(sp, JSON.parse(j))));
+  }
+  snap = now;
+  if (errs.length) { console.warn(errs); toast("Kunde inte spara: " + errs[0]); }
+  return ops;
+}
+async function pull() {
+  const uid = S.me; if (!uid) return;
+  const q = async (p) => { const { data, error } = await p; if (error) throw error; return data || []; };
+  const [players, emails, groups, members, games, bookings, messages, notifs, ratings] = await Promise.all([
+    q(sb.from("lk_players").select("id,name,level,position,swish,role,ban,joined")), q(sb.rpc("lk_emails")),
+    q(sb.from("lk_groups").select("*")), q(sb.from("lk_group_members").select("*")), q(sb.from("lk_games").select("*")),
+    q(sb.from("lk_bookings").select("*").order("at")), q(sb.from("lk_messages").select("*").order("at", { ascending: false }).limit(1000)),
+    q(sb.from("lk_notifs").select("*").eq("user_id", uid).order("at", { ascending: false }).limit(100)), q(sb.from("lk_ratings").select("*")),
+  ]);
+  const admin = players.some((p) => p.id === uid && p.role === "admin");
+  const audit = admin ? await q(sb.from("lk_audit").select("*").order("at", { ascending: false }).limit(300)) : [];
+  if (dirty) return;
+  if (!players.some((p) => p.id === uid)) { await sb.auth.signOut(); return location.reload(); }
+  const em = Object.fromEntries(emails.map((e) => [e.id, e.email]));
+  S = { ...S,
+    players: players.map((p) => ({ id: p.id, name: p.name, email: em[p.id] || "", level: p.level, position: p.position, swish: p.swish, role: p.role, ban: p.ban, joined: msOf(p.joined),
+      ratings: ratings.filter((x) => x.to_user === p.id).map((x) => ({ by: x.by_user, value: x.value, game: x.game_id })) })),
+    groups: groups.map((g) => ({ id: g.id, code: g.code, name: g.data?.name || "", desc: g.data?.desc || "", priorityHours: g.priority_hours, members: members.filter((m) => m.group_id === g.id).map((m) => ({ user: m.user_id, role: m.role })) })),
+    games: games.map((row) => { const g = { ...row.data }; for (const [k, c] of Object.entries(GAME_COLS)) g[k] = row[c]; return g; }),
+    bookings: bookings.map((b) => ({ id: b.id, game: b.game_id, user: b.user_id, guest: b.guest, role: b.role, status: b.status, pay: b.pay, owes: b.owes, at: msOf(b.at), attended: b.data?.attended ?? null, goals: b.data?.goals || 0, assists: b.data?.assists || 0 })),
+    messages: messages.reverse().map((m) => ({ id: m.id, game: m.game_id, group: m.group_id, user: m.user_id, body: m.body, pin: m.pin, at: msOf(m.at) })),
+    notifs: notifs.map((n) => ({ id: n.id, user: n.user_id, text: n.text, link: n.link, at: msOf(n.at), read: n.read })),
+    audit: audit.map((a) => ({ id: a.id, by: a.by_user, text: a.text, at: msOf(a.at) })),
+  };
+  snap = snapshot();
+  if (!S.loading) liveRender();
+}
+const schedulePull = () => { clearTimeout(pullT); pullT = setTimeout(() => enqueue(pull), 250); };
+async function rpc(fn, args) { const { data, error } = await sb.rpc(fn, args); if (error) throw new Rule(error.message); schedulePull(); return data; }
+// Re-render after someone else's change without wiping what the user is typing.
+function liveRender() {
+  const kept = [...$("#app").querySelectorAll("input[id],textarea[id],select[id]")].filter((el) => (el.type === "checkbox" ? el.checked !== el.defaultChecked : el.tagName === "SELECT" ? false : el.value !== el.defaultValue))
+    .map((el) => ({ id: el.id, v: el.value, c: el.checked, s: el.selectionStart }));
+  const focus = document.activeElement?.id;
+  render();
+  for (const k of kept) { const el = document.getElementById(k.id); if (!el) continue; if (el.type === "checkbox") el.checked = k.c; else { el.value = k.v; if (k.id === focus && k.s != null) try { el.setSelectionRange(k.s, k.s); } catch {} } }
+}
+function loadScript(src) { return new Promise((ok, fail) => { const t = document.createElement("script"); t.src = src; t.onload = ok; t.onerror = () => fail(new Error("Kunde inte ladda " + src)); document.head.append(t); }); }
+async function bootLive() {
+  render();
+  try {
+    await loadScript(SB_LIB);
+    sb = window.supabase.createClient(SB_URL, SB_KEY, { auth: { flowType: "pkce", persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: "lk.auth" } });
+    const { data, error } = await sb.auth.getSession();
+    if (location.search) history.replaceState(null, "", location.pathname + location.hash);
+    if (error) toast("Inloggningen misslyckades: " + error.message);
+    await startSession(data?.session);
+  } catch (e) { console.error(e); S.loading = false; S.offline = e.message || String(e); render(); }
+}
+async function startSession(session) {
+  if (!session) { S.me = null; S.loading = false; return render(); }
+  const u = session.user; let fresh = false;
+  const { data: row, error } = await sb.from("lk_players").select("id").eq("id", u.id).maybeSingle();
+  if (error) throw error;
+  if (!row) {
+    const meta = u.user_metadata || {};
+    const { error: e2 } = await sb.from("lk_players").insert({ name: String(meta.full_name || meta.name || (u.email || "Spelare").split("@")[0]).slice(0, 60) });
+    if (e2) throw e2; fresh = true;
+  }
+  S.me = u.id;
+  await pull();
+  S.loading = false;
+  sb.channel("lk-live").on("postgres_changes", { event: "*", schema: "public" }, (ev) => { if (String(ev.table).startsWith("lk_")) schedulePull(); }).subscribe();
+  setInterval(schedulePull, 60000);
+  addEventListener("visibilitychange", () => document.visibilityState === "visible" && schedulePull());
+  sb.rpc("lk_auto_cancel").then(({ error: e3 }) => !e3 && schedulePull());
+  const after = localStorage.getItem("lk.after"); localStorage.removeItem("lk.after");
+  if (after && after !== location.hash) go(after); else render();
+  if (fresh) toast(isSiteAdmin() ? `Välkommen ${me().name.split(" ")[0]}! Du var först och är admin.` : `Välkommen ${me().name.split(" ")[0]}!`);
+}
 const applyTheme = () => { const t = S.settings.theme; if (t === "system") delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t; };
 
 // ---------- lookups ----------
@@ -390,6 +517,7 @@ function priorityBlocked(g) {
   return Date.now() < opens ? new Date(opens).toISOString() : null;
 }
 function join(gid, { guest = null, role = "field" } = {}) {
+  if (!DEMO) return rpc("lk_join", { p_game: gid, p_guest: guest, p_role: role });
   const g = game(gid);
   guardBan();
   if (g.status !== "open") throw new Rule("Matchen är inställd.");
@@ -407,6 +535,7 @@ function join(gid, { guest = null, role = "field" } = {}) {
   return status;
 }
 function leave(bid) {
+  if (!DEMO) return rpc("lk_leave", { p_booking: bid });
   const b = S.bookings.find((x) => x.id === bid), g = game(b.game);
   if (b.status === "waitlisted") { b.status = "cancelled"; return; }
   if (!b.guest) for (const x of bookingsOf(g.id)) if (x.user === b.user && x.guest && active(x)) x.status = "cancelled";
@@ -417,17 +546,20 @@ function leave(bid) {
   b.owes = late && g.price > 0 && b.pay !== "waived" && (g.refund === "none" || !refilled);
   if (g.organiser !== S.me) notify(g.organiser, `${nameOf(b)} avbokade ${g.title}${late ? " (sent)" : ""}`, "#g-" + g.code);
 }
-function removePlayer(bid) { const b = S.bookings.find((x) => x.id === bid), g = game(b.game); b.status = "removed"; notify(b.user, `Arrangören tog bort ${b.guest ? b.guest : "dig"} från ${g.title}`, "#g-" + g.code); promote(b.game); }
+function removePlayer(bid) { if (!DEMO) return rpc("lk_remove", { p_booking: bid }); const b = S.bookings.find((x) => x.id === bid), g = game(b.game); b.status = "removed"; notify(b.user, `Arrangören tog bort ${b.guest ? b.guest : "dig"} från ${g.title}`, "#g-" + g.code); promote(b.game); }
 function setCapacity(gid, cap) {
+  if (!DEMO) return rpc("lk_set_capacity", { p_game: gid, p_cap: cap });
   const g = game(gid);
   if (cap - (g.gkSlots || 0) < confirmedOf(gid, "field").length) throw new Rule("Det är fler anmälda än så.");
   g.capacity = cap; promote(gid);
 }
 function cancelGame(g, reason) {
+  if (!DEMO) return rpc("lk_cancel_game", { p_game: g.id, p_reason: reason || null });
   g.status = "cancelled";
   for (const b of bookingsOf(g.id)) { b.owes = false; if (active(b) && b.user !== g.organiser) notify(b.user, `${g.title} ${kickoff(g.starts)} är inställd${reason ? ": " + reason : ""}`, "#g-" + g.code); }
 }
 function autoCancel() {
+  if (!DEMO) return;
   for (const g of S.games) {
     if (g.status !== "open" || !g.minPlayers || isPast(g)) continue;
     if (Date.now() > new Date(g.starts) - g.freeCancel * H && confirmedOf(g.id).length < g.minPlayers) cancelGame(g, "för få anmälda");
@@ -437,6 +569,7 @@ function autoCancel() {
 // ---------- admin ----------
 function logAdmin(text) { S.audit.push({ id: uid(), by: S.me, text, at: Date.now() }); }
 function banPlayer(pid, days, reason) {
+  if (!DEMO) return rpc("lk_ban", { p_user: pid, p_days: days || 0, p_reason: reason || "" });
   const p = player(pid);
   if (pid === S.me) throw new Rule("Du kan inte stänga av dig själv.");
   p.ban = { until: days ? Date.now() + days * D : null, reason, by: S.me, at: Date.now() };
@@ -450,7 +583,7 @@ function banPlayer(pid, days, reason) {
   notify(pid, `Ditt konto är avstängt ${banText(p.ban)}.${reason ? " Anledning: " + reason : ""}`, "#");
   logAdmin(`Stängde av ${p.name} ${banText(p.ban)}${reason ? ` (${reason})` : ""}${n ? `, togs bort från ${n} ${n === 1 ? "bokning" : "bokningar"}` : ""}`);
 }
-function unbanPlayer(pid) { const p = player(pid); p.ban = null; notify(pid, "Din avstängning är hävd. Välkommen tillbaka!", "#"); logAdmin(`Hävde avstängningen för ${p.name}`); }
+function unbanPlayer(pid) { if (!DEMO) return rpc("lk_unban", { p_user: pid }); const p = player(pid); p.ban = null; notify(pid, "Din avstängning är hävd. Välkommen tillbaka!", "#"); logAdmin(`Hävde avstängningen för ${p.name}`); }
 // What a player still owes organisers: unpaid spots in open games plus late cancels.
 function debtOf(pid) {
   return S.bookings.filter((b) => b.user === pid && b.role !== "gk" && b.pay === "unpaid").reduce((sum, b) => {
@@ -523,6 +656,10 @@ function gameCard(g) {
 // ---------- views ----------
 const gIcon = () => `<svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>`;
 function loginView() {
+  if (!DEMO) return `<section class="card login"><h1 style="font-size:26px">Logga in på Lirakorpen</h1><p class="sub">Du behöver ett konto för att anmäla dig, så arrangören vet vem som kommer.</p>
+    <button class="gbtn" data-a="google" style="margin-top:14px">${gIcon()}Fortsätt med Google</button>
+    <div class="tiny" style="margin:12px 0">eller</div><form class="stack" data-f="email"><input type="email" id="loginEmail" placeholder="Din e-post" required autocomplete="email"><button class="btn p">Skicka inloggningslänk</button></form>
+    <p class="tiny" style="margin-top:12px">Öppna länken i samma webbläsare som du begärde den i.</p></section>`;
   return `<section class="card login"><h1 style="font-size:26px">Logga in på Lirakorpen</h1><p class="sub">Du behöver ett konto för att anmäla dig, så arrangören vet vem som kommer.</p>
     ${ui.chooser ? `<div style="text-align:left;border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-top:14px">
       <div style="padding:12px 14px;display:flex;gap:10px;align-items:center">${gIcon()}<b>Välj ett konto</b></div>
@@ -897,7 +1034,7 @@ function settingsView() {
   <section class="card"><h2>Konto</h2>
     <div class="set"><span style="flex:1"><b style="font-weight:600">Inloggad med Google</b><span class="tiny">${esc(p.email)}</span></span><button class="btn sm" data-a="logout">Logga ut</button></div>
     <div class="set"><span style="flex:1"><b style="font-weight:600">Mina data</b><span class="tiny">Profil, bokningar och meddelanden som en fil</span></span><button class="btn sm" data-a="export">Ladda ner</button></div>
-    <div class="set"><span style="flex:1"><b style="font-weight:600">${DEMO ? "Börja om demon" : "Radera all data på den här enheten"}</b><span class="tiny">${DEMO ? "Tar bort allt du ändrat" : "Alla konton, matcher och chattar i den här webbläsaren"}</span></span>${ui.confirmReset ? `<button class="btn sm dd" data-a="doReset">Ja, börja om</button>` : `<button class="btn sm d" data-a="askReset">Börja om</button>`}</div></section>
+    ${DEMO ? `<div class="set"><span style="flex:1"><b style="font-weight:600">${DEMO ? "Börja om demon" : "Radera all data på den här enheten"}</b><span class="tiny">${DEMO ? "Tar bort allt du ändrat" : "Alla konton, matcher och chattar i den här webbläsaren"}</span></span>${ui.confirmReset ? `<button class="btn sm dd" data-a="doReset">Ja, börja om</button>` : `<button class="btn sm d" data-a="askReset">Börja om</button>`}</div>` : ""}</section>
   <section class="card"><h2>Om Lirakorpen</h2>
     <div class="set"><span style="flex:1"><b style="font-weight:600">Version ${APP_VERSION}</b><span class="tiny">Byggd ${APP_BUILT} · demo</span></span><button class="btn sm" data-a="checkUpdate">Sök efter uppdatering</button></div>
     <div style="min-height:24px">${upd}</div>
@@ -935,6 +1072,11 @@ function render() {
   applyTheme();
   autoCancel();
   const h = location.hash.slice(1);
+  if (!DEMO && (S.loading || S.offline)) {
+    $("#headNav").innerHTML = ""; $("#tabs").innerHTML = "";
+    $("#app").innerHTML = S.offline ? `<section class="card"><h2>Kunde inte ansluta</h2><p class="sub">${esc(S.offline)}</p><button class="btn p" data-a="reload">Försök igen</button></section>` : `<p class="sub" style="text-align:center;margin-top:40px">Laddar…</p>`;
+    return;
+  }
   if (!S.me && h !== "login") { if (h) ui.after = "#" + h; location.replace("#login"); return; }
   $("#headNav").innerHTML = header();
   $("#headNav").style.cssText = "display:flex;align-items:center;gap:2px";
@@ -961,8 +1103,8 @@ function render() {
 const go = (hash) => { if (location.hash !== hash) location.hash = hash; else render(); };
 const currentGame = () => S.games.find((x) => x.code === location.hash.slice(3));
 const currentGroup = () => S.groups.find((x) => x.code === location.hash.slice(5));
-function act(fn, ok) {
-  try { const r = fn(); save(); if (ok) toast(typeof ok === "function" ? ok(r) : ok); }
+async function act(fn, ok) {
+  try { const r = await fn(); save(); if (ok) toast(typeof ok === "function" ? ok(r) : ok); }
   catch (e) { if (e instanceof Rule) toast(e.message); else throw e; }
   render();
 }
@@ -971,7 +1113,7 @@ function download(name, text, type) { const a = document.createElement("a"); a.h
 function resetDemo() { S = seed(); save(); resetUi(); ui.update = null; go(S.me ? "#" : "#login"); toast(DEMO ? "Demon är återställd" : "Allt är raderat"); }
 
 addEventListener("hashchange", () => { resetUi(); render(); scrollTo(0, 0); });
-if (!DEMO) $(".demo").innerHTML = `Testversion: allt sparas bara i den här webbläsaren tills servern kopplas på. <a href="demo/">Se demon med exempeldata</a>`;
+if (!DEMO) $(".demo").innerHTML = `Nytt: Lirakorpen är under uppbyggnad, säg till om något krånglar. <a href="demo/">Testa demon</a>`;
 else $(".demo").insertAdjacentHTML("beforeend", ` · <a href="../">Till riktiga versionen</a>`);
 $("#reset")?.addEventListener("click", resetDemo);
 document.addEventListener("click", (e) => { if (ui.menu && !e.target.closest(".acct")) { ui.menu = false; render(); } });
@@ -982,8 +1124,14 @@ document.body.addEventListener("click", async (e) => {
   const b = id && S.bookings.find((x) => x.id === id);
   if (a === "menu") { ui.menu = !ui.menu; return render(); }
   if (a === "switch") { S.me = id; resetUi(); save(); render(); return toast(`Inloggad som ${me().name}`); }
+  if (a === "logout" && !DEMO) { await sb.auth.signOut(); location.hash = ""; return location.reload(); }
   if (a === "logout") { S.me = null; resetUi(); save(); return go("#login"); }
   if (a === "chooser") { ui.chooser = true; return render(); }
+  if (a === "google") {
+    localStorage.setItem("lk.after", ui.after || "");
+    const { error } = await sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + location.pathname } });
+    return error && toast("Kunde inte logga in: " + error.message);
+  }
   if (a === "loginAs") { S.me = id; ui.chooser = false; save(); go(ui.after || "#"); ui.after = null; return toast(`Välkommen ${me().name.split(" ")[0]}!`); }
   if (a === "theme") { S.settings.theme = id; return render(); }
   if (a === "checkUpdate") return checkUpdate();
@@ -1025,7 +1173,7 @@ document.body.addEventListener("click", async (e) => {
   if (a === "unban") return act(() => unbanPlayer(id), "Avstängningen är hävd");
   if (a === "toggleAdmin") return act(() => { const p = player(id); p.role = p.role === "admin" ? null : "admin"; logAdmin(`${p.role === "admin" ? "Gjorde" : "Tog bort"} ${p.name} ${p.role === "admin" ? "till" : "som"} admin`); }, "Sparat");
   if (a === "admCancel") { ui.admCancel = id; return render(); }
-  if (a === "admCancelGo") { ui.admCancel = null; return act(() => { const x = game(id); cancelGame(x, "inställd av admin"); notify(x.organiser, `${x.title} ${kickoff(x.starts)} ställdes in av admin`, "#g-" + x.code); logAdmin(`Ställde in ${x.title} ${kickoff(x.starts)}`); }, "Matchen är inställd"); }
+  if (a === "admCancelGo") { ui.admCancel = null; return act(async () => { const x = game(id); await cancelGame(x, "inställd av admin"); if (DEMO) notify(x.organiser, `${x.title} ${kickoff(x.starts)} ställdes in av admin`, "#g-" + x.code); logAdmin(`Ställde in ${x.title} ${kickoff(x.starts)}`); }, "Matchen är inställd"); }
   if (a === "admPay") return act(() => { const x = S.bookings.find((y) => y.id === id); x.pay = "paid"; logAdmin(`Markerade ${nameOf(x)} som betald för ${game(x.game).title}`); }, "Markerad som betald");
   if (a === "delMsg") return act(() => { const m = S.messages.find((y) => y.id === id); S.messages = S.messages.filter((y) => y.id !== id); logAdmin(`Tog bort ett meddelande från ${player(m.user)?.name ?? "?"}: "${m.body.slice(0, 40)}${m.body.length > 40 ? "…" : ""}"`); }, "Meddelandet är borttaget");
   if (a === "exportAll") { download("lirakorpen-all-data.json", JSON.stringify({ exporterad: new Date().toISOString(), version: APP_VERSION, spelare: S.players, matcher: S.games, bokningar: S.bookings, grupper: S.groups, meddelanden: S.messages, adminlogg: S.audit }, null, 2), "application/json"); return toast("All data är nedladdad"); }
@@ -1046,7 +1194,13 @@ $("#app").addEventListener("input", (e) => {
 $("#app").addEventListener("submit", (e) => {
   e.preventDefault();
   const f = e.target.dataset.f, g = currentGame();
-  if (f === "email") return toast(DEMO ? "I demon loggar du in med Google-knappen." : "Inloggningslänkar kommer när servern är på plats. Använd Google-knappen så länge.");
+  if (f === "email" && DEMO) return toast("I demon loggar du in med Google-knappen.");
+  if (f === "email") {
+    localStorage.setItem("lk.after", ui.after || "");
+    sb.auth.signInWithOtp({ email: $("#loginEmail").value.trim(), options: { emailRedirectTo: location.origin + location.pathname } })
+      .then(({ error }) => toast(error ? "Kunde inte skicka: " + error.message : "Kolla din e-post och klicka på länken."));
+    return;
+  }
   if (f === "gsignup") {
     const name = $("#suName").value.trim(), email = $("#suEmail").value.trim().toLowerCase();
     if (!name || !email) return;
@@ -1116,7 +1270,7 @@ $("#app").addEventListener("submit", (e) => {
   }
 });
 
-render();
+if (DEMO) render(); else bootLive();
 }
 </script>
 </body>

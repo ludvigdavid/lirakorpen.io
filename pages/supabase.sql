@@ -1,0 +1,449 @@
+-- Lirakorpen: database for the static app on GitHub Pages.
+-- Run the whole file once in Supabase > SQL Editor. Running it again is safe.
+-- All tables start with lk_ so they never collide with other apps in the same project.
+-- Booking rules (spots, waitlist, late cancels, bans) run here, in the database,
+-- so nobody can get around them by editing the page.
+
+-- ---------- tables ----------
+create table if not exists public.lk_players (
+  id uuid primary key default auth.uid() references auth.users (id) on delete cascade,
+  name text not null check (length(name) between 1 and 60),
+  email text,
+  level int check (level between 1 and 5),
+  position text not null default 'any',
+  swish text not null default '',
+  role text check (role in ('admin')),
+  ban jsonb,
+  joined timestamptz not null default now()
+);
+
+create table if not exists public.lk_groups (
+  id text primary key,
+  code text not null unique,
+  priority_hours int not null default 48 check (priority_hours between 0 and 336),
+  data jsonb not null default '{}',
+  created_by uuid not null default auth.uid() references public.lk_players (id) on delete cascade,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.lk_group_members (
+  group_id text not null references public.lk_groups (id) on delete cascade,
+  user_id uuid not null references public.lk_players (id) on delete cascade,
+  role text not null default 'member' check (role in ('member', 'admin')),
+  primary key (group_id, user_id)
+);
+
+create table if not exists public.lk_games (
+  id text primary key,
+  code text not null unique,
+  organiser uuid not null default auth.uid() references public.lk_players (id) on delete cascade,
+  status text not null default 'open' check (status in ('open', 'cancelled')),
+  starts timestamptz not null,
+  duration int not null default 60 check (duration between 15 and 300),
+  capacity int not null check (capacity between 2 and 40),
+  gk_slots int not null default 0 check (gk_slots between 0 and 4),
+  price int not null default 0 check (price between 0 and 5000),
+  free_cancel int not null default 24 check (free_cancel between 0 and 168),
+  refund text not null default 'replaced' check (refund in ('full', 'replaced', 'none')),
+  group_id text references public.lk_groups (id) on delete set null,
+  min_players int not null default 0,
+  recorded boolean not null default false,
+  data jsonb not null default '{}',
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.lk_bookings (
+  id text primary key default substr(md5(random()::text || clock_timestamp()::text), 1, 10),
+  game_id text not null references public.lk_games (id) on delete cascade,
+  user_id uuid not null references public.lk_players (id) on delete cascade,
+  guest text check (guest is null or length(guest) between 1 and 40),
+  role text not null default 'field' check (role in ('field', 'gk')),
+  status text not null check (status in ('confirmed', 'waitlisted', 'cancelled', 'removed')),
+  pay text not null default 'unpaid' check (pay in ('unpaid', 'paid', 'refunded', 'waived')),
+  owes boolean not null default false,
+  data jsonb not null default '{}',
+  at timestamptz not null default clock_timestamp()
+);
+create unique index if not exists lk_bookings_one_self on public.lk_bookings (game_id, user_id)
+  where guest is null and status in ('confirmed', 'waitlisted');
+create index if not exists lk_bookings_game on public.lk_bookings (game_id);
+
+create table if not exists public.lk_messages (
+  id text primary key default substr(md5(random()::text || clock_timestamp()::text), 1, 10),
+  game_id text references public.lk_games (id) on delete cascade,
+  group_id text references public.lk_groups (id) on delete cascade,
+  user_id uuid not null default auth.uid() references public.lk_players (id) on delete cascade,
+  body text not null check (length(body) between 1 and 1000),
+  pin boolean not null default false,
+  at timestamptz not null default now(),
+  check ((game_id is null) <> (group_id is null))
+);
+
+create table if not exists public.lk_notifs (
+  id text primary key default substr(md5(random()::text || clock_timestamp()::text), 1, 10),
+  user_id uuid not null references public.lk_players (id) on delete cascade,
+  text text not null check (length(text) <= 300),
+  link text,
+  at timestamptz not null default now(),
+  read boolean not null default false
+);
+create index if not exists lk_notifs_user on public.lk_notifs (user_id, at desc);
+
+create table if not exists public.lk_ratings (
+  by_user uuid not null default auth.uid() references public.lk_players (id) on delete cascade,
+  to_user uuid not null references public.lk_players (id) on delete cascade,
+  game_id text not null references public.lk_games (id) on delete cascade,
+  value int not null check (value between 1 and 5),
+  primary key (by_user, to_user, game_id),
+  check (by_user <> to_user)
+);
+
+create table if not exists public.lk_audit (
+  id text primary key default substr(md5(random()::text || clock_timestamp()::text), 1, 10),
+  by_user uuid default auth.uid() references public.lk_players (id) on delete set null,
+  text text not null,
+  at timestamptz not null default now()
+);
+
+-- ---------- helpers ----------
+create or replace function public.lk_is_admin() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from lk_players where id = auth.uid() and role = 'admin')
+$$;
+
+create or replace function public.lk_is_banned(u uuid default auth.uid()) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from lk_players where id = u and ban is not null
+    and ((ban ->> 'until') is null or (ban ->> 'until')::bigint > (extract(epoch from now()) * 1000)::bigint))
+$$;
+
+create or replace function public.lk_group_admin(g text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from lk_group_members where group_id = g and user_id = auth.uid() and role = 'admin')
+$$;
+
+create or replace function public.lk_organises(g text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from lk_games where id = g and organiser = auth.uid())
+$$;
+
+create or replace function public.lk_notify(u uuid, t text, l text) returns void
+language sql security definer set search_path = public as $$
+  insert into lk_notifs (user_id, text, link) select u, left(t, 300), l where u is not null
+$$;
+
+-- The first player to sign in becomes admin. Only admins can change role or ban.
+create or replace function public.lk_players_guard() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'INSERT' then
+    lock table lk_players in share row exclusive mode;
+    new.id := auth.uid();
+    new.email := (select email from auth.users where id = auth.uid());
+    new.role := case when not exists (select 1 from lk_players) then 'admin' end;
+    new.ban := null;
+    new.joined := now();
+  else
+    new.id := old.id;
+    new.email := old.email;
+    new.joined := old.joined;
+    if not lk_is_admin() then new.role := old.role; new.ban := old.ban; end if;
+  end if;
+  return new;
+end $$;
+drop trigger if exists lk_players_guard on public.lk_players;
+create trigger lk_players_guard before insert or update on public.lk_players
+  for each row execute function public.lk_players_guard();
+
+-- Organisers may edit payment and results on bookings, but spots only move through the functions below.
+create or replace function public.lk_bookings_guard() returns trigger
+language plpgsql as $$
+begin
+  if current_user in ('authenticated', 'anon') and (
+    new.game_id is distinct from old.game_id or new.user_id is distinct from old.user_id or new.guest is distinct from old.guest
+    or new.role is distinct from old.role or new.status is distinct from old.status or new.at is distinct from old.at or new.owes is distinct from old.owes) then
+    raise exception 'Platser ändras bara via anmälan och avbokning.';
+  end if;
+  return new;
+end $$;
+drop trigger if exists lk_bookings_guard on public.lk_bookings;
+create trigger lk_bookings_guard before update on public.lk_bookings
+  for each row execute function public.lk_bookings_guard();
+
+-- Organisers can't change status or capacity directly either (cancel and capacity have functions).
+create or replace function public.lk_games_guard() returns trigger
+language plpgsql as $$
+begin
+  if current_user in ('authenticated', 'anon') and (new.status is distinct from old.status or new.capacity is distinct from old.capacity
+    or new.gk_slots is distinct from old.gk_slots or new.organiser is distinct from old.organiser) then
+    raise exception 'Använd knapparna för platser och inställning.';
+  end if;
+  return new;
+end $$;
+drop trigger if exists lk_games_guard on public.lk_games;
+create trigger lk_games_guard before update on public.lk_games
+  for each row execute function public.lk_games_guard();
+
+-- ---------- row level security ----------
+alter table public.lk_players enable row level security;
+alter table public.lk_groups enable row level security;
+alter table public.lk_group_members enable row level security;
+alter table public.lk_games enable row level security;
+alter table public.lk_bookings enable row level security;
+alter table public.lk_messages enable row level security;
+alter table public.lk_notifs enable row level security;
+alter table public.lk_ratings enable row level security;
+alter table public.lk_audit enable row level security;
+
+do $$ declare t text; p record; begin
+  foreach t in array array['lk_players','lk_groups','lk_group_members','lk_games','lk_bookings','lk_messages','lk_notifs','lk_ratings','lk_audit'] loop
+    for p in select policyname from pg_policies where schemaname = 'public' and tablename = t loop
+      execute format('drop policy %I on public.%I', p.policyname, t);
+    end loop;
+  end loop;
+end $$;
+
+-- Nothing is readable without signing in.
+revoke all on public.lk_players, public.lk_groups, public.lk_group_members, public.lk_games, public.lk_bookings,
+  public.lk_messages, public.lk_notifs, public.lk_ratings, public.lk_audit from anon;
+
+-- E-mail addresses are hidden from other players: only admins see them, through lk_emails().
+revoke select on public.lk_players from authenticated;
+grant select (id, name, level, position, swish, role, ban, joined) on public.lk_players to authenticated;
+create policy lk_players_read on public.lk_players for select to authenticated using (true);
+create policy lk_players_insert on public.lk_players for insert to authenticated with check (id = auth.uid());
+create policy lk_players_update on public.lk_players for update to authenticated using (id = auth.uid() or public.lk_is_admin());
+create policy lk_players_delete on public.lk_players for delete to authenticated using (id = auth.uid() or public.lk_is_admin());
+
+create policy lk_groups_read on public.lk_groups for select to authenticated using (true);
+create policy lk_groups_insert on public.lk_groups for insert to authenticated with check (created_by = auth.uid() and not public.lk_is_banned());
+create policy lk_groups_update on public.lk_groups for update to authenticated using (public.lk_group_admin(id) or public.lk_is_admin());
+create policy lk_groups_delete on public.lk_groups for delete to authenticated using (public.lk_group_admin(id) or public.lk_is_admin());
+
+create policy lk_members_read on public.lk_group_members for select to authenticated using (true);
+create policy lk_members_insert on public.lk_group_members for insert to authenticated with check (
+  public.lk_is_admin() or public.lk_group_admin(group_id)
+  or (user_id = auth.uid() and not public.lk_is_banned() and (role = 'member'
+      or exists (select 1 from public.lk_groups g where g.id = group_id and g.created_by = auth.uid()))));
+create policy lk_members_update on public.lk_group_members for update to authenticated using (public.lk_group_admin(group_id) or public.lk_is_admin());
+create policy lk_members_delete on public.lk_group_members for delete to authenticated using (user_id = auth.uid() or public.lk_group_admin(group_id) or public.lk_is_admin());
+
+create policy lk_games_read on public.lk_games for select to authenticated using (true);
+create policy lk_games_insert on public.lk_games for insert to authenticated with check (
+  organiser = auth.uid() and status = 'open' and not public.lk_is_banned() and (group_id is null or public.lk_group_admin(group_id)));
+create policy lk_games_update on public.lk_games for update to authenticated using (organiser = auth.uid() or public.lk_is_admin());
+create policy lk_games_delete on public.lk_games for delete to authenticated using (public.lk_is_admin());
+
+create policy lk_bookings_read on public.lk_bookings for select to authenticated using (true);
+-- Only the organiser adding themself to a brand new game; everyone else joins through lk_join().
+create policy lk_bookings_insert on public.lk_bookings for insert to authenticated with check (
+  user_id = auth.uid() and guest is null and status = 'confirmed' and public.lk_organises(game_id));
+create policy lk_bookings_update on public.lk_bookings for update to authenticated using (public.lk_organises(game_id) or public.lk_is_admin());
+
+create policy lk_messages_read on public.lk_messages for select to authenticated using (true);
+create policy lk_messages_insert on public.lk_messages for insert to authenticated with check (
+  user_id = auth.uid() and not public.lk_is_banned() and (not pin or public.lk_organises(game_id)));
+create policy lk_messages_delete on public.lk_messages for delete to authenticated using (user_id = auth.uid() or public.lk_is_admin());
+
+create policy lk_notifs_read on public.lk_notifs for select to authenticated using (user_id = auth.uid());
+create policy lk_notifs_insert on public.lk_notifs for insert to authenticated with check (not public.lk_is_banned() or user_id = auth.uid());
+create policy lk_notifs_update on public.lk_notifs for update to authenticated using (user_id = auth.uid());
+create policy lk_notifs_delete on public.lk_notifs for delete to authenticated using (user_id = auth.uid());
+
+create policy lk_ratings_read on public.lk_ratings for select to authenticated using (true);
+create policy lk_ratings_write on public.lk_ratings for insert to authenticated with check (by_user = auth.uid());
+create policy lk_ratings_update on public.lk_ratings for update to authenticated using (by_user = auth.uid());
+create policy lk_ratings_delete on public.lk_ratings for delete to authenticated using (by_user = auth.uid());
+
+create policy lk_audit_read on public.lk_audit for select to authenticated using (public.lk_is_admin());
+create policy lk_audit_insert on public.lk_audit for insert to authenticated with check (public.lk_is_admin() and by_user = auth.uid());
+
+-- ---------- booking rules ----------
+create or replace function public.lk_promote(p_game text) returns void
+language plpgsql security definer set search_path = public as $$
+declare g lk_games; r text; cap int; nxt lk_bookings;
+begin
+  select * into g from lk_games where id = p_game;
+  foreach r in array array['gk', 'field'] loop
+    cap := case when r = 'gk' then g.gk_slots else g.capacity - g.gk_slots end;
+    loop
+      exit when (select count(*) from lk_bookings where game_id = p_game and role = r and status = 'confirmed') >= cap;
+      select * into nxt from lk_bookings where game_id = p_game and role = r and status = 'waitlisted' order by at limit 1;
+      exit when not found;
+      update lk_bookings set status = 'confirmed' where id = nxt.id;
+      perform lk_notify(nxt.user_id, 'Du flyttades upp från väntelistan till ' || (g.data ->> 'title') || coalesce(' (' || nxt.guest || ')', ''), '#g-' || g.code);
+    end loop;
+  end loop;
+end $$;
+
+create or replace function public.lk_join(p_game text, p_guest text default null, p_role text default 'field') returns text
+language plpgsql security definer set search_path = public as $$
+declare g lk_games; me lk_players; n_self int; n_guests int; cap int; st text; opens timestamptz; grp lk_groups;
+begin
+  select * into me from lk_players where id = auth.uid();
+  if not found then raise exception 'Logga in först.'; end if;
+  if lk_is_banned() then raise exception 'Ditt konto är avstängt.'; end if;
+  select * into g from lk_games where id = p_game for update;
+  if not found then raise exception 'Matchen finns inte.'; end if;
+  if g.status <> 'open' then raise exception 'Matchen är inställd.'; end if;
+  if g.starts <= now() then raise exception 'Matchen har redan börjat.'; end if;
+  if p_role not in ('field', 'gk') then raise exception 'Okänd roll.'; end if;
+  if g.group_id is not null and not exists (select 1 from lk_group_members where group_id = g.group_id and user_id = me.id) then
+    select * into grp from lk_groups where id = g.group_id;
+    opens := g.starts - make_interval(hours => grp.priority_hours);
+    if now() < opens then raise exception 'Gruppens medlemmar har förtur. Öppnar för alla %.', to_char(opens at time zone 'Europe/Stockholm', 'DD/MM HH24:MI'); end if;
+  end if;
+  select count(*) filter (where guest is null), count(*) filter (where guest is not null) into n_self, n_guests
+    from lk_bookings where game_id = p_game and user_id = me.id and status in ('confirmed', 'waitlisted');
+  if p_guest is not null then
+    p_guest := left(trim(p_guest), 40);
+    if p_guest = '' then raise exception 'Skriv kompisens namn.'; end if;
+    if n_self = 0 then raise exception 'Anmäl dig själv innan du tar med en kompis.'; end if;
+    if n_guests >= 3 then raise exception 'Du kan ta med högst tre kompisar.'; end if;
+  elsif n_self > 0 then raise exception 'Du är redan anmäld.';
+  end if;
+  cap := case when p_role = 'gk' then g.gk_slots else g.capacity - g.gk_slots end;
+  st := case when (select count(*) from lk_bookings where game_id = p_game and role = p_role and status = 'confirmed') < cap then 'confirmed' else 'waitlisted' end;
+  insert into lk_bookings (game_id, user_id, guest, role, status, pay)
+    values (p_game, me.id, p_guest, p_role, st, case when p_role = 'gk' and g.price > 0 then 'waived' else 'unpaid' end);
+  if g.organiser <> me.id then
+    perform lk_notify(g.organiser, coalesce(p_guest, me.name) || case when st = 'confirmed' then ' anmälde sig till ' else ' ställde sig på väntelistan till ' end || (g.data ->> 'title'), '#g-' || g.code);
+  end if;
+  return st;
+end $$;
+
+create or replace function public.lk_leave(p_booking text) returns void
+language plpgsql security definer set search_path = public as $$
+declare b lk_bookings; g lk_games; late boolean; refilled boolean;
+begin
+  select * into b from lk_bookings where id = p_booking;
+  if not found or b.user_id <> auth.uid() then raise exception 'Det är inte din anmälan.'; end if;
+  select * into g from lk_games where id = b.game_id for update;
+  if b.status = 'waitlisted' then update lk_bookings set status = 'cancelled' where id = b.id; return; end if;
+  if b.status <> 'confirmed' then return; end if;
+  if b.guest is null then
+    update lk_bookings set status = 'cancelled' where game_id = g.id and user_id = b.user_id and guest is not null and status in ('confirmed', 'waitlisted');
+  end if;
+  late := g.status = 'open' and now() > g.starts - make_interval(hours => g.free_cancel);
+  update lk_bookings set status = 'cancelled' where id = b.id;
+  perform lk_promote(g.id);
+  refilled := (select count(*) from lk_bookings where game_id = g.id and role = b.role and status = 'confirmed')
+    >= case when b.role = 'gk' then g.gk_slots else g.capacity - g.gk_slots end;
+  update lk_bookings set owes = (late and g.price > 0 and b.pay <> 'waived' and (g.refund = 'none' or not refilled)) where id = b.id;
+  if g.organiser <> auth.uid() then
+    perform lk_notify(g.organiser, coalesce(b.guest, (select name from lk_players where id = b.user_id)) || ' avbokade ' || (g.data ->> 'title') || case when late then ' (sent)' else '' end, '#g-' || g.code);
+  end if;
+end $$;
+
+create or replace function public.lk_remove(p_booking text) returns void
+language plpgsql security definer set search_path = public as $$
+declare b lk_bookings; g lk_games;
+begin
+  select * into b from lk_bookings where id = p_booking;
+  if not found then raise exception 'Anmälan finns inte.'; end if;
+  select * into g from lk_games where id = b.game_id for update;
+  if g.organiser <> auth.uid() and not lk_is_admin() then raise exception 'Bara arrangören kan ta bort spelare.'; end if;
+  update lk_bookings set status = 'removed' where id = b.id;
+  perform lk_notify(b.user_id, 'Arrangören tog bort ' || coalesce(b.guest, 'dig') || ' från ' || (g.data ->> 'title'), '#g-' || g.code);
+  perform lk_promote(g.id);
+end $$;
+
+create or replace function public.lk_set_capacity(p_game text, p_cap int) returns void
+language plpgsql security definer set search_path = public as $$
+declare g lk_games;
+begin
+  select * into g from lk_games where id = p_game for update;
+  if not found or (g.organiser <> auth.uid() and not lk_is_admin()) then raise exception 'Bara arrangören kan ändra platser.'; end if;
+  if p_cap < 2 or p_cap > 40 then raise exception 'Mellan 2 och 40 platser.'; end if;
+  if p_cap - g.gk_slots < (select count(*) from lk_bookings where game_id = p_game and role = 'field' and status = 'confirmed') then
+    raise exception 'Det är fler anmälda än så.';
+  end if;
+  update lk_games set capacity = p_cap where id = p_game;
+  perform lk_promote(p_game);
+end $$;
+
+create or replace function public.lk_cancel_game(p_game text, p_reason text default null) returns void
+language plpgsql security definer set search_path = public as $$
+declare g lk_games; b record;
+begin
+  select * into g from lk_games where id = p_game for update;
+  if not found or (g.organiser <> auth.uid() and not lk_is_admin()) then raise exception 'Bara arrangören kan ställa in matchen.'; end if;
+  if g.status = 'cancelled' then return; end if;
+  update lk_games set status = 'cancelled' where id = p_game;
+  update lk_bookings set owes = false where game_id = p_game;
+  for b in select distinct user_id from lk_bookings where game_id = p_game and status in ('confirmed', 'waitlisted') and user_id <> auth.uid() loop
+    perform lk_notify(b.user_id, (g.data ->> 'title') || ' ' || to_char(g.starts at time zone 'Europe/Stockholm', 'DD/MM HH24:MI') || ' är inställd' || coalesce(': ' || p_reason, ''), '#g-' || g.code);
+  end loop;
+  if g.organiser <> auth.uid() then
+    perform lk_notify(g.organiser, (g.data ->> 'title') || ' ställdes in av admin', '#g-' || g.code);
+  end if;
+end $$;
+
+-- Cancels games that are inside the cancel window with fewer players than the organiser's minimum.
+create or replace function public.lk_auto_cancel() returns void
+language plpgsql security definer set search_path = public as $$
+declare g lk_games; b record;
+begin
+  for g in select * from lk_games where status = 'open' and min_players > 0 and starts > now()
+      and now() > starts - make_interval(hours => free_cancel)
+      and (select count(*) from lk_bookings where game_id = lk_games.id and status = 'confirmed') < min_players for update skip locked loop
+    update lk_games set status = 'cancelled' where id = g.id;
+    update lk_bookings set owes = false where game_id = g.id;
+    for b in select distinct user_id from lk_bookings where game_id = g.id and status in ('confirmed', 'waitlisted') loop
+      perform lk_notify(b.user_id, (g.data ->> 'title') || ' är inställd: för få anmälda', '#g-' || g.code);
+    end loop;
+  end loop;
+end $$;
+
+-- ---------- admin ----------
+create or replace function public.lk_ban(p_user uuid, p_days int, p_reason text) returns void
+language plpgsql security definer set search_path = public as $$
+declare p lk_players; b record; n int := 0; until_ms bigint; txt text;
+begin
+  if not lk_is_admin() then raise exception 'Bara administratörer kan stänga av.'; end if;
+  if p_user = auth.uid() then raise exception 'Du kan inte stänga av dig själv.'; end if;
+  select * into p from lk_players where id = p_user;
+  if not found then raise exception 'Spelaren finns inte.'; end if;
+  until_ms := case when coalesce(p_days, 0) > 0 then (extract(epoch from now() + make_interval(days => p_days)) * 1000)::bigint end;
+  update lk_players set ban = jsonb_build_object('until', until_ms, 'reason', nullif(trim(p_reason), ''), 'by', auth.uid(), 'at', (extract(epoch from now()) * 1000)::bigint) where id = p_user;
+  for b in select bk.id, bk.game_id, bk.guest, g.organiser, g.code, g.data ->> 'title' as title from lk_bookings bk join lk_games g on g.id = bk.game_id
+      where bk.user_id = p_user and bk.status in ('confirmed', 'waitlisted') and g.status = 'open' and g.starts > now() loop
+    update lk_bookings set status = 'removed' where id = b.id;
+    n := n + 1;
+    if b.guest is null then perform lk_notify(b.organiser, p.name || ' är avstängd och togs bort från ' || b.title, '#g-' || b.code); end if;
+    perform lk_promote(b.game_id);
+  end loop;
+  txt := case when until_ms is null then 'tills vidare' else 'till ' || to_char((now() + make_interval(days => p_days)) at time zone 'Europe/Stockholm', 'DD/MM') end;
+  perform lk_notify(p_user, 'Ditt konto är avstängt ' || txt || '.' || coalesce(' Anledning: ' || nullif(trim(p_reason), ''), ''), '#');
+  insert into lk_audit (text) values ('Stängde av ' || p.name || ' ' || txt || coalesce(' (' || nullif(trim(p_reason), '') || ')', '')
+    || case when n > 0 then ', togs bort från ' || n || case when n = 1 then ' bokning' else ' bokningar' end else '' end);
+end $$;
+
+create or replace function public.lk_unban(p_user uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare nm text;
+begin
+  if not lk_is_admin() then raise exception 'Bara administratörer kan häva avstängningar.'; end if;
+  update lk_players set ban = null where id = p_user returning name into nm;
+  perform lk_notify(p_user, 'Din avstängning är hävd. Välkommen tillbaka!', '#');
+  insert into lk_audit (text) values ('Hävde avstängningen för ' || nm);
+end $$;
+
+create or replace function public.lk_emails() returns table (id uuid, email text)
+language sql stable security definer set search_path = public as $$
+  select id, email from lk_players where id = auth.uid() or lk_is_admin()
+$$;
+
+revoke execute on function public.lk_promote(text), public.lk_notify(uuid, text, text) from public, anon, authenticated;
+grant execute on function public.lk_join(text, text, text), public.lk_leave(text), public.lk_remove(text), public.lk_set_capacity(text, int),
+  public.lk_cancel_game(text, text), public.lk_auto_cancel(), public.lk_ban(uuid, int, text), public.lk_unban(uuid), public.lk_emails(),
+  public.lk_is_admin(), public.lk_is_banned(uuid), public.lk_group_admin(text), public.lk_organises(text) to authenticated;
+
+-- ---------- live updates ----------
+do $$ declare t text; begin
+  foreach t in array array['lk_players','lk_groups','lk_group_members','lk_games','lk_bookings','lk_messages','lk_notifs','lk_ratings'] loop
+    if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t) then
+      execute format('alter publication supabase_realtime add table public.%I', t);
+    end if;
+  end loop;
+end $$;
