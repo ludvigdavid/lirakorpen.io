@@ -196,9 +196,10 @@ form.banf input{flex:1 1 180px}form.banf select{width:auto}
 <script>
 {
 // Bump on every change, together with version.json, so the update check finds it.
-const APP_VERSION = "1.5.1";
+const APP_VERSION = "1.5.2";
 const APP_BUILT = "2026-12-21";
 const CHANGELOG = [
+  ["1.5.2", "Nivån visas med namn även i grupplistor, i stället för prickar."],
   ["1.5.1", "Nya nivånamn: Kass, Hyfsad, Duktig, Avancerad och Elitspelare."],
   ["1.5.0", "Spelarnivåer har namn i stället för siffror: Nybörjare, Motionär, Van spelare, Erfaren och Seriespelare."],
   ["1.4.2", "Arrangörsverktyg: fältet för antal platser har normal höjd, och betalningsrutan visar bara något när det finns någon som ska betala."],
@@ -533,7 +534,7 @@ function avatar(name, cls = "") {
 // Player levels: change the names here. The numbers 1-5 stay internal (team balancing averages them).
 const PLAYER_LEVELS = { 1: "Kass", 2: "Hyfsad", 3: "Duktig", 4: "Avancerad", 5: "Elitspelare" };
 const levelName = (v) => PLAYER_LEVELS[Math.min(5, Math.max(1, Math.round(v)))];
-const lvlDots = (v) => `<span class="lvl" title="${levelName(v)}">${[1, 2, 3, 4, 5].map((i) => `<i class="${v >= i - 0.25 ? "on" : ""}"></i>`).join("")}</span>`;
+const lvlDots = (v) => `<span class="chip">${levelName(v)}</span>`; // shown as the level name everywhere
 function notify(user, text, link) { if (user) S.notifs.push({ id: uid(), user, text, link, at: Date.now(), read: false }); }
 
 function playerStats(pid) {
@@ -1006,7 +1007,7 @@ function profileView(pid) {
   const res = (b) => { const g = game(b.game); if (!b.attended) return `<span class="chip rd">No-show</span>`; if (!g.result || !g.teams) return ""; const side = g.teams.light.includes(b.id) ? "light" : "dark"; const us = g.result[side], th = g.result[side === "light" ? "dark" : "light"]; return `<span class="chip ${us > th ? "" : us === th ? "bl" : "wn"}">${us > th ? "V" : us === th ? "O" : "F"} ${us}–${th}</span>`; };
   return `<a class="back" href="#">${ic("left")} Tillbaka</a>
   <section class="card"><div class="status">${avatar(p.name, "l")}<div><h1 style="font-size:26px">${esc(p.name)}${guestChip(p)}</h1><div class="sub">${esc(POSITIONS[p.position] || "Ingen position")} · ${S.groups.filter((g) => isMember(g, pid)).map((g) => esc(g.name)).join(", ") || "Ingen grupp"}</div></div></div>
-    <div class="g2" style="margin-top:14px"><div><div class="tiny">Egen nivå</div>${p.level ? `${lvlDots(p.level)} <b>${levelName(p.level)}</b>` : "–"}</div><div><div class="tiny">Andras betyg (${p.ratings.length})</div>${pl ? `${lvlDots(pl)} <b>${levelName(pl)}</b>` : "<span class='tiny'>Inga betyg än</span>"}</div></div></section>
+    <div class="g2" style="margin-top:14px"><div><div class="tiny">Egen nivå</div>${p.level ? `<b>${levelName(p.level)}</b>` : "–"}</div><div><div class="tiny">Andras betyg (${p.ratings.length})</div>${pl ? `<b>${levelName(pl)}</b>` : "<span class='tiny'>Inga betyg än</span>"}</div></div></section>
   ${isSiteAdmin() && !own ? adminCard(p) : ""}
   <div class="g3">${[[s.played, "Matcher"], [s.goals, "Mål"], [s.assists, "Assist"], ...(seesReliability(pid) ? [[`${s.reliability} %`, "Pålitlighet"], [s.noShows, "No-shows"], [s.late, "Sena avbokn."]] : [])].map(([v, l]) => `<div class="card kpi"><b>${v}</b><span class="tiny">${l}</span></div>`).join("")}</div>
   ${games ? `<section class="card"><h2>Resultat</h2><div class="bars">${[["Vinster", s.w], ["Oavgjort", s.d], ["Förluster", s.l]].map(([l, v]) => `<div class="b"><span>${l}</span><div class="t"><i style="width:${(v / games) * 100}%"></i></div><span class="tiny" style="text-align:right">${v}</span></div>`).join("")}</div>
