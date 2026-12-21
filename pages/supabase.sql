@@ -792,6 +792,152 @@ $$;
 revoke execute on function public.lk_public() from public;
 grant execute on function public.lk_public() to anon, authenticated;
 
+-- ---------- conversations: support (player <-> admins) and direct messages ----------
+-- thread = 'support:<player id>' or 'dm:<smaller id>:<larger id>'.
+create table if not exists public.lk_dms (
+  id text primary key default substr(md5(random()::text || clock_timestamp()::text), 1, 12),
+  thread text not null check (thread ~ '^(support:[0-9a-f-]{36}|dm:[0-9a-f-]{36}:[0-9a-f-]{36})$'),
+  sender uuid not null default auth.uid() references public.lk_players (id) on delete cascade,
+  body text not null check (length(body) between 1 and 1000),
+  at timestamptz not null default now()
+);
+create index if not exists lk_dms_thread on public.lk_dms (thread, at);
+create index if not exists lk_dms_sender on public.lk_dms (sender, at desc);
+create table if not exists public.lk_dm_reads (
+  thread text not null, user_id uuid not null default auth.uid() references public.lk_players (id) on delete cascade,
+  at timestamptz not null default now(), primary key (thread, user_id)
+);
+-- Admin side of a support conversation: when it was last marked as handled.
+create table if not exists public.lk_dm_state (thread text primary key, handled_at timestamptz);
+create table if not exists public.lk_blocks (
+  user_id uuid not null default auth.uid() references public.lk_players (id) on delete cascade,
+  blocked uuid not null references public.lk_players (id) on delete cascade,
+  primary key (user_id, blocked)
+);
+-- A short note with a request to join a group, readable only by the group's admins and the one asking.
+alter table public.lk_group_members drop column if exists note;
+create table if not exists public.lk_join_notes (
+  group_id text not null, user_id uuid not null default auth.uid(),
+  note text not null check (length(note) between 1 and 300),
+  primary key (group_id, user_id),
+  foreign key (group_id, user_id) references public.lk_group_members (group_id, user_id) on delete cascade
+);
+
+create or replace function public.lk_thread_mine(t text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select case when t like 'support:%' then substr(t, 9)::uuid = auth.uid() or lk_is_admin()
+              when t like 'dm:%' then auth.uid()::text in (split_part(t, ':', 2), split_part(t, ':', 3))
+              else false end
+$$;
+create or replace function public.lk_shares_group(other uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from lk_group_members a join lk_group_members b on a.group_id = b.group_id
+    where a.user_id = auth.uid() and b.user_id = other and a.role <> 'pending' and b.role <> 'pending')
+$$;
+-- Who may write in a thread: support = the player or an admin; direct = the two players, if they share a group and the other hasn't blocked you.
+create or replace function public.lk_can_post(t text) returns boolean
+language plpgsql stable security definer set search_path = public as $$
+declare other uuid;
+begin
+  if lk_is_banned() or not lk_thread_mine(t) then return false; end if;
+  if t like 'support:%' then return true; end if;
+  other := case when split_part(t, ':', 2) = auth.uid()::text then split_part(t, ':', 3) else split_part(t, ':', 2) end;
+  if exists (select 1 from lk_blocks where user_id = other and blocked = auth.uid()) then return false; end if;
+  if exists (select 1 from lk_blocks where user_id = auth.uid() and blocked = other) then return false; end if;
+  return lk_is_admin() or lk_is_guest() is false and lk_shares_group(other);
+end $$;
+
+alter table public.lk_dms enable row level security;
+alter table public.lk_dm_reads enable row level security;
+alter table public.lk_dm_state enable row level security;
+alter table public.lk_blocks enable row level security;
+alter table public.lk_join_notes enable row level security;
+revoke all on public.lk_join_notes from anon;
+grant select, insert, delete on public.lk_join_notes to authenticated;
+drop policy if exists lk_join_notes_read on public.lk_join_notes;
+drop policy if exists lk_join_notes_insert on public.lk_join_notes;
+drop policy if exists lk_join_notes_delete on public.lk_join_notes;
+create policy lk_join_notes_read on public.lk_join_notes for select to authenticated using (user_id = auth.uid() or public.lk_group_admin(group_id) or public.lk_is_admin());
+create policy lk_join_notes_insert on public.lk_join_notes for insert to authenticated with check (
+  user_id = auth.uid() and exists (select 1 from public.lk_group_members m where m.group_id = lk_join_notes.group_id and m.user_id = auth.uid() and m.role = 'pending'));
+create policy lk_join_notes_delete on public.lk_join_notes for delete to authenticated using (user_id = auth.uid() or public.lk_group_admin(group_id) or public.lk_is_admin());
+revoke all on public.lk_dms, public.lk_dm_reads, public.lk_dm_state, public.lk_blocks from anon;
+grant select, insert, delete on public.lk_dms to authenticated;
+grant select, insert, update on public.lk_dm_reads to authenticated;
+grant select, insert, update, delete on public.lk_dm_state, public.lk_blocks to authenticated;
+drop policy if exists lk_dms_read on public.lk_dms;
+drop policy if exists lk_dms_insert on public.lk_dms;
+drop policy if exists lk_dms_delete on public.lk_dms;
+create policy lk_dms_read on public.lk_dms for select to authenticated using (public.lk_thread_mine(thread));
+create policy lk_dms_insert on public.lk_dms for insert to authenticated with check (sender = auth.uid() and public.lk_can_post(thread));
+create policy lk_dms_delete on public.lk_dms for delete to authenticated using (public.lk_is_admin());
+drop policy if exists lk_dm_reads_all on public.lk_dm_reads;
+create policy lk_dm_reads_all on public.lk_dm_reads for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid() and public.lk_thread_mine(thread));
+drop policy if exists lk_dm_state_all on public.lk_dm_state;
+create policy lk_dm_state_all on public.lk_dm_state for all to authenticated using (public.lk_is_admin()) with check (public.lk_is_admin());
+drop policy if exists lk_blocks_all on public.lk_blocks;
+create policy lk_blocks_all on public.lk_blocks for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid() and blocked <> auth.uid());
+
+-- New message: notify the other side (support messages go to every admin).
+create or replace function public.lk_dm_notify() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare nm text; a uuid; other uuid;
+begin
+  select name into nm from lk_players where id = new.sender;
+  if new.thread like 'support:%' then
+    other := substr(new.thread, 9)::uuid;
+    if new.sender = other then
+      for a in select id from lk_players where role = 'admin' and id <> new.sender loop
+        perform lk_notify(a, 'Nytt meddelande till Lirakorpen från ' || nm, '#dm-' || new.thread);
+      end loop;
+      delete from lk_dm_state where thread = new.thread;
+    else
+      perform lk_notify(other, 'Lirakorpen har svarat på ditt meddelande', '#dm-' || new.thread);
+      insert into lk_dm_state (thread, handled_at) values (new.thread, now()) on conflict (thread) do update set handled_at = now();
+    end if;
+  else
+    other := case when split_part(new.thread, ':', 2) = new.sender::text then split_part(new.thread, ':', 3) else split_part(new.thread, ':', 2) end;
+    -- One notification per conversation until it is read.
+    if not exists (select 1 from lk_notifs where user_id = other and link = '#dm-' || new.thread and not read) then
+      perform lk_notify(other, 'Nytt meddelande från ' || nm, '#dm-' || new.thread);
+    end if;
+  end if;
+  return new;
+end $$;
+drop trigger if exists lk_dm_notify on public.lk_dms;
+create trigger lk_dm_notify after insert on public.lk_dms for each row execute function public.lk_dm_notify();
+
+-- At most five open join requests per player.
+create or replace function public.lk_join_request() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  if new.role <> 'pending' or lk_is_admin() then return new; end if;
+  select count(*) into n from lk_group_members where user_id = new.user_id and role = 'pending';
+  if n >= 5 then raise exception 'Du har redan flera förfrågningar som väntar på svar.'; end if;
+  return new;
+end $$;
+drop trigger if exists lk_join_request on public.lk_group_members;
+create trigger lk_join_request before insert on public.lk_group_members for each row execute function public.lk_join_request();
+
+-- Earlier contact-form messages (questions and bug reports) move into support conversations.
+insert into public.lk_dms (id, thread, sender, body, at)
+  select 'r' || r.id, 'support:' || r.reporter, r.reporter, left((case r.kind when 'bug' then 'Något funkar inte: ' else '' end) || r.reason, 1000), r.at
+  from public.lk_reports r where r.kind in ('question', 'bug') on conflict (id) do nothing;
+insert into public.lk_dm_state (thread, handled_at)
+  select distinct 'support:' || reporter, now() from public.lk_reports where kind in ('question', 'bug') and handled on conflict do nothing;
+delete from public.lk_reports where kind in ('question', 'bug');
+
+do $$ declare t text; begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+    foreach t in array array['lk_dms', 'lk_reports'] loop
+      if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t) then
+        execute format('alter publication supabase_realtime add table public.%I', t);
+      end if;
+    end loop;
+  end if;
+end $$;
+
 -- ---------- spam protection ----------
 -- Limits on how fast one person can post, create and sign up. Site admins are exempt.
 alter table public.lk_notifs add column if not exists by_user uuid default auth.uid();
@@ -803,10 +949,11 @@ language plpgsql security definer set search_path = public as $$
 declare me uuid := auth.uid(); n int;
 begin
   if me is null or lk_is_admin() then return new; end if;
-  if tg_table_name = 'lk_messages' then
-    select count(*) into n from lk_messages where user_id = me and at > now() - interval '1 minute';
+  if tg_table_name in ('lk_messages', 'lk_dms') then
+    new.at := now(); -- the time a message was sent is set here, so it can't be backdated around the limit
+    select count(*) into n from (select at from lk_messages where user_id = me and at > now() - interval '1 minute' union all select at from lk_dms where sender = me and at > now() - interval '1 minute') x;
     if n >= 8 then raise exception 'Du skickar för många meddelanden. Vänta en minut och försök igen.'; end if;
-    select count(*) into n from lk_messages where user_id = me and at > now() - interval '1 hour';
+    select count(*) into n from (select at from lk_messages where user_id = me and at > now() - interval '1 hour' union all select at from lk_dms where sender = me and at > now() - interval '1 hour') x;
     if n >= 120 then raise exception 'Du har skickat väldigt många meddelanden. Vänta en stund och försök igen.'; end if;
   elsif tg_table_name = 'lk_games' then
     select count(*) into n from lk_games where organiser = me and created_at > now() - interval '1 day';
@@ -835,7 +982,7 @@ begin
   return new;
 end $$;
 do $$ declare t text; begin
-  foreach t in array array['lk_messages','lk_games','lk_groups','lk_polls','lk_reports','lk_bookings','lk_notifs'] loop
+  foreach t in array array['lk_messages','lk_dms','lk_games','lk_groups','lk_polls','lk_reports','lk_bookings','lk_notifs'] loop
     execute format('drop trigger if exists lk_rate on public.%I', t);
     execute format('create trigger lk_rate before insert on public.%I for each row execute function public.lk_rate_limit()', t);
   end loop;
@@ -865,7 +1012,7 @@ create policy lk_messages_insert on public.lk_messages for insert to authenticat
 
 -- ---------- schema version ----------
 -- The page compares this with the version it expects and tells admins to rerun this file when it is behind.
-create or replace function public.lk_schema_version() returns int language sql immutable as $$ select 17 $$;
+create or replace function public.lk_schema_version() returns int language sql immutable as $$ select 18 $$;
 grant execute on function public.lk_schema_version() to authenticated, anon;
 
 -- ---------- live updates ----------
