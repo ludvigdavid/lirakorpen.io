@@ -186,9 +186,10 @@ form.banf input{flex:1 1 180px}form.banf select{width:auto}
 <script>
 {
 // Bump on every change, together with version.json, so the update check finds it.
-const APP_VERSION = "1.2.0";
+const APP_VERSION = "1.2.1";
 const APP_BUILT = "2026-12-21";
 const CHANGELOG = [
+  ["1.2.1", "Appen fungerar även om databasen inte är uppdaterad än, och admin får en tydlig påminnelse om att köra SQL-filen."],
   ["1.2.0", "Logga in som gäst med bara ett namn. Gäster kan anmäla sig, chatta och betala, men inte skapa matcher eller grupper. Gästkontot kan sparas med Google."],
   ["1.1.2", "Mobil: din bild och ditt namn syns uppe till höger igen. Publik/Privat väljs bara när du redigerar matchen."],
   ["1.1.1", "Redigera-knappen och valet Publik/Privat ligger nu högst upp på matchsidan och först i redigeringsformuläret."],
@@ -331,6 +332,8 @@ const save = () => {
 // pull and written to the lk_ tables; spot changes go through database functions.
 const SB_URL = "https://ewpphazmmvgoazbuzzho.supabase.co", SB_KEY = "sb_publishable_lWFKbW4At1jGYFqGjjnZlw_u6yk2G3r";
 const SB_LIB = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js";
+const SCHEMA_WANTED = 3; // bump together with lk_schema_version() in supabase.sql
+let schemaOld = false, noGuestCol = false;
 let sb = null, snap = null, dirty = false, pullT = null, queue = Promise.resolve();
 const msOf = (t) => (t ? new Date(t).getTime() : null), isoOf = (n) => new Date(n).toISOString();
 const GAME_COLS = { id: "id", code: "code", organiser: "organiser", status: "status", starts: "starts", duration: "duration", capacity: "capacity", gkSlots: "gk_slots", price: "price", freeCancel: "free_cancel", refund: "refund", group: "group_id", minPlayers: "min_players", recorded: "recorded", proofVerified: "proof_verified" };
@@ -380,7 +383,10 @@ async function pull() {
   const uid = S.me; if (!uid) return;
   const q = async (p) => { const { data, error } = await p; if (error) throw error; return data || []; };
   const [players, emails, groups, members, games, bookings, messages, notifs, ratings] = await Promise.all([
-    q(sb.from("lk_players").select("id,name,level,position,swish,role,ban,joined,guest")), q(sb.rpc("lk_emails")),
+    // Older databases lack newer columns: fall back instead of breaking the page.
+    q(sb.from("lk_players").select("id,name,level,position,swish,role,ban,joined" + (noGuestCol ? "" : ",guest"))).catch((e) => {
+      if (e.code !== "42703") throw e; noGuestCol = schemaOld = true; return q(sb.from("lk_players").select("id,name,level,position,swish,role,ban,joined"));
+    }), q(sb.rpc("lk_emails")),
     q(sb.from("lk_groups").select("*")), q(sb.from("lk_group_members").select("*")), q(sb.from("lk_games").select("*")),
     q(sb.from("lk_bookings").select("*").order("at")), q(sb.from("lk_messages").select("*").order("at", { ascending: false }).limit(1000)),
     q(sb.from("lk_notifs").select("*").eq("user_id", uid).order("at", { ascending: false }).limit(100)), q(sb.from("lk_ratings").select("*")),
@@ -439,6 +445,8 @@ async function startSession(session) {
     if (e2) throw e2; fresh = true;
   }
   S.me = u.id;
+  const ver = await sb.rpc("lk_schema_version");
+  if (ver.error || ver.data < SCHEMA_WANTED) schemaOld = true;
   await pull();
   if (me()?.guest && !u.is_anonymous) { await sb.from("lk_players").update({ name: me().name }).eq("id", u.id); await pull(); toast("Ditt gästkonto är nu sparat med Google."); }
   S.loading = false;
@@ -686,6 +694,7 @@ function loginView() {
 }
 
 const guestBanner = () => (!DEMO && isGuest() ? `<div class="banner bl" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px"><span style="flex:1">Du är inloggad som gäst. Kontot finns bara i den här webbläsaren, så spara det med Google för att inte tappa dina matcher.</span><button class="btn sm" data-a="linkGoogle">Spara med Google</button></div>` : "");
+const schemaBanner = () => (!DEMO && schemaOld && isSiteAdmin() ? `<div class="banner wn" style="margin-bottom:12px">Databasen är äldre än appen, så nya funktioner kan saknas. Kör den senaste supabase.sql i Supabase SQL Editor och ladda om sidan.</div>` : "");
 function home() {
   const soon = S.games.filter((g) => !isPast(g)).sort((a, b) => new Date(a.starts) - new Date(b.starts));
   const myIds = new Set(S.bookings.filter((b) => b.user === S.me && active(b)).map((b) => b.game));
@@ -1103,7 +1112,7 @@ function render() {
   const h = location.hash.slice(1);
   if (!DEMO && (S.loading || S.offline)) {
     $("#headNav").innerHTML = ""; $("#tabs").innerHTML = "";
-    $("#app").innerHTML = S.offline ? `<section class="card"><h2>Kunde inte ansluta</h2><p class="sub">${esc(S.offline)}</p><button class="btn p" data-a="reload">Försök igen</button></section>` : `<p class="sub" style="text-align:center;margin-top:40px">Laddar…</p>`;
+    $("#app").innerHTML = S.offline ? `<section class="card"><h2>Något gick fel</h2><p class="sub">Lirakorpen kunde inte laddas just nu. Försök igen om en liten stund.</p><details><summary class="tiny">Teknisk info</summary><p class="tiny">${esc(S.offline)}</p></details><button class="btn p" data-a="reload">Försök igen</button></section>` : `<p class="sub" style="text-align:center;margin-top:40px">Laddar…</p>`;
     return;
   }
   if (!S.me && h !== "login") { if (h) ui.after = "#" + h; location.replace("#login"); return; }
@@ -1121,7 +1130,7 @@ function render() {
   else if (h.startsWith("p-")) html = profileView(h.slice(2));
   else if (h.startsWith("grp-")) { const g = S.groups.find((x) => x.code === h.slice(4)); html = g ? groupView(g) : `<p class="card">Gruppen finns inte.</p>`; }
   else if (h.startsWith("g-")) { const g = S.games.find((x) => x.code === h.slice(2)); html = g ? gameView(g) : `<p class="card">Matchen finns inte.</p>`; }
-  else html = guestBanner() + home();
+  else html = schemaBanner() + guestBanner() + home();
   const myBan = S.me && h !== "login" ? banOf(S.me) : null;
   if (myBan) html = `<div class="ad" style="margin-bottom:12px">Ditt konto är avstängt ${esc(banText(myBan))}.${myBan.reason ? ` Anledning: ${esc(myBan.reason)}.` : ""} Du kan se matcher men inte anmäla dig, chatta eller skapa matcher.</div>` + html;
   const keep = document.activeElement?.id;

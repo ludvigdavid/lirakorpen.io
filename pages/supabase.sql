@@ -456,6 +456,11 @@ grant execute on function public.lk_join(text, text, text), public.lk_leave(text
   public.lk_cancel_game(text, text), public.lk_auto_cancel(), public.lk_ban(uuid, int, text), public.lk_unban(uuid), public.lk_emails(),
   public.lk_is_admin(), public.lk_is_banned(uuid), public.lk_is_guest(), public.lk_group_admin(text), public.lk_organises(text) to authenticated;
 
+-- ---------- schema version ----------
+-- The page compares this with the version it expects and tells admins to rerun this file when it is behind.
+create or replace function public.lk_schema_version() returns int language sql immutable as $$ select 3 $$;
+grant execute on function public.lk_schema_version() to authenticated, anon;
+
 -- ---------- live updates ----------
 do $$ declare t text; begin
   foreach t in array array['lk_players','lk_groups','lk_group_members','lk_games','lk_bookings','lk_messages','lk_notifs','lk_ratings'] loop
