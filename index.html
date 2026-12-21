@@ -198,9 +198,10 @@ form.banf input{flex:1 1 180px}form.banf select{width:auto}
 <script>
 {
 // Bump on every change, together with version.json, so the update check finds it.
-const APP_VERSION = "1.8.1";
+const APP_VERSION = "1.9.0";
 const APP_BUILT = "2026-12-21";
 const CHANGELOG = [
+  ["1.9.0", "Swish-numret hämtas från arrangörens profil, och appen säger till om det saknas. En regel för avbokning: gratis till 24 timmar före, sedan pengarna tillbaka bara om någon tar platsen. Jag spelar själv heter nu Jag kommer att spela."],
   ["1.8.1", "Webbfliken heter Lirakorpen, och sista demotexterna är borttagna."],
   ["1.8.0", "Matchstorlek: arrangören anger minst och max antal spelare (max kan lämnas tomt). Matchen visar live hur lagen blir, till exempel 5 mot 5 + 1 avbytare. Planhyran delas på alla utespelare som kommer och priset låses vid gränsen för gratis avbokning. Admin nås bara via namnmenyn."],
   ["1.7.1", "Användarvillkor, länkade på inloggningssidan, längst ner i profilen och under Om."],
@@ -1043,11 +1044,11 @@ function newView(g = null) {
     <div class="grid"><label class="f">Minst antal spelare<input id="nMin" type="number" min="2" max="40" value="${g ? g.minPlayers || 2 : 10}" required><span class="tiny">Matchen blir av när så många anmält sig</span></label><label class="f">Max antal spelare<input id="nCap" type="number" min="2" max="40" value="${g && !g.noMax ? g.capacity : ""}" placeholder="Inget max"><span class="tiny">Tomt = inget max (upp till 40)</span></label><label class="f">Varav målvaktsplatser<input id="nGk" type="number" min="0" max="4" value="${g ? g.gkSlots || 0 : 0}" ${g && !DEMO ? "disabled title=\"Kan inte ändras efter att matchen skapats\"" : ""}></label></div>
     <label class="f">Planhyra totalt (kr)<input id="nCost" type="number" min="0" max="20000" value="${v("pitchCost", 1200)}"></label>
     <p class="tiny" id="nPriceInfo" style="margin:-4px 0 0">${priceInfo(+(g ? g.pitchCost : 1200) || 0, g ? g.minPlayers || 2 : 10, g && !g.noMax ? g.capacity : 0, g ? g.gkSlots || 0 : 0)}</p>
-    <div class="grid"><label class="f">Ditt Swish-nummer<input id="nSwish" inputmode="tel" value="${g ? v("swish", "") : esc(me().swish)}" placeholder="070 123 45 67"></label><label class="f">Gratis avbokning till (timmar före)<input id="nFree" type="number" min="0" max="168" value="${v("freeCancel", 24)}"></label></div>
-    <label class="f">Återbetalning<select id="nRefund">${[["replaced", "Tillbaka om någon tar platsen"], ["full", "Alltid tillbaka vid avbokning i tid"], ["none", "Ingen återbetalning vid sen avbokning"]].map(([k, l]) => `<option value="${k}" ${(g ? g.refund : "replaced") === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+    ${(() => { const sw = (g ? player(g.organiser) : me())?.swish; return sw ? `<p class="tiny" style="margin:0">Spelarna betalar med Swish till ${esc(phoneFmt(sw))} från ${g && g.organiser !== S.me ? "arrangörens" : "din"} profil. <a href="#p-${g ? g.organiser : S.me}">Ändra</a></p>` : `<div class="banner wn" id="nNoSwish">${g && g.organiser !== S.me ? "Arrangören" : "Du"} har inget Swish-nummer i profilen. <a href="#p-${g ? g.organiser : S.me}">Lägg till det i profilen</a> innan du skapar en match som kostar pengar.</div>`; })()}
+    <p class="tiny" style="margin:0">Avbokning: gratis fram till 24 timmar före avspark, då får man pengarna tillbaka. Avbokar man senare får man tillbaka pengarna bara om någon annan tar platsen.</p>
     ${!g && adminGroups.length ? `<label class="f">Grupp<select id="nGroup"><option value="">Ingen grupp</option>${adminGroups.map((g) => `<option value="${g.id}" ${ui.newGroup === g.id ? "selected" : ""}>${esc(g.name)}</option>`).join("")}</select></label>` : ""}
     <label class="f">Info till spelarna (valfritt)<textarea id="nNotes" rows="3" maxlength="2000" placeholder="Ta med ljus och mörk tröja.">${v("notes", "")}</textarea></label>
-    ${g ? "" : `<label class="check"><input type="checkbox" id="nJoin" checked>Jag spelar själv</label>`}
+    ${g ? "" : `<label class="check"><input type="checkbox" id="nJoin" checked>Jag kommer att spela</label>`}
     <button class="btn p big">${g ? "Spara ändringar" : "Skapa match"}</button></form></section>`;
 }
 
@@ -1479,6 +1480,8 @@ $("#app").addEventListener("submit", async (e) => {
     const p = me(), sw = $("#pSwish").value.replace(/\D/g, "");
     if (sw && !/^07\d{8}$/.test(sw)) return toast("Ange ett giltigt Swish-nummer, t.ex. 070 123 45 67.");
     Object.assign(p, { name: $("#pName").value.trim() || p.name, level: +$("#pLevel").value || null, position: $("#pPos").value, swish: sw });
+    // Games you organise that haven't been played yet use the new number.
+    S.games.filter((g) => g.organiser === p.id && !isPast(g) && g.status === "open" && g.swish !== sw).forEach((g) => (g.swish = sw));
     save(); render(); return toast("Sparat!");
   }
   if (f === "newGroup") {
@@ -1490,15 +1493,14 @@ $("#app").addEventListener("submit", async (e) => {
     const [y, m, d] = $("#nDate").value.split("-").map(Number), [hh, mm] = $("#nTime").value.split(":").map(Number);
     const starts = localToIso(y, m, d, hh, mm);
     if (new Date(starts) < new Date()) return toast("Avspark måste vara i framtiden.");
-    const sw = $("#nSwish").value.replace(/\D/g, "");
-    if (sw && !/^07\d{8}$/.test(sw)) return toast("Ange ett giltigt Swish-nummer, t.ex. 070 123 45 67.");
-    const sz = sizeFromForm(eg.gkSlots || 0), cap = sz.capacity;
+    const sz = sizeFromForm(eg.gkSlots || 0), cap = sz.capacity, sw = player(eg.organiser)?.swish || eg.swish || "";
+    if (sz.pitchCost && !sw) return toast("Lägg till ett Swish-nummer i profilen först.");
     const moved = starts !== new Date(eg.starts).toISOString() || $("#nVenue").value.trim() !== eg.venue;
     return act(async () => {
       delete eg.format;
       Object.assign(eg, { title: $("#nTitle").value.trim(), venue: $("#nVenue").value.trim(), address: $("#nAddr").value.trim(), starts, duration: +$("#nDur").value || 60,
         surface: $("#nSurface").value, level: $("#nLevel").value, minPlayers: sz.minPlayers, noMax: sz.noMax, split: true,
-        pitchCost: sz.pitchCost, price: sz.price, swish: sw, freeCancel: +$("#nFree").value || 0, refund: $("#nRefund").value,
+        pitchCost: sz.pitchCost, price: sz.price, swish: sw, freeCancel: 24, refund: "replaced",
         notes: $("#nNotes").value.trim(), visibility: $("#nPublic").checked ? "public" : "unlisted" });
       if (DEMO) eg.gkSlots = Math.min(+$("#nGk").value || 0, cap - 1);
       if (moved) bookingsOf(eg.id).filter((b) => active(b) && !b.guest && b.user !== S.me).forEach((b) => notify(b.user, `Ändrat: ${eg.title} är nu ${kickoff(eg.starts)}, ${eg.venue}`, "#g-" + eg.code));
@@ -1511,9 +1513,9 @@ $("#app").addEventListener("submit", async (e) => {
     const [y, m, d] = $("#nDate").value.split("-").map(Number), [hh, mm] = $("#nTime").value.split(":").map(Number);
     const first = localToIso(y, m, d, hh, mm);
     if (new Date(first) < new Date()) return toast("Avspark måste vara i framtiden.");
-    const sw = $("#nSwish").value.replace(/\D/g, "");
-    if (sw && !/^07\d{8}$/.test(sw)) return toast("Ange ett giltigt Swish-nummer, t.ex. 070 123 45 67.");
+    const sw = me().swish || "";
     const gk = Math.max(0, Math.min(4, +$("#nGk").value || 0)), sz = sizeFromForm(gk), cap = sz.capacity;
+    if (sz.pitchCost && !sw) { $("#nNoSwish")?.scrollIntoView({ behavior: "smooth", block: "center" }); return toast("Lägg till ditt Swish-nummer i profilen först, så vet spelarna vart de ska betala."); }
     if (gk >= sz.minPlayers) return toast("Det behövs fler spelare än målvaktsplatser.");
     const repeat = $("#nRepeat").checked, series = repeat ? uid() : null;
     let firstGame;
@@ -1521,12 +1523,11 @@ $("#app").addEventListener("submit", async (e) => {
       const ng = { id: uid(), code: uid().slice(0, 6), status: "open", organiser: S.me, title: $("#nTitle").value.trim(), venue: $("#nVenue").value.trim(), address: $("#nAddr").value.trim(),
         starts: new Date(new Date(first).getTime() + w * 7 * D).toISOString(), duration: +$("#nDur").value || 60, surface: $("#nSurface").value, level: $("#nLevel").value,
         capacity: cap, gkSlots: Math.min(gk, cap - 1), minPlayers: sz.minPlayers, noMax: sz.noMax, split: true, pitchCost: sz.pitchCost, price: sz.price, swish: sw,
-        freeCancel: +$("#nFree").value || 0, refund: $("#nRefund").value, group: $("#nGroup")?.value || null, notes: $("#nNotes").value.trim(), visibility: $("#nPublic").checked ? "public" : "unlisted", teams: null, result: null, recorded: false, series };
+        freeCancel: 24, refund: "replaced", group: $("#nGroup")?.value || null, notes: $("#nNotes").value.trim(), visibility: $("#nPublic").checked ? "public" : "unlisted", teams: null, result: null, recorded: false, series };
       S.games.push(ng); firstGame ||= ng;
       if ($("#nJoin").checked) S.bookings.push({ id: uid(), game: ng.id, user: S.me, guest: null, role: "field", status: "confirmed", pay: "waived", owes: false, attended: null, goals: 0, assists: 0, at: Date.now() });
       if (ng.group) group(ng.group).members.forEach((x) => x.user !== S.me && notify(x.user, `Ny match i ${group(ng.group).name}: ${ng.title} ${kickoff(ng.starts)}`, "#g-" + ng.code));
     }
-    if (sw) me().swish = sw;
     ui.newGroup = null; save(); go("#g-" + firstGame.code); toast(repeat ? "Fyra matcher skapade, en per vecka" : "Matchen är skapad. Dela länken!");
   }
 });
