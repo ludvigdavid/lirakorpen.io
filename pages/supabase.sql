@@ -792,9 +792,80 @@ $$;
 revoke execute on function public.lk_public() from public;
 grant execute on function public.lk_public() to anon, authenticated;
 
+-- ---------- spam protection ----------
+-- Limits on how fast one person can post, create and sign up. Site admins are exempt.
+alter table public.lk_notifs add column if not exists by_user uuid default auth.uid();
+create index if not exists lk_notifs_by on public.lk_notifs (by_user, at desc);
+create index if not exists lk_messages_user_at on public.lk_messages (user_id, at desc);
+
+create or replace function public.lk_rate_limit() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); n int;
+begin
+  if me is null or lk_is_admin() then return new; end if;
+  if tg_table_name = 'lk_messages' then
+    select count(*) into n from lk_messages where user_id = me and at > now() - interval '1 minute';
+    if n >= 8 then raise exception 'Du skickar för många meddelanden. Vänta en minut och försök igen.'; end if;
+    select count(*) into n from lk_messages where user_id = me and at > now() - interval '1 hour';
+    if n >= 120 then raise exception 'Du har skickat väldigt många meddelanden. Vänta en stund och försök igen.'; end if;
+  elsif tg_table_name = 'lk_games' then
+    select count(*) into n from lk_games where organiser = me and created_at > now() - interval '1 day';
+    if n >= 12 then raise exception 'Du har skapat många matcher i dag. Försök igen i morgon.'; end if;
+  elsif tg_table_name = 'lk_groups' then
+    select count(*) into n from lk_groups where created_by = me and created_at > now() - interval '1 day';
+    if n >= 3 then raise exception 'Du kan skapa högst tre grupper per dag.'; end if;
+  elsif tg_table_name = 'lk_polls' then
+    select count(*) into n from lk_polls where created_by = me and at > now() - interval '1 day';
+    if n >= 10 then raise exception 'Du har startat många omröstningar i dag. Försök igen i morgon.'; end if;
+  elsif tg_table_name = 'lk_reports' then
+    select count(*) into n from lk_reports where reporter = me and at > now() - interval '1 day';
+    if n >= 10 then raise exception 'Du har skickat många meddelanden till admin i dag. Försök igen i morgon.'; end if;
+  elsif tg_table_name = 'lk_bookings' then
+    if new.user_id = me then
+      select count(*) into n from lk_bookings where user_id = me and at > now() - interval '1 hour';
+      if n >= 30 then raise exception 'Du har anmält dig väldigt många gånger den senaste timmen. Vänta en stund.'; end if;
+    end if;
+  elsif tg_table_name = 'lk_notifs' then
+    -- Notifications written by the app itself (inside database functions) are not limited.
+    if current_user = 'authenticated' then
+      select count(*) into n from lk_notifs where by_user = me and at > now() - interval '10 minutes';
+      if n >= 150 then raise exception 'För många aviseringar på kort tid. Vänta en stund.'; end if;
+    end if;
+  end if;
+  return new;
+end $$;
+do $$ declare t text; begin
+  foreach t in array array['lk_messages','lk_games','lk_groups','lk_polls','lk_reports','lk_bookings','lk_notifs'] loop
+    execute format('drop trigger if exists lk_rate on public.%I', t);
+    execute format('create trigger lk_rate before insert on public.%I for each row execute function public.lk_rate_limit()', t);
+  end loop;
+end $$;
+
+-- Who a player may send a notification to: themselves, site admins, and people they share a game or a group with.
+create or replace function public.lk_can_notify(to_user uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select to_user = auth.uid() or lk_is_admin()
+    or exists (select 1 from lk_players where id = to_user and role = 'admin')
+    or exists (select 1 from lk_games g where
+         (g.organiser = auth.uid() or exists (select 1 from lk_bookings b where b.game_id = g.id and b.user_id = auth.uid()))
+         and (g.organiser = to_user or exists (select 1 from lk_bookings b where b.game_id = g.id and b.user_id = to_user)))
+    or exists (select 1 from lk_group_members a join lk_group_members b on a.group_id = b.group_id where a.user_id = auth.uid() and b.user_id = to_user)
+$$;
+drop policy if exists lk_notifs_insert on public.lk_notifs;
+create policy lk_notifs_insert on public.lk_notifs for insert to authenticated with check (
+  by_user = auth.uid() and (user_id = auth.uid() or (not public.lk_is_banned() and public.lk_can_notify(user_id))));
+
+-- Chat messages only from people in the game (organiser or signed up) or members of the group.
+drop policy if exists lk_messages_insert on public.lk_messages;
+create policy lk_messages_insert on public.lk_messages for insert to authenticated with check (
+  user_id = auth.uid() and not public.lk_is_banned() and (not pin or public.lk_organises(game_id) or public.lk_is_admin())
+  and (public.lk_is_admin()
+    or (game_id is not null and (public.lk_organises(game_id) or exists (select 1 from public.lk_bookings b where b.game_id = lk_messages.game_id and b.user_id = auth.uid() and b.status in ('confirmed', 'waitlisted', 'declined'))))
+    or (group_id is not null and public.lk_in_group(group_id))));
+
 -- ---------- schema version ----------
 -- The page compares this with the version it expects and tells admins to rerun this file when it is behind.
-create or replace function public.lk_schema_version() returns int language sql immutable as $$ select 16 $$;
+create or replace function public.lk_schema_version() returns int language sql immutable as $$ select 17 $$;
 grant execute on function public.lk_schema_version() to authenticated, anon;
 
 -- ---------- live updates ----------
