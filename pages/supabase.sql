@@ -748,8 +748,8 @@ create or replace function public.lk_delete_user(p_user uuid) returns void
 language plpgsql security definer set search_path = public, auth as $$
 declare p lk_players; gr record; heir uuid; b record;
 begin
-  if not lk_is_admin() then raise exception 'Bara administratörer kan ta bort användare.'; end if;
-  if p_user = auth.uid() then raise exception 'Du kan inte ta bort dig själv.'; end if;
+  -- A site admin removes someone else, or a player deletes their own account (Settings > Konto).
+  if p_user is distinct from auth.uid() and not lk_is_admin() then raise exception 'Bara administratörer kan ta bort användare.'; end if;
   select * into p from lk_players where id = p_user;
   if not found then raise exception 'Spelaren finns inte.'; end if;
   if p.role = 'admin' then raise exception 'Administratörer kan inte tas bort.'; end if;
@@ -765,7 +765,7 @@ begin
       where g.organiser = p_user and g.status = 'open' and g.starts > now() and bk.user_id <> p_user and bk.status in ('confirmed', 'waitlisted') loop
     perform lk_notify(b.user_id, b.title || ' är inställd: arrangören finns inte längre', '#');
   end loop;
-  insert into lk_audit (text) values ('Tog bort användaren ' || p.name || coalesce(' (' || p.email || ')', ''));
+  insert into lk_audit (text) values (case when p_user = auth.uid() then 'Raderade sitt eget konto: ' else 'Tog bort användaren ' end || p.name || coalesce(' (' || p.email || ')', ''));
   delete from auth.users where id = p_user;
   delete from lk_players where id = p_user;
 end $$;
@@ -774,7 +774,7 @@ grant execute on function public.lk_delete_user(uuid) to authenticated;
 
 -- ---------- schema version ----------
 -- The page compares this with the version it expects and tells admins to rerun this file when it is behind.
-create or replace function public.lk_schema_version() returns int language sql immutable as $$ select 14 $$;
+create or replace function public.lk_schema_version() returns int language sql immutable as $$ select 15 $$;
 grant execute on function public.lk_schema_version() to authenticated, anon;
 
 -- ---------- live updates ----------
