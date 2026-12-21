@@ -250,9 +250,10 @@ form.banf input{flex:1 1 180px}form.banf select{width:auto}
 {
 // Bump on every change, together with version.json, so the update check finds it.
 const PUSH_ON = false; // pushnotiser pausade tills vidare
-const APP_VERSION = "1.25.1";
+const APP_VERSION = "1.25.2";
 const APP_BUILT = "2026-12-21";
 const CHANGELOG = [
+  ["1.25.2", "Sektionen Arrangör är borttagen från Inställningar. Swish-numret ändrar du i din profil."],
   ["1.25.1", "Integritetspolicy och användarvillkor ligger under varandra i Inställningar. Den lila betalägesraden syns inte längre när betaläget är av."],
   ["1.25.0", "Knappen Anmäl mig som målvakt är borttagen. Mockmatcher och mockgrupper fungerar på riktigt för admin (anmälan, avbokning, chatt, omröstningar, gå med), sparat bara på enheten och går att återställa. Nytt betaläge: använd appen som en vanlig spelare med påhittad profil."],
   ["1.24.0", "Mockdata för admin: under Inställningar > Admin kan du slå på påhittade matcher, grupper och spelare med en Mock-tagg. Bara du ser dem och inget sparas i databasen."],
@@ -1624,9 +1625,6 @@ function settingsView() {
     ${DEMO ? sw("push", "Push-notiser", "På telefonen, även när appen är stängd") + sw("email", "E-post", "") : (PUSH_ON ? pushRow() : "")}
     ${sw("remind24", "Påminnelse 24 timmar innan", "")}${sw("remind2", "Påminnelse 2 timmar innan", "")}
     ${sw("waitlist", "När jag flyttas upp från väntelistan", "")}${sw("chat", "Nya chattmeddelanden", "Kan bli många i stora grupper")}</details>
-  <details class="card sx" data-sx="Arrangör"${sxOpen("Arrangör")}><summary><h2>Arrangör</h2>${ic("down", 18)}</summary>
-    <div class="set"><span style="flex:1"><b style="font-weight:600">Swish-nummer</b><span class="tiny">${p.swish ? esc(phoneFmt(p.swish)) : "Inte angivet"}</span></span><a class="btn sm" href="#p-${p.id}">Ändra</a></div>
-    ${sw("autoBalance", "Dela upp lag automatiskt", "Två timmar innan avspark")}</details>
   ${!DEMO && isSiteAdmin() ? `<details class="card sx" data-sx="Admin"${sxOpen("Admin")}><summary><h2>Admin</h2>${ic("down", 18)}</summary>
     ${sw("mock", "Visa mockdata", "Påhittade matcher, grupper och spelare med Mock-märkning. Bara du ser dem. Allt du gör med dem sparas bara på den här enheten.")}
     <div class="set"><span style="flex:1"><b style="font-weight:600">Betaläge</b><span class="tiny">Använd appen som en vanlig spelare, Bosse Bollström, utan adminrättigheter. Inget riktigt ändras.</span></span><button class="btn sm p" data-a="startBeta">Starta</button></div>
