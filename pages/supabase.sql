@@ -52,6 +52,9 @@ create table if not exists public.lk_games (
   created_at timestamptz not null default now()
 );
 
+-- Added in 1.1: an admin's check of the organiser's booking confirmation.
+alter table public.lk_games add column if not exists proof_verified boolean not null default false;
+
 create table if not exists public.lk_bookings (
   id text primary key default substr(md5(random()::text || clock_timestamp()::text), 1, 10),
   game_id text not null references public.lk_games (id) on delete cascade,
@@ -178,6 +181,9 @@ begin
     or new.gk_slots is distinct from old.gk_slots or new.organiser is distinct from old.organiser) then
     raise exception 'Använd knapparna för platser och inställning.';
   end if;
+  if new.proof_verified and not old.proof_verified and not public.lk_is_admin() then
+    raise exception 'Bara administratörer kan verifiera bokningsbekräftelser.';
+  end if;
   return new;
 end $$;
 drop trigger if exists lk_games_guard on public.lk_games;
@@ -242,7 +248,7 @@ create policy lk_bookings_update on public.lk_bookings for update to authenticat
 
 create policy lk_messages_read on public.lk_messages for select to authenticated using (true);
 create policy lk_messages_insert on public.lk_messages for insert to authenticated with check (
-  user_id = auth.uid() and not public.lk_is_banned() and (not pin or public.lk_organises(game_id)));
+  user_id = auth.uid() and not public.lk_is_banned() and (not pin or public.lk_organises(game_id) or public.lk_is_admin()));
 create policy lk_messages_delete on public.lk_messages for delete to authenticated using (user_id = auth.uid() or public.lk_is_admin());
 
 create policy lk_notifs_read on public.lk_notifs for select to authenticated using (user_id = auth.uid());
@@ -447,3 +453,19 @@ do $$ declare t text; begin
     end if;
   end loop;
 end $$;
+
+-- ---------- booking confirmations (files) ----------
+-- Private bucket: signed-in players can view, only the game's organiser (or an admin) can upload.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('lirakorpen', 'lirakorpen', false, 5242880, array['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/gif', 'application/pdf'])
+on conflict (id) do update set public = false, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists lk_proof_read on storage.objects;
+drop policy if exists lk_proof_insert on storage.objects;
+drop policy if exists lk_proof_delete on storage.objects;
+create policy lk_proof_read on storage.objects for select to authenticated using (bucket_id = 'lirakorpen');
+create policy lk_proof_insert on storage.objects for insert to authenticated with check (
+  bucket_id = 'lirakorpen' and (storage.foldername(name))[1] = 'proofs'
+  and (public.lk_organises((storage.foldername(name))[2]) or public.lk_is_admin()));
+create policy lk_proof_delete on storage.objects for delete to authenticated using (
+  bucket_id = 'lirakorpen' and (owner = auth.uid() or public.lk_is_admin()));
