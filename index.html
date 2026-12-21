@@ -4,49 +4,64 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lirakorpen demo</title>
-<meta name="claude:search" content="Klickbar demo av en bokningsapp för amatörfotboll. Du skapar matcher, anmäler dig, hamnar på väntelista, betalar med Swish och chattar, och kan byta mellan låtsasspelare för att se både spelarens och arrangörens vy. Grön, mobilvänlig design som en riktig app.">
+<meta name="claude:search" content="Klickbar demo av en bokningsapp för amatörfotboll. Du loggar in, skapar matcher, anmäler dig, hamnar på väntelista, betalar med Swish, chattar, går med i grupper, delar upp lag efter nivå och ser statistik. Du kan byta mellan låtsasspelare för att se både spelarens och arrangörens vy.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;
---bg:light-dark(#f4f6f2,#0c1410);--card:light-dark(#fff,#15201a);--ink:light-dark(#16211b,#e8efe9);--mute:light-dark(#5d6b62,#9db0a3);
---line:light-dark(#e3e8e3,#24332a);--soft:light-dark(#eef7f1,#183024);--g:#1b8452;--g2:#146442;--g3:#0f3d29;--warn:light-dark(#a1500a,#f0a868);--warnbg:light-dark(#fff4e5,#3a2a14);--red:light-dark(#b42318,#ff8a80);--redbg:light-dark(#fdecea,#3a1916)}
+--bg:light-dark(#f4f6f2,#0c1410);--card:light-dark(#fff,#15201a);--ink:light-dark(#16211b,#e8efe9);--mute:light-dark(#5d6b62,#a3b5a9);
+--line:light-dark(#e3e8e3,#26362c);--soft:light-dark(#eef7f1,#1a2f23);--g:#1b8452;--g2:light-dark(#146442,#8fe0b4);--g3:#0f3d29;
+--warn:light-dark(#9a4a06,#f3b071);--warnbg:light-dark(#fff4e5,#3a2a14);--red:light-dark(#b42318,#ff9a90);--redbg:light-dark(#fdecea,#3a1916);
+--blue:light-dark(#1e4fae,#9cc0ff);--bluebg:light-dark(#e8f0ff,#172540)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
 button,input,select,textarea{font:inherit;color:inherit}
 a{color:inherit}
-header{background:var(--g3);color:#fff}
-.bar{max-width:760px;margin:auto;display:flex;align-items:center;gap:10px;padding:12px 16px;flex-wrap:wrap}
-.brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:20px;text-decoration:none;letter-spacing:-.01em}
-.brand svg{width:30px;height:30px}
-.bar nav{margin-left:auto;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
-.nav{background:none;border:0;color:#d9f2e3;padding:9px 12px;border-radius:10px;cursor:pointer;font-weight:600;font-size:15px;min-height:44px}
-.nav:hover{background:#ffffff1a}
-.who{display:flex;align-items:center;gap:6px;background:#ffffff14;border-radius:12px;padding:4px 4px 4px 10px;font-size:13px;color:#cfe9da}
-.who select{background:#fff;color:#10261a;border:0;border-radius:9px;padding:8px 6px;font-size:16px;font-weight:600;min-height:40px}
-.demo{background:var(--soft);color:var(--mute);font-size:13px;text-align:center;padding:7px 12px}
-main{max-width:760px;margin:auto;padding:18px 16px 60px;display:flex;flex-direction:column;gap:14px}
+header{background:var(--g3);color:#fff;position:sticky;top:0;z-index:5}
+.bar{max-width:820px;margin:auto;display:flex;align-items:center;gap:6px;padding:8px 12px}
+.brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:20px;text-decoration:none;letter-spacing:-.01em;margin-right:auto}
+.brand svg{width:30px;height:30px;flex:none}
+.nav{background:none;border:0;color:#d9f2e3;padding:8px 11px;border-radius:10px;cursor:pointer;font-weight:600;font-size:15px;min-height:44px;text-decoration:none;display:inline-flex;align-items:center}
+.nav:hover,.nav.on{background:#ffffff1f;color:#fff}
+.bell{position:relative;font-size:19px}
+.bell b{position:absolute;top:5px;right:3px;background:#ef4444;color:#fff;font-size:11px;border-radius:99px;padding:0 5px;line-height:17px}
+.acct{position:relative}
+.acct>button{display:flex;align-items:center;gap:8px;background:#ffffff14;border:0;color:#fff;border-radius:99px;padding:4px 12px 4px 4px;cursor:pointer;font-weight:700;min-height:44px}
+.menu{position:absolute;right:0;top:50px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 30px #0003;min-width:240px;padding:6px;display:none;max-height:75vh;overflow-y:auto}
+.menu.open{display:block}
+.menu button,.menu a{display:flex;width:100%;gap:10px;align-items:center;text-align:left;background:none;border:0;padding:9px 10px;border-radius:9px;cursor:pointer;text-decoration:none;font-size:15px}
+.menu button:hover,.menu a:hover{background:var(--soft)}
+.menu hr{border:0;border-top:1px solid var(--line);margin:6px 0}
+.menu .lbl{font-size:12px;color:var(--mute);padding:6px 10px 2px}
+.tabs{display:none}
+@media(max-width:640px){.bar .nav.t{display:none}.tabs{display:flex;position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--line);z-index:5;padding-bottom:env(safe-area-inset-bottom)}
+.tabs a{flex:1;text-align:center;padding:9px 0 10px;font-size:12px;font-weight:700;color:var(--mute);text-decoration:none}.tabs a.on{color:var(--g2)}.tabs a span{display:block;font-size:19px;line-height:1.2}
+main{padding-bottom:90px!important}.acct>button span{display:none}.acct>button{padding:4px}}
+.demo{background:var(--soft);color:var(--mute);font-size:13px;text-align:center;padding:6px 12px}
+.demo button{background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;padding:0 3px}
+main{max-width:820px;margin:auto;padding:18px 14px 60px;display:flex;flex-direction:column;gap:14px}
 .card{background:var(--card);border-radius:18px;padding:18px;box-shadow:0 1px 2px #0000000f;border:1px solid var(--line)}
 h1{font-size:30px;line-height:1.08;margin:0;letter-spacing:-.02em}
 h2{font-size:18px;margin:0 0 10px}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:12px;padding:11px 16px;font-weight:700;font-size:15px;cursor:pointer;min-height:44px;text-decoration:none}
-.btn:focus-visible,.nav:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #48b77f;outline-offset:2px}
-.p{background:var(--g);color:#fff}.p:hover{background:var(--g2)}
-.s{background:var(--card);border:1px solid var(--line)}.s:hover{background:var(--soft)}
-.d{background:var(--card);color:var(--red);border:1px solid light-dark(#f3c4bf,#5a2a25)}
-.dd{background:#c62828;color:#fff}
-.sw{background:#1f1f1f;color:#fff}
-.w{width:100%}.big{font-size:17px;padding:14px}
+h3{font-size:15px;margin:14px 0 4px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:12px;padding:10px 16px;font-weight:700;font-size:15px;cursor:pointer;min-height:44px;text-decoration:none;background:var(--card);border:1px solid var(--line)}
+.btn:hover{background:var(--soft)}
 .btn[disabled]{opacity:.5;cursor:not-allowed}
-.hero{background:linear-gradient(140deg,#1b8452,#0f3d29);color:#fff;border-radius:22px;padding:26px 22px;position:relative;overflow:hidden}
+:focus-visible{outline:3px solid #48b77f;outline-offset:2px}
+.p{background:var(--g);color:#fff;border-color:var(--g)}.p:hover{background:#146442}
+.d{color:var(--red);border-color:light-dark(#f3c4bf,#5a2a25)}
+.dd{background:#c62828;color:#fff;border-color:#c62828}.dd:hover{background:#a51f1f}
+.sw{background:#1f1f1f;color:#fff;border-color:#1f1f1f}.sw:hover{background:#000}
+.sm{min-height:36px;padding:6px 11px;font-size:13px;border-radius:10px}
+.w{width:100%}.big{font-size:17px;padding:13px}
+.hero{background:linear-gradient(140deg,#1b8452,#0f3d29);color:#fff;border-radius:22px;padding:24px 22px;position:relative;overflow:hidden}
 .hero p{color:#cdeedb;max-width:30em;margin:8px 0 16px}
-.hero svg.pitch{position:absolute;right:-30px;bottom:-30px;width:260px;opacity:.18}
+.hero svg.pitch{position:absolute;right:-30px;bottom:-30px;width:260px;opacity:.16}
 .list{display:flex;flex-direction:column;gap:10px}
-.gc{display:flex;gap:14px;align-items:center;text-decoration:none;cursor:pointer}
+.gc{display:flex;gap:14px;align-items:center;text-decoration:none}
+.gc:hover{border-color:#48b77f}
 .date{width:58px;flex:none;text-align:center;background:var(--soft);border-radius:14px;padding:7px 0;color:var(--g2)}
-:root[data-theme=dark] .date{color:#8fe0b4}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .date{color:#8fe0b4}}
 .date b{display:block;font-size:22px;line-height:1.1}
 .date span{font-size:12px;font-weight:700;text-transform:capitalize}
 .gc .mid{flex:1}
@@ -54,202 +69,364 @@ h2{font-size:18px;margin:0 0 10px}
 .sub{color:var(--mute);font-size:14px}
 .tiny{color:var(--mute);font-size:13px}
 .right{text-align:right;font-weight:700;font-size:14px;flex:none}
-.ok{color:var(--g)}:root[data-theme=dark] .ok{color:#6fd39f}
-.wn{color:var(--warn)}.rd{color:var(--red)}
-.chip{display:inline-block;font-size:12px;font-weight:700;padding:2px 9px;border-radius:99px;background:var(--soft);color:var(--g2);border:1px solid light-dark(#bfe6cf,#2c5a40);vertical-align:middle}
+.ok{color:var(--g2)}.wn{color:var(--warn)}.rd{color:var(--red)}
+.chip{display:inline-block;font-size:12px;font-weight:700;padding:2px 9px;border-radius:99px;background:var(--soft);color:var(--g2);border:1px solid light-dark(#bfe6cf,#2f6247);vertical-align:middle;white-space:nowrap}
 .chip.wn{background:var(--warnbg);color:var(--warn);border-color:light-dark(#f5d3a8,#6a4a22)}
+.chip.bl{background:var(--bluebg);color:var(--blue);border-color:light-dark(#c6d7fb,#2c4370)}
+.chip.rd{background:var(--redbg);color:var(--red);border-color:light-dark(#f3c4bf,#5a2a25)}
 .top{padding:0;overflow:hidden}
 .top .head{background:linear-gradient(140deg,#1b8452,#0f3d29);color:#fff;padding:20px}
 .top .meta{font-size:13px;color:#bfe9d1;font-weight:600}
 .top .head p{margin:4px 0 0;color:#e2f6ea}
 .top .head a{color:#fff}
-.stats{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);border-bottom:1px solid var(--line);text-align:center}
-.stats>div{padding:12px 8px}.stats>div+div{border-left:1px solid var(--line)}
-.stats b{font-size:26px;display:block;line-height:1.2}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-bottom:1px solid var(--line);text-align:center}
+.stats>div{padding:12px 6px}.stats>div+div{border-left:1px solid var(--line)}
+.stats b{font-size:24px;display:block;line-height:1.2}
 .fill{height:6px;background:var(--soft)}.fill i{display:block;height:100%;background:#25a464}
 .body{padding:14px 20px 18px;display:flex;flex-direction:column;gap:8px;font-size:15px}
+.banner{border-radius:12px;padding:10px 14px;font-size:14px;font-weight:600}
+.banner.wn{background:var(--warnbg);color:var(--warn)}.banner.bl{background:var(--bluebg);color:var(--blue)}.banner.ok{background:var(--soft)}
 .row{display:flex;gap:12px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
 .row:first-child{border-top:0}
-.num{width:18px;text-align:right;color:var(--mute);font-size:12px}
+.num{width:18px;text-align:right;color:var(--mute);font-size:12px;flex:none}
 .av{width:36px;height:36px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:13px;font-weight:800}
-.row .nm{flex:1}.row .nm div:first-child{font-weight:600}
-.pill{border:1px solid light-dark(#f2c48e,#6a4a22);background:var(--card);color:var(--warn);border-radius:99px;padding:6px 12px;font-size:13px;font-weight:700;cursor:pointer;min-height:36px}
+.av.s{width:26px;height:26px;font-size:10px}
+.av.l{width:64px;height:64px;font-size:22px}
+.row .nm{flex:1}.row .nm a{font-weight:600;text-decoration:none}.row .nm a:hover{text-decoration:underline}
+.pill{border:1px solid light-dark(#f2c48e,#6a4a22);background:var(--card);color:var(--warn);border-radius:99px;padding:6px 12px;font-size:13px;font-weight:700;cursor:pointer;min-height:36px;white-space:nowrap}
 .pill.on{background:var(--g);border-color:var(--g);color:#fff}
-.x{background:none;border:0;color:var(--mute);cursor:pointer;font-size:16px;width:36px;height:36px;border-radius:50%}
+.x{background:none;border:0;color:var(--mute);cursor:pointer;font-size:16px;width:36px;height:36px;border-radius:50%;flex:none}
 .x:hover{background:var(--redbg);color:var(--red)}
 .status{display:flex;gap:12px;align-items:center}
 .tick{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-size:20px;font-weight:800;flex:none}
 .stack{display:flex;flex-direction:column;gap:10px}
 .warnbox{background:var(--redbg);border-radius:12px;padding:12px;font-size:14px}
-.inline{display:flex;gap:8px;flex-wrap:wrap}
+.inline{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .inline input{flex:1 1 160px}
 label.f{display:flex;flex-direction:column;gap:5px;font-size:14px;font-weight:600}
-input,select,textarea{background:var(--card);border:1px solid light-dark(#cfd8d1,#2f4237);border-radius:12px;padding:10px 12px;font-size:16px;min-height:44px;width:100%}
+input,select,textarea{background:var(--card);border:1px solid light-dark(#cfd8d1,#33473b);border-radius:12px;padding:10px 12px;font-size:16px;min-height:44px;width:100%}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.kpi{text-align:center;padding:12px 6px}.kpi b{font-size:26px;display:block;line-height:1.15}
 .pay{display:flex;gap:16px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap}
 .qr{background:#fff;border-radius:12px;padding:6px;width:150px;height:150px;flex:none}
 .qr svg{width:100%;height:100%}
 .amt{font-size:34px;font-weight:800;line-height:1.1;margin:2px 0 4px}
 .msgs{display:flex;flex-direction:column;gap:8px;max-height:360px;overflow-y:auto;padding:4px 0}
-.m{max-width:85%;border-radius:16px;padding:8px 12px;font-size:15px;background:var(--soft)}
-.m.me{align-self:flex-end;background:var(--g);color:#fff;border-bottom-right-radius:5px}
-.m:not(.me){border-bottom-left-radius:5px}
+.m{max-width:85%;border-radius:16px;padding:8px 12px;font-size:15px;background:var(--soft);align-self:flex-start;border-bottom-left-radius:5px}
+.m.me{align-self:flex-end;background:var(--g);color:#fff;border-bottom-right-radius:5px;border-bottom-left-radius:16px}
+.m.pin{background:var(--bluebg);align-self:stretch;max-width:none}
 .m small{display:block;font-weight:700;font-size:12px;color:var(--g2)}
-:root[data-theme=dark] .m small{color:#8fe0b4}
 .m time{display:block;font-size:11px;opacity:.7;margin-top:2px}
 .org{border-left:5px solid #25a464}
 .prog{height:9px;background:var(--soft);border-radius:9px;overflow:hidden;margin-top:6px}.prog i{display:block;height:100%;background:#25a464}
-.due li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 12px;border-radius:10px;margin-top:6px;background:var(--warnbg);font-size:14px}
 .due{list-style:none;margin:6px 0 0;padding:0}
-.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#10261a;color:#fff;padding:11px 16px;border-radius:12px;font-weight:600;font-size:14px;box-shadow:0 6px 20px #0004;transition:opacity .2s;max-width:90vw}
-.back{background:none;border:0;color:var(--mute);font-weight:600;cursor:pointer;padding:8px 0;align-self:flex-start;min-height:44px}
+.due li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 12px;border-radius:10px;margin-top:6px;background:var(--warnbg);font-size:14px}
+.toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:#10261a;color:#fff;padding:11px 16px;border-radius:12px;font-weight:600;font-size:14px;box-shadow:0 6px 20px #0004;transition:opacity .2s;max-width:90vw;z-index:9;pointer-events:none}
+.back{background:none;border:0;color:var(--mute);font-weight:600;cursor:pointer;padding:6px 0;align-self:flex-start;min-height:40px;text-decoration:none;display:inline-flex;align-items:center}
 .radio{display:flex;gap:16px;flex-wrap:wrap;font-weight:400}
 .radio label,.check{display:flex;gap:8px;align-items:center;font-weight:500}
 .radio input,.check input{width:20px;min-height:20px;accent-color:var(--g)}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{border:1px solid var(--line);background:var(--card);border-radius:99px;padding:6px 14px;font-size:14px;font-weight:600;cursor:pointer;min-height:40px}
+.seg button.on{background:var(--g);border-color:var(--g);color:#fff}
+.set{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.set:first-of-type{border-top:0}
+.set .tiny{display:block}
+.switch{appearance:none;width:48px!important;min-height:28px!important;height:28px;border-radius:99px;background:var(--line);position:relative;cursor:pointer;flex:none;padding:0;border:0;transition:background .15s}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left .15s;box-shadow:0 1px 3px #0003}
+.switch:checked{background:var(--g)}.switch:checked::after{left:23px}
+.teams{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.team{border-radius:14px;padding:12px;border:1px solid var(--line)}
+.team.l{background:light-dark(#fafafa,#1f2a24)}.team.dk{background:light-dark(#22302a,#0a100d);color:#eef5f0;border-color:#22302a}
+.team h3{margin:0 0 6px;display:flex;justify-content:space-between}
+.team div.pl{display:flex;gap:8px;align-items:center;font-size:14px;padding:3px 0}
+.bars .b{display:grid;grid-template-columns:110px minmax(0,1fr) 50px;gap:8px;align-items:center;font-size:14px;padding:3px 0}
+.bars .t{height:10px;border-radius:9px;background:var(--soft);overflow:hidden}.bars .t i{display:block;height:100%;background:#25a464}
+.lvl{display:inline-flex;gap:2px}.lvl i{width:8px;height:8px;border-radius:2px;background:var(--line)}.lvl i.on{background:#25a464}
+.rate{display:flex;gap:4px}.rate button{width:34px;height:34px;border-radius:9px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:700}
+.rate button.on{background:var(--g);color:#fff;border-color:var(--g)}
+.score{display:flex;gap:10px;align-items:center;justify-content:center;font-size:30px;font-weight:800}
+.score input{width:70px;text-align:center;font-size:24px;font-weight:800}
+.login{max-width:420px;margin:30px auto;text-align:center}
+.gbtn{display:flex;gap:10px;align-items:center;justify-content:center;width:100%;border:1px solid light-dark(#dadce0,#3c4a41);background:var(--card);border-radius:12px;padding:12px;font-weight:700;cursor:pointer;min-height:48px}
+.gacc{display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:12px 8px;cursor:pointer}
+.gacc:hover{background:var(--soft)}
+.notif{display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--line);text-decoration:none}
+.notif:first-child{border-top:0}.notif.new b{color:var(--g2)}
+.notif .dot{width:8px;height:8px;border-radius:50%;background:#25a464;margin-top:8px;flex:none}.notif:not(.new) .dot{background:transparent}
+.filters{display:flex;gap:8px;flex-wrap:wrap}.filters select{width:auto;flex:1 1 130px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
-@media(max-width:560px){h1{font-size:26px}.who span{display:none}}
+@media(max-width:560px){h1{font-size:26px}.g3{gap:6px}.kpi b{font-size:22px}.bars .b{grid-template-columns:90px minmax(0,1fr) 46px}}
 </style>
 </head>
 <body>
 <header>
   <div class="bar">
     <a class="brand" href="#"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#25b06d"/><circle cx="16" cy="16" r="9" fill="#fff"/><path d="M16 11.2l4.3 3.1-1.6 5h-5.4l-1.6-5z" fill="#10412e"/><path d="M16 7v4.2M20.3 14.3l4.3-1.4M18.7 19.3l2.6 3.6M13.3 19.3l-2.6 3.6M11.7 14.3l-4.3-1.4" stroke="#10412e" stroke-width="1.2" fill="none"/></svg>Lirakorpen</a>
-    <nav>
-      <button class="nav" id="navNew" type="button">Ny match</button>
-      <button class="nav" id="navProfile" type="button">Profil</button>
-      <label class="who"><span>Du är</span><select id="who" aria-label="Välj vilken spelare du är"></select></label>
-    </nav>
+    <span id="headNav"></span>
   </div>
 </header>
-<div class="demo">Demo: datan sparas bara i din webbläsare. Byt spelare uppe till höger för att testa som någon annan. <button id="reset" type="button" class="back" style="min-height:0;padding:0 4px;text-decoration:underline">Börja om</button></div>
+<div class="demo">Demo: datan sparas bara i din webbläsare. Byt spelare via menyn med ditt namn. <button id="reset" type="button">Börja om</button></div>
 <main id="app"><p>Laddar…</p></main>
+<nav class="tabs" id="tabs"></nav>
 <div class="toast" id="toast" style="opacity:0" role="status" aria-live="polite"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <script>
 {
-const KEY = "lirakorpen-demo-v1";
+// Bump on every change, together with version.json, so the update check finds it.
+const APP_VERSION = "0.2.1";
+const APP_BUILT = "2026-12-21";
+const CHANGELOG = [
+  ["0.2.1", "Antal platser följer formatet: 5 mot 5 ger 10 platser, 7 mot 7 ger 14, 9 mot 9 ger 18 och 11 mot 11 ger 22. Exempelmatcherna är rättade."],
+  ["0.2.0", "Inloggning med Google, grupper med förtur och gruppchatt, lagdelning efter nivå, statistik och betyg, närvaro och resultat, målvaktsplatser, minsta antal spelare, återkommande matcher, aviseringar, kalender och inställningar."],
+  ["0.1.0", "Första demon: matcher, anmälan, väntelista, kompisar, Swish, chatt och arrangörsverktyg."],
+];
+const KEY = "lirakorpen-demo-v2";
 const TZ = "Europe/Stockholm";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const uid = () => Math.random().toString(36).slice(2, 10);
+const H = 36e5, D = 864e5;
 
 const FORMATS = { "5v5": "5 mot 5", "7v7": "7 mot 7", "9v9": "9 mot 9", "11v11": "11 mot 11" };
+// Spots = both teams on the pitch, goalkeepers included.
+const FORMAT_SPOTS = { "5v5": 10, "7v7": 14, "9v9": 18, "11v11": 22 };
 const SURFACES = { turf: "Konstgräs", grass: "Gräs", indoor: "Inomhus", gravel: "Grus" };
 const LEVELS = { beginner: "Nybörjare", casual: "Motion", mixed: "Blandad", competitive: "Seriös" };
 const POSITIONS = { any: "Var som helst", goalkeeper: "Målvakt", defender: "Försvar", midfielder: "Mittfält", forward: "Anfall" };
 const PAY = { unpaid: "Ej betald", paid: "Betald", refunded: "Återbetald", waived: "Gratis" };
-const AVC = [["#d8f3e2", "#146442"], ["#dbeafe", "#1e40af"], ["#fef3c7", "#92400e"], ["#ffe4e6", "#9f1239"], ["#ede9fe", "#5b21b6"]];
+const REFUND = {
+  full: "Ställs matchen in får alla som betalat tillbaka hela beloppet. Avbokar du i tid får du också tillbaka.",
+  replaced: "Ställs matchen in får alla tillbaka. Avbokar du sent får du bara tillbaka om någon tar din plats.",
+  none: "Ingen återbetalning vid sen avbokning. Ställs matchen in får alla tillbaka.",
+};
+const AVC = [["#d8f3e2", "#146442"], ["#dbeafe", "#1e40af"], ["#fef3c7", "#92400e"], ["#ffe4e6", "#9f1239"], ["#ede9fe", "#5b21b6"], ["#cffafe", "#155e75"]];
 
 // ---------- dates ----------
 const fmt = (o) => new Intl.DateTimeFormat("sv-SE", { timeZone: TZ, ...o });
 const kickoff = (iso) => fmt({ weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
 const time = (iso) => fmt({ hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
+const ago = (ts) => { const m = Math.round((Date.now() - ts) / 6e4); return m < 1 ? "nyss" : m < 60 ? `${m} min sedan` : m < 1440 ? `${Math.round(m / 60)} h sedan` : `${Math.round(m / 1440)} d sedan`; };
 function atLocal(daysAhead, hh, mm) {
-  const d = new Date(Date.now() + daysAhead * 864e5);
-  const [y, m, day] = fmt({ year: "numeric", month: "2-digit", day: "2-digit" }).format(d).split("-").map(Number);
-  return localToIso(y, m, day, hh, mm);
+  const [y, m, d] = fmt({ year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(Date.now() + daysAhead * D)).split("-").map(Number);
+  return localToIso(y, m, d, hh, mm);
 }
 function localToIso(y, m, d, hh, mm) {
   let ts = Date.UTC(y, m - 1, d, hh, mm);
   for (let i = 0; i < 2; i++) {
     const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: TZ, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).formatToParts(new Date(ts)).map((x) => [x.type, +x.value]));
-    const off = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute) - Math.floor(ts / 6e4) * 6e4;
-    ts = Date.UTC(y, m - 1, d, hh, mm) - off;
+    ts = Date.UTC(y, m - 1, d, hh, mm) - (Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute) - Math.floor(ts / 6e4) * 6e4);
   }
   return new Date(ts).toISOString();
 }
 
-// ---------- state ----------
+// ---------- seed ----------
 function seed() {
-  const P = (name, level, position, swish = "") => ({ id: uid(), name, level, position, swish });
+  const P = (name, email, level, position, swish = "") => ({ id: uid(), name, email, level, position, swish, ratings: [] });
   const players = [
-    P("Ludvig", 3, "midfielder", "0701234567"), P("Anna Svensson", 4, "forward"), P("Erik Lind", 2, "defender"),
-    P("Sara Ahmed", 3, "goalkeeper"), P("Johan Berg", 5, "midfielder"), P("Maja Holm", 2, "any"),
-    P("Oskar Nilsson", 3, "forward"), P("Leo Karlsson", 4, "defender"),
+    P("Ludvig", "ludvig@gmail.com", 3, "midfielder", "0701234567"), P("Anna Svensson", "anna.s@gmail.com", 4, "forward", "0739876543"),
+    P("Erik Lind", "eriklind@gmail.com", 2, "defender"), P("Sara Ahmed", "sara.ahmed@gmail.com", 3, "goalkeeper"),
+    P("Johan Berg", "johanb@gmail.com", 5, "midfielder", "0761112233"), P("Maja Holm", "maja.holm@gmail.com", 2, "any"),
+    P("Oskar Nilsson", "oskarn@gmail.com", 3, "forward"), P("Leo Karlsson", "leo.k@gmail.com", 4, "defender"),
+    P("Ida Ström", "ida.strom@gmail.com", 3, "midfielder"), P("Ali Haddad", "ali.h@gmail.com", 4, "forward", "0700000000"),
+    P("Nils Ek", "nils.ek@gmail.com", 1, "any"), P("Fredrik Sjö", "fsjo@gmail.com", 3, "goalkeeper"),
   ];
-  const [lu, an, er, sa, jo, ma, os, le] = players.map((p) => p.id);
-  const G = (o) => ({ id: uid(), code: uid().slice(0, 6), status: "open", duration: 60, format: "7v7", surface: "turf", level: "mixed", freeCancel: 24, visibility: "public", notes: "", address: "", ...o });
-  const g1 = G({ organiser: lu, title: "Tisdagsfotboll 7 mot 7", venue: "Heden konstgräs", address: "Skånegatan, Göteborg", starts: atLocal(1, 19, 0), capacity: 8, pitchCost: 800, price: 100, swish: "0701234567", notes: "Ta med ljus och mörk tröja. Vi möts vid planen 18:50." });
-  const g2 = G({ organiser: jo, title: "Söndagslir", venue: "Slottsskogsvallen", starts: atLocal(4, 11, 0), capacity: 10, pitchCost: 0, price: 0, surface: "grass", level: "casual", swish: "" });
-  const g3 = G({ organiser: an, title: "Inomhus 5 mot 5", venue: "Valhalla sporthall", starts: new Date(Date.now() + 5 * 36e5).toISOString(), capacity: 6, pitchCost: 600, price: 100, format: "5v5", surface: "indoor", level: "competitive", swish: "0739876543", freeCancel: 12 });
-  const t0 = Date.now() - 864e5;
-  let n = 0;
-  const B = (game, user, status = "confirmed", pay = "unpaid", guest = null) => ({ id: uid(), game, user, guest, status, pay, owes: false, at: t0 + n++ * 6e4 });
-  const bookings = [
-    B(g1.id, lu, "confirmed", "waived"), B(g1.id, an, "confirmed", "paid"), B(g1.id, sa, "confirmed", "paid"), B(g1.id, jo), B(g1.id, ma), B(g1.id, os, "confirmed", "paid"),
-    B(g2.id, jo), B(g2.id, le), B(g2.id, an),
-    B(g3.id, an, "confirmed", "waived"), B(g3.id, jo, "confirmed", "paid"), B(g3.id, le, "confirmed", "paid"), B(g3.id, os), B(g3.id, ma), B(g3.id, sa), B(g3.id, er, "waitlisted"),
+  const [lu, an, er, sa, jo, ma, os, le, id, al, ni, fr] = players.map((p) => p.id);
+  const groups = [
+    { id: uid(), code: uid().slice(0, 6), name: "Tisdagsgänget Majorna", desc: "Spelar 7 mot 7 på Heden varje tisdag sedan 2019. Blandad nivå, bra stämning.", priorityHours: 48,
+      members: [[lu, "admin"], [an, "admin"], [er, "member"], [sa, "member"], [jo, "member"], [ma, "member"], [os, "member"], [id, "member"], [ni, "member"]].map(([user, role]) => ({ user, role })) },
+    { id: uid(), code: uid().slice(0, 6), name: "Valhalla inne 5 mot 5", desc: "Snabb inomhusfotboll på torsdagar. Lite högre tempo.", priorityHours: 24,
+      members: [[an, "admin"], [jo, "member"], [le, "member"], [al, "member"], [fr, "member"], [os, "member"]].map(([user, role]) => ({ user, role })) },
   ];
-  const M = (game, user, body, minsAgo) => ({ id: uid(), game, user, body, at: Date.now() - minsAgo * 6e4 });
+  const [gT, gV] = groups;
+  const G = (o) => ({ id: uid(), code: uid().slice(0, 6), status: "open", duration: 60, format: "7v7", surface: "turf", level: "mixed", freeCancel: 24, visibility: "public", notes: "", address: "", group: null, minPlayers: 0, gkSlots: 0, refund: "replaced", teams: null, result: null, recorded: false, series: null, ...o });
+  const series = uid();
+  const tues = { organiser: lu, group: gT.id, series, title: "Tisdagsfotboll 7 mot 7", venue: "Heden konstgräs", address: "Skånegatan, Göteborg", capacity: 14, pitchCost: 1200, price: 100, swish: "0701234567", gkSlots: 2, minPlayers: 10 };
+  const past2 = G({ ...tues, starts: atLocal(-14, 19, 0), recorded: true, result: { light: 7, dark: 5 } });
+  const past1 = G({ ...tues, starts: atLocal(-7, 19, 0), recorded: true, result: { light: 4, dark: 6 } });
+  const yest = G({ organiser: lu, title: "Extrapass Kviberg", venue: "Kvibergs konstgräs", starts: atLocal(-1, 18, 0), capacity: 10, pitchCost: 700, price: 70, swish: "0701234567", format: "5v5", visibility: "unlisted" });
+  const g1 = G({ ...tues, starts: atLocal(1, 19, 0), notes: "Ta med ljus och mörk tröja. Vi möts vid planen 18:50." });
+  const g1b = G({ ...tues, starts: atLocal(8, 19, 0), notes: "Ta med ljus och mörk tröja." });
+  const g2 = G({ organiser: jo, title: "Söndagslir i Slottsskogen", venue: "Slottsskogsvallen", starts: atLocal(4, 11, 0), capacity: 18, pitchCost: 0, price: 0, surface: "grass", level: "casual", swish: "", format: "9v9", minPlayers: 12, refund: "full" });
+  const g3 = G({ organiser: an, group: gV.id, title: "Inomhus 5 mot 5", venue: "Valhalla sporthall", address: "Valhallagatan 3", starts: new Date(Date.now() + 5 * H).toISOString(), capacity: 10, pitchCost: 900, price: 113, format: "5v5", surface: "indoor", level: "competitive", swish: "0739876543", freeCancel: 12, gkSlots: 2, notes: "Inneskor, inga dobbar." });
+  const g4 = G({ organiser: al, title: "Nybörjarfotboll", venue: "Ruddalens IP", starts: atLocal(6, 18, 30), capacity: 14, pitchCost: 900, price: 65, swish: "0700000000", level: "beginner", minPlayers: 10, refund: "full", notes: "Alla är välkomna, oavsett om du har spelat förut." });
+  let n = 0; const t0 = Date.now() - 3 * D;
+  const B = (game, user, o = {}) => ({ id: uid(), game, user, guest: null, role: "field", status: "confirmed", pay: "unpaid", owes: false, attended: null, goals: 0, assists: 0, at: t0 + n++ * 6e4, ...o });
+  const bookings = [];
+  const squad = [[lu, "waived"], [an], [er], [sa, "waived", "gk"], [jo], [ma], [os], [id], [ni], [le], [al], [fr, "waived", "gk"]];
+  for (const [g, res] of [[past2, { goals: { [an]: 3, [jo]: 2, [os]: 1, [al]: 1, [er]: 1 }, no: [ni] }], [past1, { goals: { [an]: 2, [jo]: 1, [al]: 2, [le]: 1, [lu]: 1, [id]: 2, [os]: 1 }, no: [] }]]) {
+    for (const [u, pay = "paid", role = "field"] of squad) {
+      const noShow = res.no.includes(u);
+      bookings.push(B(g.id, u, { role, pay, attended: !noShow, goals: noShow ? 0 : res.goals[u] || 0, assists: noShow ? 0 : (u === lu || u === jo ? 1 : 0), at: new Date(g.starts) - 3 * D + n++ * 6e4 }));
+    }
+    const ids = (us) => us.map((u) => bookings.find((b) => b.game === g.id && b.user === u).id);
+    g.teams = { light: ids([lu, er, sa, jo, ma, ni]), dark: ids([an, os, id, le, al, fr]) };
+  }
+  for (const u of [lu, an, er, jo, ma, os, le, id]) bookings.push(B(yest.id, u, { pay: u === lu ? "waived" : u === ma ? "unpaid" : "paid" }));
+  [[lu, "waived"], [an, "paid"], [sa, "waived", "gk"], [jo], [ma], [os, "paid"], [id, "paid"], [er]].forEach(([u, pay = "unpaid", role = "field"]) => bookings.push(B(g1.id, u, { pay, role })));
+  [[lu, "waived"], [an], [jo]].forEach(([u, pay = "unpaid"]) => bookings.push(B(g1b.id, u, { pay })));
+  [jo, le, an, ma, al].forEach((u) => bookings.push(B(g2.id, u, { pay: "waived" })));
+  [[an, "waived"], [jo, "paid"], [le, "paid"], [al, "paid"], [os], [ma], [id], [ni], [fr, "waived", "gk"], [sa, "waived", "gk"]].forEach(([u, pay = "unpaid", role = "field"]) => bookings.push(B(g3.id, u, { pay, role })));
+  bookings.push(B(g3.id, er, { status: "waitlisted" }));
+  [al, ni, ma].forEach((u) => bookings.push(B(g4.id, u, { pay: u === al ? "waived" : "unpaid" })));
+  const R = (to, by, value) => players.find((p) => p.id === to).ratings.push({ by, value, game: past1.id });
+  R(an, lu, 5); R(an, jo, 4); R(er, lu, 2); R(er, an, 3); R(jo, an, 5); R(jo, lu, 5); R(ni, lu, 2); R(lu, an, 3); R(lu, jo, 4); R(id, lu, 4);
+  const M = (to, user, body, minsAgo, pin = false) => ({ id: uid(), ...to, user, body, pin, at: Date.now() - minsAgo * 6e4 });
   const messages = [
-    M(g1.id, lu, "Hej alla! Planen är bokad, ses på tisdag.", 300), M(g1.id, an, "Kul! Jag tar med en extra boll.", 240), M(g1.id, sa, "Jag kan stå i mål första halvlek", 200),
-    M(g3.id, an, "Inneskor, inga dobbar i hallen.", 120),
+    M({ game: g1.id }, lu, "Planen är bokad och betald. Swisha gärna innan måndag kväll.", 600, true),
+    M({ game: g1.id }, an, "Kul! Jag tar med en extra boll.", 240), M({ game: g1.id }, sa, "Jag står i mål första halvlek.", 200), M({ game: g1.id }, jo, "Någon som kan samåka från Linné?", 90),
+    M({ game: g3.id }, an, "Inneskor, inga dobbar i hallen.", 120),
+    M({ group: gT.id }, an, "Grymt förra veckan! Nästa tisdag är redan uppe.", 2000), M({ group: gT.id }, ma, "Jag kan inte nästa vecka men är med veckan efter.", 1500),
+    M({ group: gV.id }, le, "Någon sugen på en extra torsdag i januari?", 3000),
   ];
-  return { players, me: lu, games: [g1, g2, g3], bookings, messages };
+  const N = (user, text, link, minsAgo, read = false) => ({ id: uid(), user, text, link, at: Date.now() - minsAgo * 6e4, read });
+  const notifs = [
+    N(lu, "Erik Lind anmälde sig till Tisdagsfotboll 7 mot 7", "#g-" + g1.code, 50),
+    N(lu, "Påminnelse: Tisdagsfotboll börjar i morgon 19:00", "#g-" + g1.code, 30),
+    N(lu, "Extrapass Kviberg är spelad. Fyll i resultatet!", "#g-" + yest.code, 300),
+    N(er, "Du står som nummer 1 på väntelistan till Inomhus 5 mot 5", "#g-" + g3.code, 400),
+  ];
+  return { players, me: lu, groups, games: [past2, past1, yest, g1, g1b, g2, g3, g4], bookings, messages, notifs,
+    settings: { theme: "system", push: true, email: true, remind24: true, remind2: true, waitlist: true, chat: false, showLevel: true, showStats: true, autoBalance: false } };
 }
 let S;
 try { S = JSON.parse(localStorage.getItem(KEY)); } catch { S = null; }
 if (!S || !S.players) S = seed();
+S.settings ||= seed().settings;
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
+const applyTheme = () => { const t = S.settings.theme; if (t === "system") delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t; };
 
+// ---------- lookups ----------
 const player = (id) => S.players.find((p) => p.id === id);
 const game = (id) => S.games.find((g) => g.id === id);
+const group = (id) => S.groups.find((g) => g.id === id);
+const me = () => player(S.me);
+const active = (b) => b.status === "confirmed" || b.status === "waitlisted";
 const bookingsOf = (gid) => S.bookings.filter((b) => b.game === gid).sort((a, b) => a.at - b.at);
-const confirmedOf = (gid) => bookingsOf(gid).filter((b) => b.status === "confirmed");
+const confirmedOf = (gid, role) => bookingsOf(gid).filter((b) => b.status === "confirmed" && (!role || b.role === role));
 const waitOf = (gid) => bookingsOf(gid).filter((b) => b.status === "waitlisted");
 const nameOf = (b) => b.guest || player(b.user)?.name || "?";
+const isPast = (g) => new Date(g.starts).getTime() + g.duration * 6e4 < Date.now();
+const fieldCap = (g) => g.capacity - (g.gkSlots || 0);
+const isMember = (grp, u) => !!grp?.members.some((m) => m.user === u);
+const isAdmin = (grp, u) => !!grp?.members.some((m) => m.user === u && m.role === "admin");
+const peerLevel = (p) => (p.ratings.length ? p.ratings.reduce((s, r) => s + r.value, 0) / p.ratings.length : null);
+const levelOf = (p) => { const pl = peerLevel(p); return pl ? (p.level ? (p.level + pl * 2) / 3 : pl) : p.level || 3; };
 const initials = (n) => n.split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("");
-function avatar(name) {
+function avatar(name, cls = "") {
   const [bg, fg] = AVC[[...name].reduce((h, c) => h + c.charCodeAt(0), 0) % AVC.length];
-  return `<span class="av" style="background:${bg};color:${fg}">${esc(initials(name))}</span>`;
+  return `<span class="av ${cls}" style="background:${bg};color:${fg}">${esc(initials(name))}</span>`;
+}
+const lvlDots = (v) => `<span class="lvl" title="Nivå ${v.toFixed(1)} av 5">${[1, 2, 3, 4, 5].map((i) => `<i class="${v >= i - 0.25 ? "on" : ""}"></i>`).join("")}</span>`;
+function notify(user, text, link) { if (user) S.notifs.push({ id: uid(), user, text, link, at: Date.now(), read: false }); }
+
+function playerStats(pid) {
+  const mine = S.bookings.filter((b) => b.user === pid && !b.guest);
+  const done = mine.filter((b) => { const g = game(b.game); return g && isPast(g) && g.recorded && b.status === "confirmed"; });
+  const played = done.filter((b) => b.attended).length, noShows = done.filter((b) => b.attended === false).length;
+  let w = 0, d = 0, l = 0;
+  for (const b of done.filter((x) => x.attended)) {
+    const g = game(b.game); if (!g.result || !g.teams) continue;
+    const side = g.teams.light.includes(b.id) ? "light" : g.teams.dark.includes(b.id) ? "dark" : null; if (!side) continue;
+    const us = g.result[side], them = g.result[side === "light" ? "dark" : "light"];
+    us > them ? w++ : us === them ? d++ : l++;
+  }
+  const late = mine.filter((b) => b.owes).length;
+  const goals = done.reduce((s, b) => s + (b.goals || 0), 0), assists = done.reduce((s, b) => s + (b.assists || 0), 0);
+  const spent = mine.filter((b) => b.pay === "paid").reduce((s, b) => s + game(b.game).price, 0);
+  const venues = {}; done.forEach((b) => { const v = game(b.game).venue; venues[v] = (venues[v] || 0) + 1; });
+  const fav = Object.entries(venues).sort((a, b) => b[1] - a[1])[0]?.[0];
+  const counted = played + noShows + late;
+  const reliability = counted ? Math.round((played / counted) * 100) : 100;
+  const upcoming = mine.filter((b) => b.status === "confirmed" && !isPast(game(b.game))).length;
+  return { played, noShows, w, d, l, late, goals, assists, spent, fav, reliability, upcoming };
 }
 
 // ---------- booking rules (same as the real app's database functions) ----------
 class Rule extends Error {}
 function promote(gid) {
   const g = game(gid);
-  while (confirmedOf(gid).length < g.capacity) {
-    const next = waitOf(gid)[0];
-    if (!next) break;
-    next.status = "confirmed";
-    if (next.user === S.me && !next.guest) toast("Du flyttades upp från väntelistan!");
+  for (const role of ["gk", "field"]) {
+    const cap = role === "gk" ? g.gkSlots || 0 : fieldCap(g);
+    while (confirmedOf(gid, role).length < cap) {
+      const next = waitOf(gid).find((b) => b.role === role); if (!next) break;
+      next.status = "confirmed";
+      notify(next.user, `Du flyttades upp från väntelistan till ${g.title}${next.guest ? ` (${next.guest})` : ""}`, "#g-" + g.code);
+      if (next.user === S.me) toast("Du flyttades upp från väntelistan!");
+    }
   }
 }
-function join(gid, guest = null) {
+function priorityBlocked(g) {
+  const grp = group(g.group); if (!grp || isMember(grp, S.me)) return null;
+  const opens = new Date(g.starts) - grp.priorityHours * H;
+  return Date.now() < opens ? new Date(opens).toISOString() : null;
+}
+function join(gid, { guest = null, role = "field" } = {}) {
   const g = game(gid);
   if (g.status !== "open") throw new Rule("Matchen är inställd.");
   if (new Date(g.starts) <= new Date()) throw new Rule("Matchen har redan börjat.");
-  const mine = bookingsOf(gid).filter((b) => b.user === S.me && ["confirmed", "waitlisted"].includes(b.status));
+  const blocked = priorityBlocked(g); if (blocked) throw new Rule(`Gruppens medlemmar har förtur. Öppnar för alla ${kickoff(blocked)}.`);
+  const mine = bookingsOf(gid).filter((b) => b.user === S.me && active(b));
   if (guest) {
     if (!mine.some((b) => !b.guest)) throw new Rule("Anmäl dig själv innan du tar med en kompis.");
     if (mine.filter((b) => b.guest).length >= 3) throw new Rule("Du kan ta med högst tre kompisar.");
   } else if (mine.some((b) => !b.guest)) throw new Rule("Du är redan anmäld.");
-  const status = confirmedOf(gid).length < g.capacity ? "confirmed" : "waitlisted";
-  S.bookings.push({ id: uid(), game: gid, user: S.me, guest, status, pay: "unpaid", owes: false, at: Date.now() });
+  const cap = role === "gk" ? g.gkSlots : fieldCap(g);
+  const status = confirmedOf(gid, role).length < cap ? "confirmed" : "waitlisted";
+  S.bookings.push({ id: uid(), game: gid, user: S.me, guest, role, status, pay: role === "gk" && g.price ? "waived" : "unpaid", owes: false, attended: null, goals: 0, assists: 0, at: Date.now() });
+  if (g.organiser !== S.me) notify(g.organiser, `${guest || me().name} ${status === "confirmed" ? "anmälde sig till" : "ställde sig på väntelistan till"} ${g.title}`, "#g-" + g.code);
   return status;
 }
 function leave(bid) {
-  const b = S.bookings.find((x) => x.id === bid);
-  const g = game(b.game);
+  const b = S.bookings.find((x) => x.id === bid), g = game(b.game);
   if (b.status === "waitlisted") { b.status = "cancelled"; return; }
-  if (!b.guest) for (const x of bookingsOf(g.id)) if (x.user === b.user && x.guest && ["confirmed", "waitlisted"].includes(x.status)) x.status = "cancelled";
-  const late = g.status === "open" && Date.now() > new Date(g.starts) - g.freeCancel * 36e5;
+  if (!b.guest) for (const x of bookingsOf(g.id)) if (x.user === b.user && x.guest && active(x)) x.status = "cancelled";
+  const late = g.status === "open" && Date.now() > new Date(g.starts) - g.freeCancel * H;
   b.status = "cancelled";
   promote(g.id);
-  b.owes = late && g.price > 0 && confirmedOf(g.id).length < g.capacity;
+  const refilled = confirmedOf(g.id, b.role).length >= (b.role === "gk" ? g.gkSlots : fieldCap(g));
+  b.owes = late && g.price > 0 && b.pay !== "waived" && (g.refund === "none" || !refilled);
+  if (g.organiser !== S.me) notify(g.organiser, `${nameOf(b)} avbokade ${g.title}${late ? " (sent)" : ""}`, "#g-" + g.code);
 }
-function removePlayer(bid) {
-  const b = S.bookings.find((x) => x.id === bid);
-  b.status = "removed";
-  promote(b.game);
-}
+function removePlayer(bid) { const b = S.bookings.find((x) => x.id === bid), g = game(b.game); b.status = "removed"; notify(b.user, `Arrangören tog bort ${b.guest ? b.guest : "dig"} från ${g.title}`, "#g-" + g.code); promote(b.game); }
 function setCapacity(gid, cap) {
-  if (cap < confirmedOf(gid).length) throw new Rule("Det är fler anmälda än så.");
-  game(gid).capacity = cap;
-  promote(gid);
+  const g = game(gid);
+  if (cap - (g.gkSlots || 0) < confirmedOf(gid, "field").length) throw new Rule("Det är fler anmälda än så.");
+  g.capacity = cap; promote(gid);
+}
+function cancelGame(g, reason) {
+  g.status = "cancelled";
+  for (const b of bookingsOf(g.id)) { b.owes = false; if (active(b) && b.user !== g.organiser) notify(b.user, `${g.title} ${kickoff(g.starts)} är inställd${reason ? ": " + reason : ""}`, "#g-" + g.code); }
+}
+function autoCancel() {
+  for (const g of S.games) {
+    if (g.status !== "open" || !g.minPlayers || isPast(g)) continue;
+    if (Date.now() > new Date(g.starts) - g.freeCancel * H && confirmedOf(g.id).length < g.minPlayers) cancelGame(g, "för få anmälda");
+  }
 }
 
-// ---------- swish ----------
+// ---------- teams ----------
+function balance(g, shuffle = false) {
+  const conf = confirmedOf(g.id);
+  const lv = (b) => (b.guest ? 2.5 : levelOf(player(b.user)));
+  const gks = conf.filter((b) => b.role === "gk"), field = conf.filter((b) => b.role !== "gk");
+  const sum = (a) => a.reduce((s, b) => s + lv(b), 0);
+  const split = (order) => { const l = [], d = []; order.forEach((b, i) => ((Math.floor(i / 2) + i) % 2 === 0 ? l : d).push(b)); gks.forEach((b, i) => (i % 2 ? d : l).push(b)); return { l, d, diff: Math.abs(sum(l) - sum(d)) }; };
+  let best = split([...field].sort((a, b) => lv(b) - lv(a)));
+  if (shuffle) {
+    const prev = (g.teams?.light || []).slice().sort().join();
+    const tries = [];
+    for (let t = 0; t < 80; t++) tries.push(split([...field].sort((a, b) => lv(b) - lv(a) + (Math.random() - 0.5) * 2)));
+    const ok = tries.filter((x) => x.l.map((b) => b.id).sort().join() !== prev).sort((a, b) => a.diff - b.diff);
+    if (ok.length) best = ok[Math.floor(Math.random() * Math.min(5, ok.length))];
+  }
+  g.teams = { light: best.l.map((b) => b.id), dark: best.d.map((b) => b.id) };
+  for (const b of conf) if (b.user !== S.me) notify(b.user, `Lagen är klara för ${g.title}`, "#g-" + g.code);
+}
+
+// ---------- swish & calendar ----------
 const swishMsg = (g, name) => `${g.code.toUpperCase()} ${name}`.slice(0, 50);
 const swishLink = (payee, amount, message) => "swish://payment?data=" + encodeURIComponent(JSON.stringify({ version: 1, payee: { value: payee }, amount: { value: amount }, message: { value: message, editable: false } }));
 function qrSvg(text) {
@@ -258,291 +435,526 @@ function qrSvg(text) {
   return q.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
 }
 const phoneFmt = (n) => (n.length === 10 ? `${n.slice(0, 3)} ${n.slice(3, 6)} ${n.slice(6, 8)} ${n.slice(8)}` : n);
+const isPhone = () => /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+function icsFor(g) {
+  const st = (d) => new Date(d).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+  const e = (s) => String(s).replace(/[\\;,]/g, (c) => "\\" + c).replace(/\n/g, "\\n");
+  const end = new Date(new Date(g.starts).getTime() + g.duration * 6e4);
+  return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Lirakorpen//SV", "BEGIN:VEVENT", `UID:${g.id}@lirakorpen`, `DTSTAMP:${st(Date.now())}`, `DTSTART:${st(g.starts)}`, `DTEND:${st(end)}`,
+    `SUMMARY:${e(g.title)}`, `LOCATION:${e([g.venue, g.address].filter(Boolean).join(", "))}`, `DESCRIPTION:${e(g.notes || "")}`,
+    "BEGIN:VALARM", "TRIGGER:-PT2H", "ACTION:DISPLAY", `DESCRIPTION:${e(g.title)}`, "END:VALARM", "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+}
 
 // ---------- ui helpers ----------
 let toastT;
-function toast(msg) {
-  const t = $("#toast");
-  t.textContent = msg; t.style.opacity = 1;
-  clearTimeout(toastT); toastT = setTimeout(() => (t.style.opacity = 0), 2600);
-}
+function toast(msg) { const t = $("#toast"); t.textContent = msg; t.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => (t.style.opacity = 0), 2800); }
 const spotsText = (n) => (n === 1 ? "1 plats kvar" : `${n} platser kvar`);
-const ui = { confirmLeave: false, guestOpen: false, confirmCancel: false, confirmRemove: null };
+const ui = { confirmLeave: false, guestOpen: false, confirmCancel: false, confirmRemove: null, menu: false, filter: { format: "", level: "", when: "" }, update: null, confirmReset: false };
+const resetUi = () => Object.assign(ui, { confirmLeave: false, guestOpen: false, confirmCancel: false, confirmRemove: null, menu: false, confirmReset: false });
+const plink = (pid, name) => `<a href="#p-${esc(pid)}">${esc(name)}</a>`;
 
 function gameCard(g) {
   const c = confirmedOf(g.id).length, w = waitOf(g.id).length, left = Math.max(g.capacity - c, 0);
   const d = new Date(g.starts);
-  const mine = bookingsOf(g.id).find((b) => b.user === S.me && !b.guest && ["confirmed", "waitlisted"].includes(b.status));
+  const mine = bookingsOf(g.id).find((b) => b.user === S.me && !b.guest && active(b));
+  const grp = group(g.group);
   const badge = g.organiser === S.me ? `<span class="chip">Arrangör</span>` : mine?.status === "waitlisted" ? `<span class="chip wn">Väntelista</span>` : mine ? `<span class="chip">Anmäld</span>` : "";
-  const right = g.status === "cancelled" ? `<span class="rd">Inställd</span>` : left ? `<span class="ok">${spotsText(left)}</span>` : `<span class="wn">Fullt${w ? `<br><span class="tiny">${w} på väntelistan</span>` : ""}</span>`;
+  const right = g.status === "cancelled" ? `<span class="rd">Inställd</span>` : isPast(g) ? `<span class="tiny">${g.result ? `${g.result.light}–${g.result.dark}` : "Spelad"}</span>` : left ? `<span class="ok">${spotsText(left)}</span>` : `<span class="wn">Fullt${w ? `<br><span class="tiny">${w} på väntelistan</span>` : ""}</span>`;
+  const minNote = g.minPlayers && c < g.minPlayers && g.status === "open" && !isPast(g) ? ` · <span class="wn">${g.minPlayers - c} till behövs</span>` : "";
   return `<a class="card gc" href="#g-${esc(g.code)}">
     <div class="date"><span>${esc(fmt({ weekday: "short" }).format(d))}</span><b>${esc(fmt({ day: "numeric" }).format(d))}</b></div>
     <div class="mid"><h3>${esc(g.title)} ${badge}</h3><div class="sub">${esc(kickoff(g.starts))} · ${esc(g.venue)}</div>
-    <div class="tiny">${esc(FORMATS[g.format])} · ${g.price ? `${g.price} kr` : "Gratis"}</div></div>
+    <div class="tiny">${esc(FORMATS[g.format])} · ${esc(LEVELS[g.level])} · ${g.price ? `${g.price} kr` : "Gratis"}${grp ? ` · ${esc(grp.name)}` : ""}${minNote}</div></div>
     <div class="right">${right}</div></a>`;
 }
 
 // ---------- views ----------
+const gIcon = () => `<svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>`;
+function loginView() {
+  return `<section class="card login"><h1 style="font-size:26px">Logga in på Lirakorpen</h1><p class="sub">Du behöver ett konto för att anmäla dig, så arrangören vet vem som kommer.</p>
+    ${ui.chooser ? `<div style="text-align:left;border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-top:14px">
+      <div style="padding:12px 14px;display:flex;gap:10px;align-items:center">${gIcon()}<b>Välj ett konto</b></div>
+      ${S.players.map((p) => `<button class="gacc" data-a="loginAs" data-id="${p.id}">${avatar(p.name)}<span><b>${esc(p.name)}</b><br><span class="tiny">${esc(p.email)}</span></span></button>`).join("")}</div>
+      <p class="tiny" style="margin-top:10px">I demon låtsas vi vara Google. I riktiga appen öppnas Googles inloggning.</p>`
+    : `<button class="gbtn" data-a="chooser" style="margin-top:14px">${gIcon()}Fortsätt med Google</button>
+      <div class="tiny" style="margin:12px 0">eller</div><form class="stack" data-f="email"><input type="email" id="loginEmail" placeholder="Din e-post" required><button class="btn p">Skicka inloggningslänk</button></form>`}
+  </section>`;
+}
+
 function home() {
-  const upcoming = S.games.filter((g) => new Date(g.starts) > Date.now() - 2 * 36e5).sort((a, b) => new Date(a.starts) - new Date(b.starts));
-  const mineIds = new Set(S.bookings.filter((b) => b.user === S.me && ["confirmed", "waitlisted"].includes(b.status)).map((b) => b.game));
-  const mine = upcoming.filter((g) => g.organiser === S.me || mineIds.has(g.id));
-  const open = upcoming.filter((g) => !mine.includes(g) && g.visibility === "public" && g.status === "open");
+  const soon = S.games.filter((g) => !isPast(g)).sort((a, b) => new Date(a.starts) - new Date(b.starts));
+  const myIds = new Set(S.bookings.filter((b) => b.user === S.me && active(b)).map((b) => b.game));
+  const mine = soon.filter((g) => g.organiser === S.me || myIds.has(g.id));
+  const toRecord = S.games.filter((g) => g.organiser === S.me && isPast(g) && !g.recorded && g.status === "open");
+  const f = ui.filter;
+  const open = soon.filter((g) => !mine.includes(g) && g.visibility === "public" && g.status === "open")
+    .filter((g) => (!f.format || g.format === f.format) && (!f.level || g.level === f.level) && (!f.when || new Date(g.starts) - Date.now() < 7 * D));
+  const myGroups = S.groups.filter((g) => isMember(g, S.me));
+  const st = playerStats(S.me);
+  const opts = (o, v, all) => `<option value="">${all}</option>` + Object.entries(o).map(([k, l]) => `<option value="${k}" ${k === v ? "selected" : ""}>${l}</option>`).join("");
   return `
   <section class="hero"><svg class="pitch" viewBox="0 0 200 130" fill="none" stroke="#fff" stroke-width="3"><rect x="4" y="4" width="192" height="122" rx="4"/><line x1="100" y1="4" x2="100" y2="126"/><circle cx="100" cy="65" r="22"/><rect x="4" y="35" width="30" height="60"/><rect x="166" y="35" width="30" height="60"/></svg>
-    <h1>Boka fotboll med gänget</h1>
-    <p>Dela en länk i forumet. Spelarna anmäler sig, betalar med Swish och chattar i matchen.</p>
-    <a class="btn" style="background:#fff;color:#0f3d29" href="#new">Skapa en match</a></section>
-  ${mine.length ? `<h2 style="margin:8px 0 0">Mina matcher</h2><div class="list">${mine.map(gameCard).join("")}</div>` : ""}
-  <h2 style="margin:8px 0 0">Öppna matcher</h2>
-  ${open.length ? `<div class="list">${open.map(gameCard).join("")}</div>` : `<p class="card sub">Inga öppna matcher just nu.</p>`}`;
+    <h1>Hej ${esc(me().name.split(" ")[0])}!</h1>
+    <p>${st.upcoming ? `Du har ${st.upcoming} ${st.upcoming === 1 ? "match" : "matcher"} på gång.` : "Inga matcher inbokade än."} ${st.played} spelade, ${st.reliability} % pålitlighet.</p>
+    <a class="btn" style="background:#fff;color:#0f3d29;border:0" href="#new">Skapa en match</a></section>
+  ${toRecord.map((g) => `<a class="banner wn" href="#g-${g.code}" style="text-decoration:none">${esc(g.title)} är spelad. Fyll i närvaro och resultat →</a>`).join("")}
+  ${mine.length ? `<h2 style="margin:6px 0 0">Mina matcher</h2><div class="list">${mine.map(gameCard).join("")}</div>` : ""}
+  ${myGroups.length ? `<h2 style="margin:6px 0 0">Mina grupper</h2><div class="g2">${myGroups.map((g) => `<a class="card" href="#grp-${g.code}" style="text-decoration:none;padding:14px"><b>${esc(g.name)}</b><div class="tiny">${g.members.length} medlemmar · ${S.games.filter((x) => x.group === g.id && !isPast(x) && x.status === "open").length} kommande</div></a>`).join("")}</div>` : ""}
+  <h2 style="margin:6px 0 0">Hitta en match</h2>
+  <div class="filters"><select id="fFormat" aria-label="Format">${opts(FORMATS, f.format, "Alla format")}</select><select id="fLevel" aria-label="Nivå">${opts(LEVELS, f.level, "Alla nivåer")}</select><select id="fWhen" aria-label="När"><option value="">När som helst</option><option value="week" ${f.when ? "selected" : ""}>Inom en vecka</option></select></div>
+  ${open.length ? `<div class="list">${open.map(gameCard).join("")}</div>` : `<p class="card sub" style="margin:0">Inga öppna matcher som matchar.</p>`}`;
 }
 
 function gameView(g) {
-  const me = player(S.me);
   const all = bookingsOf(g.id), conf = confirmedOf(g.id), wait = waitOf(g.id);
   const isOrg = g.organiser === S.me;
   const mine = all.filter((b) => b.user === S.me);
-  const myB = mine.find((b) => !b.guest && ["confirmed", "waitlisted"].includes(b.status));
-  const myGuests = mine.filter((b) => b.guest && ["confirmed", "waitlisted"].includes(b.status));
+  const myB = mine.find((b) => !b.guest && active(b));
+  const myGuests = mine.filter((b) => b.guest && active(b));
   const myLate = mine.find((b) => !b.guest && b.status === "cancelled" && b.owes);
-  const left = Math.max(g.capacity - conf.length, 0);
-  const cancelled = g.status === "cancelled", started = new Date(g.starts) <= new Date();
-  const deadline = new Date(new Date(g.starts) - g.freeCancel * 36e5);
+  const fLeft = Math.max(fieldCap(g) - confirmedOf(g.id, "field").length, 0), gkLeft = Math.max((g.gkSlots || 0) - confirmedOf(g.id, "gk").length, 0);
+  const left = fLeft + gkLeft;
+  const cancelled = g.status === "cancelled", past = isPast(g), started = new Date(g.starts) <= new Date();
+  const deadline = new Date(new Date(g.starts) - g.freeCancel * H);
   const isLate = Date.now() > deadline && g.price > 0;
   const end = new Date(new Date(g.starts).getTime() + g.duration * 6e4).toISOString();
-  const org = player(g.organiser);
+  const org = player(g.organiser), grp = group(g.group);
   const maps = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent([g.venue, g.address].filter(Boolean).join(", "));
   const orgSelf = (b) => b.user === g.organiser && !b.guest;
+  const blocked = priorityBlocked(g);
 
   const payable = isOrg ? [] : [myB, ...myGuests].filter((b) => b && b.status === "confirmed" && b.pay === "unpaid");
   if (!isOrg && myLate && myLate.pay === "unpaid") payable.push(myLate);
   const due = payable.length * g.price;
 
-  // join panel
-  let join = "";
+  const banners = [];
+  if (cancelled) banners.push(`<div class="banner wn">Matchen är inställd. ${g.price ? "Alla som betalat får pengarna tillbaka." : ""}</div>`);
+  else if (!past && g.minPlayers && conf.length < g.minPlayers) banners.push(`<div class="banner wn">Behöver ${g.minPlayers - conf.length} till för att bli av. Ställs in automatiskt ${esc(kickoff(deadline.toISOString()))} om det inte fylls.</div>`);
+  else if (!past && g.minPlayers) banners.push(`<div class="banner ok">✓ Matchen blir av, minst ${g.minPlayers} spelare är anmälda.</div>`);
+  if (blocked && !past && !cancelled) banners.push(`<div class="banner bl">Medlemmar i ${esc(grp.name)} har förtur. Öppnar för alla ${esc(kickoff(blocked))}.</div>`);
+
+  let joinHtml = "";
   if (!cancelled && !started) {
     if (!myB) {
-      join = `<section class="card"><button class="btn ${left ? "p" : "s"} w big" data-a="join">${left ? "Anmäl mig" : "Ställ mig på väntelistan"}</button>
-        ${left ? "" : `<p class="tiny" style="text-align:center;margin:8px 0 0">Du flyttas upp automatiskt när någon avbokar.</p>`}</section>`;
+      const gkBtn = g.gkSlots ? `<button class="btn w" data-a="joinGk" ${blocked ? "disabled" : ""}>${gkLeft ? `Anmäl mig som målvakt${g.price ? " (gratis)" : ""}` : "Väntelista som målvakt"}</button>` : "";
+      joinHtml = `<section class="card stack"><button class="btn ${fLeft ? "p" : ""} w big" data-a="join" ${blocked ? "disabled" : ""}>${fLeft ? "Anmäl mig" : "Ställ mig på väntelistan"}</button>${gkBtn}
+        ${fLeft ? "" : `<p class="tiny" style="text-align:center;margin:0">Du flyttas upp automatiskt när någon avbokar och får en avisering.</p>`}</section>`;
     } else {
       const inGame = myB.status === "confirmed";
-      const pos = wait.findIndex((b) => b.id === myB.id) + 1;
-      join = `<section class="card stack">
+      const pos = wait.filter((b) => b.role === myB.role).findIndex((b) => b.id === myB.id) + 1;
+      joinHtml = `<section class="card stack">
         <div class="status"><span class="tick" style="background:${inGame ? "#d8f3e2;color:#146442" : "#fef3c7;color:#92400e"}">${inGame ? "✓" : pos}</span>
-          <div><b>${inGame ? "Du är med!" : `Du är nummer ${pos} på väntelistan`}</b>${inGame ? "" : `<div class="tiny">Du flyttas upp automatiskt när någon avbokar.</div>`}</div></div>
+          <div><b>${inGame ? `Du är med${myB.role === "gk" ? " som målvakt" : ""}!` : `Du är nummer ${pos} på väntelistan`}</b>${inGame ? `<div class="tiny">Du får en påminnelse 24 och 2 timmar innan.</div>` : `<div class="tiny">Du flyttas upp automatiskt när någon avbokar.</div>`}</div></div>
         ${myGuests.map((x) => `<div class="row" style="border:0;background:var(--soft);border-radius:10px;padding:8px 12px">${esc(x.guest)} ${x.status === "waitlisted" ? `<span class="chip wn">Väntelista</span>` : `<span class="tiny">din kompis</span>`}<span style="flex:1"></span><button class="x" data-a="leave" data-id="${x.id}" aria-label="Ta bort ${esc(x.guest)}">✕</button></div>`).join("")}
         ${ui.guestOpen ? `<form class="inline" data-f="guest"><input id="guestName" maxlength="60" required placeholder="Kompisens namn" autocomplete="off"><button class="btn p">Lägg till</button></form>`
-          : myGuests.length < 3 ? `<button class="btn s" data-a="guestOpen">+ Ta med en kompis</button>` : ""}
-        ${ui.confirmLeave ? `<div class="warnbox">${inGame && isLate ? "Du är inom avbokningsfönstret. Om ingen tar din plats betalar du ändå din del." : "Säker? Avbokningen går inte att ångra."}
-            <div class="inline" style="margin-top:10px"><button class="btn dd" data-a="leave" data-id="${myB.id}">Avboka</button><button class="btn s" data-a="noLeave">Behåll platsen</button></div></div>`
+          : myGuests.length < 3 ? `<button class="btn" data-a="guestOpen">+ Ta med en kompis</button>` : ""}
+        <div class="inline"><button class="btn" data-a="ics" style="flex:1">Lägg till i kalendern</button><a class="btn" href="${maps}" target="_blank" rel="noreferrer" style="flex:1">Vägbeskrivning</a></div>
+        ${ui.confirmLeave ? `<div class="warnbox">${inGame && isLate ? (g.refund === "none" ? "Du är inom avbokningsfönstret och betalar din del även om någon tar platsen." : "Du är inom avbokningsfönstret. Om ingen tar din plats betalar du ändå din del.") : "Säker? Avbokningen går inte att ångra."}
+            <div class="inline" style="margin-top:10px"><button class="btn dd" data-a="leave" data-id="${myB.id}">Avboka</button><button class="btn" data-a="noLeave">Behåll platsen</button></div></div>`
           : `<button class="btn d" data-a="confirmLeave">Avboka</button>`}
       </section>`;
     }
   }
 
-  // swish
   let pay = "";
   if (due > 0 && !cancelled) {
-    if (!g.swish) pay = `<section class="card"><h2>Betala med Swish</h2><p class="sub" style="margin:0">Arrangören har inte lagt in ett Swish-nummer. Fråga i chatten hur du betalar.</p></section>`;
+    if (!g.swish) pay = `<section class="card"><h2>Betala</h2><p class="sub" style="margin:0">Arrangören har inte lagt in ett Swish-nummer. Fråga i chatten hur du betalar.</p></section>`;
     else {
-      const msg = swishMsg(g, me.name);
-      const qr = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ? "" : qrSvg(`C${g.swish};${due};${msg.replace(/;/g, " ")};0`);
+      const msg = swishMsg(g, me().name);
+      const qr = isPhone() ? "" : qrSvg(`C${g.swish};${due};${msg.replace(/;/g, " ")};0`);
       pay = `<section class="card"><div class="pay"><div><h2 style="margin:0">Betala med Swish</h2><div class="amt">${due} kr</div>
-        <div class="sub">Till ${esc(phoneFmt(g.swish))}</div><div class="sub">Meddelande: ${esc(msg)}</div></div>
+        <div class="sub">Till ${esc(phoneFmt(g.swish))} (${esc(org.name)})</div><div class="sub">Meddelande: ${esc(msg)}</div>${myLate ? `<div class="chip wn" style="margin-top:6px">Sen avbokning</div>` : ""}</div>
         ${qr ? `<div style="text-align:center"><div class="qr">${qr}</div><div class="tiny">Skanna med Swish-appen</div></div>` : ""}</div>
         <a class="btn sw w big" style="margin-top:12px" href="${swishLink(g.swish, due, msg)}">Öppna Swish</a>
-        <p class="tiny" style="margin:10px 0 0">I demon händer inget när du betalar. Byt till arrangören (${esc(org.name)}) och bocka av betalningen.</p></section>`;
+        <p class="tiny" style="margin:10px 0 0">Arrangören bockar av när pengarna kommit. I demon kan du byta till ${esc(org.name)} och göra det.</p></section>`;
     }
+  }
+
+  let teams = "";
+  const t = g.teams && { light: g.teams.light.map((id) => all.find((b) => b.id === id)).filter((b) => b && b.status === "confirmed"), dark: g.teams.dark.map((id) => all.find((b) => b.id === id)).filter((b) => b && b.status === "confirmed") };
+  const lv = (b) => (b.guest ? 2.5 : levelOf(player(b.user)));
+  const avg = (a) => (a.length ? a.reduce((s, b) => s + lv(b), 0) / a.length : 0);
+  const teamBox = (arr, cls, label, score) => `<div class="team ${cls}"><h3><span>${label}</span><span>${score ?? `snitt ${avg(arr).toFixed(1)}`}</span></h3>${arr.map((b) => `<div class="pl">${avatar(nameOf(b), "s")}${esc(nameOf(b))}${b.role === "gk" ? ` <span class="chip bl">MV</span>` : ""}${past && b.goals ? ` <span style="opacity:.75">⚽ ${b.goals}</span>` : ""}</div>`).join("")}</div>`;
+  if (!cancelled && (t || (isOrg && conf.length >= 4 && !past))) {
+    teams = `<section class="card"><h2>Lag</h2>${t ? `<div class="teams">${teamBox(t.light, "l", "Ljus", g.result?.light)}${teamBox(t.dark, "dk", "Mörk", g.result?.dark)}</div>` : `<p class="sub" style="margin:0 0 10px">Inga lag än.</p>`}
+      ${isOrg && !past ? `<div class="inline" style="margin-top:10px"><button class="btn ${t ? "" : "p"}" data-a="balance">${t ? "Dela upp igen" : "Dela upp lag efter nivå"}</button>${t ? `<button class="btn" data-a="shuffle">Blanda om</button>` : ""}</div><p class="tiny" style="margin:8px 0 0">Lagen balanseras efter spelarnas nivå, och målvakterna delas upp en per lag.</p>` : ""}</section>`;
   }
 
   const row = (b, i, withPay) => {
     const p = player(b.user);
-    const host = b.guest ? `gäst till ${p?.name ?? "?"}` : [POSITIONS[p?.position] && p.position !== "any" ? POSITIONS[p.position] : "", p?.level ? `Nivå ${p.level}/5` : ""].filter(Boolean).join(" · ");
-    const showPay = withPay && g.price > 0 && !orgSelf(b);
+    const st = b.guest ? null : playerStats(b.user);
+    const info = b.guest ? `gäst till ${esc(p?.name ?? "?")}` : [POSITIONS[p?.position] && p.position !== "any" ? POSITIONS[p.position] : "", st.played ? `${st.reliability} % pålitlig` : "Ny spelare"].filter(Boolean).map(esc).join(" · ");
+    const showPay = withPay && g.price > 0 && !orgSelf(b) && b.role !== "gk";
     let ctl = "";
-    if (isOrg) {
+    if (isOrg && !past) {
       ctl = (showPay ? `<button class="pill ${b.pay === "paid" ? "on" : ""}" data-a="pay" data-id="${b.id}">${b.pay === "paid" ? "✓ Betald" : PAY[b.pay]}</button>` : "")
-        + (orgSelf(b) ? "" : ui.confirmRemove === b.id ? `<button class="btn dd" style="min-height:36px;padding:6px 10px;font-size:13px" data-a="remove" data-id="${b.id}">Ta bort?</button>` : `<button class="x" data-a="askRemove" data-id="${b.id}" aria-label="Ta bort ${esc(nameOf(b))}">✕</button>`);
+        + (orgSelf(b) ? "" : ui.confirmRemove === b.id ? `<button class="btn dd sm" data-a="remove" data-id="${b.id}">Ta bort?</button>` : `<button class="x" data-a="askRemove" data-id="${b.id}" aria-label="Ta bort ${esc(nameOf(b))}">✕</button>`);
     } else if (showPay && b.user === S.me) ctl = `<span class="chip ${b.pay === "paid" ? "" : "wn"}">${PAY[b.pay]}</span>`;
-    return `<div class="row"><span class="num">${i + 1}</span>${avatar(nameOf(b))}<div class="nm"><div>${esc(nameOf(b))}${b.user === S.me && !b.guest ? ` <span class="tiny">(du)</span>` : ""}</div><div class="tiny">${esc(host)}</div></div>${ctl}</div>`;
+    return `<div class="row"><span class="num">${i + 1}</span>${avatar(nameOf(b))}<div class="nm"><div>${b.guest ? esc(b.guest) : plink(b.user, nameOf(b))}${b.role === "gk" ? ` <span class="chip bl">Målvakt</span>` : ""}${b.user === S.me && !b.guest ? ` <span class="tiny">(du)</span>` : ""}</div><div class="tiny">${info}</div></div>${b.guest ? "" : lvlDots(lv(b))}${ctl}</div>`;
   };
 
   const lateCancels = all.filter((b) => b.status === "cancelled" && b.owes);
-  const payers = [...conf, ...lateCancels].filter((b) => !orgSelf(b));
+  const payers = [...conf, ...lateCancels].filter((b) => !orgSelf(b) && b.role !== "gk");
   const paidN = payers.filter((b) => b.pay === "paid").length, expN = payers.filter((b) => b.pay !== "waived").length;
   const refunds = all.filter((b) => b.pay === "paid" && (cancelled || (["cancelled", "removed"].includes(b.status) && !b.owes)));
 
-  const orgPanel = !isOrg ? "" : `<section class="card org"><h2>Arrangörsverktyg</h2>
-    ${g.price ? `<div style="display:flex;justify-content:space-between;font-size:15px"><span>Inbetalt ${paidN * g.price} av ${expN * g.price} kr</span><span class="tiny">${paidN}/${expN}</span></div><div class="prog"><i style="width:${expN ? (paidN / expN) * 100 : 0}%"></i></div>` : ""}
-    ${lateCancels.length ? `<h3 style="font-size:15px;margin:14px 0 0">Sena avbokningar som ska betala</h3><ul class="due">${lateCancels.map((b) => `<li>${esc(nameOf(b))}<button class="pill ${b.pay === "paid" ? "on" : ""}" data-a="pay" data-id="${b.id}">${b.pay === "paid" ? "✓ Betald" : "Ej betald"}</button></li>`).join("")}</ul>` : ""}
-    ${refunds.length ? `<h3 style="font-size:15px;margin:14px 0 0">Ska få pengarna tillbaka</h3><ul class="due">${refunds.map((b) => `<li style="background:var(--soft)">${esc(nameOf(b))} · ${g.price} kr<button class="pill" data-a="refund" data-id="${b.id}">Återbetald</button></li>`).join("")}</ul>` : ""}
-    ${cancelled ? "" : `<div class="inline" style="margin-top:14px;align-items:flex-end">
+  const orgPanel = !isOrg || past ? "" : `<section class="card org"><h2>Arrangörsverktyg</h2>
+    ${g.price ? `<div style="display:flex;justify-content:space-between;font-size:15px"><span>Inbetalt ${paidN * g.price} av ${expN * g.price} kr</span><span class="tiny">${paidN}/${expN}</span></div><div class="prog"><i style="width:${expN ? (paidN / expN) * 100 : 0}%"></i></div>
+      <div class="inline" style="margin-top:10px"><button class="btn sm" data-a="remind">Påminn de som inte betalat</button></div>` : ""}
+    ${lateCancels.length ? `<h3>Sena avbokningar som ska betala</h3><ul class="due">${lateCancels.map((b) => `<li>${esc(nameOf(b))}<button class="pill ${b.pay === "paid" ? "on" : ""}" data-a="pay" data-id="${b.id}">${b.pay === "paid" ? "✓ Betald" : "Ej betald"}</button></li>`).join("")}</ul>` : ""}
+    ${refunds.length ? `<h3>Ska få pengarna tillbaka</h3><ul class="due">${refunds.map((b) => `<li style="background:var(--soft)">${esc(nameOf(b))} · ${g.price} kr<button class="pill" data-a="refund" data-id="${b.id}">Återbetald</button></li>`).join("")}</ul>` : ""}
+    ${cancelled ? "" : `<form class="inline" data-f="pin" style="margin-top:14px"><input id="pinBody" maxlength="200" placeholder="Viktigt till alla, t.ex. Vi är på plan 3"><button class="btn">Skicka</button></form>
+      <div class="inline" style="margin-top:12px;align-items:flex-end">
       <label class="f" style="width:120px">Antal platser<input id="cap" type="number" min="2" max="40" value="${g.capacity}"></label>
-      <button class="btn s" data-a="cap">Spara</button><span style="flex:1"></span>
-      ${ui.confirmCancel ? `<button class="btn dd" data-a="cancelGame">Ja, ställ in</button><button class="btn s" data-a="noCancel">Nej</button>` : `<button class="btn d" data-a="askCancel">Ställ in matchen</button>`}</div>`}
+      <button class="btn" data-a="cap">Spara</button><span style="flex:1"></span>
+      ${ui.confirmCancel ? `<button class="btn dd" data-a="cancelGame">Ja, ställ in</button><button class="btn" data-a="noCancel">Nej</button>` : `<button class="btn d" data-a="askCancel">Ställ in matchen</button>`}</div>`}
   </section>`;
 
-  const msgs = S.messages.filter((m) => m.game === g.id).sort((a, b) => a.at - b.at);
-  const member = isOrg || myB;
-  const chat = `<section class="card"><h2>Chatt</h2>${member ? `
-    <div class="msgs" id="msgs">${msgs.length ? msgs.map((m) => `<div class="m ${m.user === S.me ? "me" : ""}">${m.user === S.me ? "" : `<small>${esc(player(m.user)?.name ?? "?")}</small>`}${esc(m.body)}<time>${esc(fmt({ weekday: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(m.at)))}</time></div>`).join("") : `<p class="sub" style="margin:0">Inga meddelanden än.</p>`}</div>
-    <form class="inline" data-f="chat" style="margin-top:10px"><input id="chatBody" maxlength="1000" placeholder="Skriv ett meddelande…" autocomplete="off"><button class="btn p">Skicka</button></form>`
-    : `<p class="sub" style="margin:0">Chatten är öppen för spelare i matchen.</p>`}</section>`;
+  let after = "";
+  if (past && !cancelled) {
+    if (isOrg && !g.recorded) {
+      after = `<section class="card org"><h2>Efter matchen</h2><p class="sub" style="margin:0 0 10px">Fyll i närvaro, resultat och mål. Det blir statistik för alla spelare.</p>
+        <form data-f="record" class="stack">
+        ${g.teams ? `<div class="score"><span class="tiny">Ljus</span><input id="sL" type="number" min="0" max="50" value="0" aria-label="Ljus mål"><span>–</span><input id="sD" type="number" min="0" max="50" value="0" aria-label="Mörk mål"><span class="tiny">Mörk</span></div>` : `<p class="tiny" style="margin:0">Inga lag sparades, så bara närvaro och mål räknas.</p>`}
+        ${conf.map((b) => `<div class="row"><span style="flex:1">${esc(nameOf(b))}</span><label class="check" style="font-size:14px"><input type="checkbox" id="att-${b.id}" checked>Kom</label><label class="inline tiny" style="gap:4px">Mål<input type="number" min="0" max="20" value="0" id="gl-${b.id}" style="width:64px;min-height:36px;padding:4px 8px"></label></div>`).join("")}
+        <button class="btn p">Spara resultat</button></form></section>`;
+    }
+    const myAtt = mine.find((b) => !b.guest && b.status === "confirmed" && b.attended) && g.recorded;
+    const toRate = myAtt ? conf.filter((b) => !b.guest && b.user !== S.me && b.attended) : [];
+    const rated = (b) => player(b.user).ratings.find((r) => r.by === S.me && r.game === g.id);
+    if (toRate.length) {
+      after += `<section class="card"><h2>Betygsätt nivån</h2><p class="sub" style="margin:0 0 6px">Anonymt. Det håller nivåerna ärliga och lagen jämna.</p>
+        ${toRate.map((b) => { const r = rated(b); return `<div class="row"><span style="flex:1">${esc(nameOf(b))}</span><div class="rate">${[1, 2, 3, 4, 5].map((v) => `<button data-a="rate" data-id="${b.user}" data-v="${v}" class="${r?.value === v ? "on" : ""}" aria-label="${v} av 5">${v}</button>`).join("")}</div></div>`; }).join("")}</section>`;
+    }
+  }
 
-  return `<button class="back" data-a="home">← Alla matcher</button>
+  const msgs = S.messages.filter((m) => m.game === g.id).sort((a, b) => (b.pin - a.pin) || a.at - b.at);
+  const member = isOrg || mine.some((b) => !b.guest && (active(b) || past));
+  const chat = `<section class="card"><h2>Chatt</h2>${member ? chatBody(msgs, "chat") : `<p class="sub" style="margin:0">Chatten är öppen för spelare i matchen.</p>`}</section>`;
+
+  return `<a class="back" href="${grp ? "#grp-" + grp.code : "#"}">← ${grp ? esc(grp.name) : "Alla matcher"}</a>
   <section class="card top"><div class="head">
-    <div class="meta">${esc(FORMATS[g.format])} · ${esc(SURFACES[g.surface])} · ${esc(LEVELS[g.level])} · ${g.duration} min</div>
+    <div class="meta">${esc(FORMATS[g.format])} · ${esc(SURFACES[g.surface])} · ${esc(LEVELS[g.level])} · ${g.duration} min${g.series ? " · Varje vecka" : ""}</div>
     <h1 style="margin-top:4px">${esc(g.title)}</h1>
     <p>${esc(kickoff(g.starts))}–${esc(time(end))}</p>
-    <p>${esc(g.venue)}${g.address ? ", " + esc(g.address) : ""} · <a href="${maps}" target="_blank" rel="noreferrer">Vägbeskrivning</a></p>
-    ${cancelled ? `<p style="display:inline-block;background:#c62828;border-radius:8px;padding:3px 10px;font-weight:700;margin-top:10px">Inställd</p>` : ""}</div>
-    <div class="stats"><div><b>${g.price ? `${g.price} kr` : "Gratis"}</b><span class="tiny">${g.price ? "per spelare" : ""}${g.pitchCost ? `<br>Planen kostar ${g.pitchCost} kr, delat på ${g.capacity}` : ""}</span></div>
-      <div><b class="${left ? "ok" : "wn"}">${conf.length}/${g.capacity}</b><span class="tiny">${left ? spotsText(left) : "Fullt"}${wait.length ? `<br>${wait.length} på väntelistan` : ""}</span></div></div>
+    <p>${esc(g.venue)}${g.address ? ", " + esc(g.address) : ""} · <a href="${maps}" target="_blank" rel="noreferrer">Karta</a></p></div>
+    <div class="stats"><div><b>${g.price ? `${g.price} kr` : "Gratis"}</b><span class="tiny">${g.price ? "per spelare" : ""}${g.pitchCost ? `<br>Plan ${g.pitchCost} kr` : ""}</span></div>
+      <div><b class="${left ? "ok" : "wn"}">${conf.length}/${g.capacity}</b><span class="tiny">${past ? "spelade" : left ? spotsText(left) : "Fullt"}${wait.length && !past ? `<br>${wait.length} väntar` : ""}</span></div>
+      <div><b>${g.gkSlots ? `${confirmedOf(g.id, "gk").length}/${g.gkSlots}` : "–"}</b><span class="tiny">målvakter${g.gkSlots && g.price ? "<br>spelar gratis" : ""}</span></div></div>
     <div class="fill"><i style="width:${Math.min(100, (conf.length / g.capacity) * 100)}%"></i></div>
-    <div class="body"><div class="status" style="gap:8px">${avatar(org.name)}<span class="sub">Arrangör:</span><b>${esc(org.name)}</b></div>
-      ${g.notes ? `<p style="margin:0;white-space:pre-line">${esc(g.notes)}</p>` : ""}
-      <p class="sub" style="margin:0">${g.freeCancel ? `Gratis avbokning till ${esc(kickoff(deadline.toISOString()))}.${g.price ? " Avbokar du senare betalar du din del, om ingen från väntelistan tar platsen." : ""}` : "Avbokning är gratis fram till avspark."}</p></div></section>
-  ${join}${pay}
+    <div class="body"><div class="status" style="gap:8px;flex-wrap:wrap">${avatar(org.name, "s")}<span class="sub">Arrangör:</span><b>${plink(org.id, org.name)}</b>${grp ? `<span class="sub">i</span><a href="#grp-${grp.code}" style="font-weight:700">${esc(grp.name)}</a>` : ""}</div>
+      ${g.notes ? `<p style="margin:0;white-space:pre-line">${esc(g.notes)}</p>` : ""}${banners.join("")}</div></section>
+  ${joinHtml}${pay}${after}${teams}
   <section class="card"><h2>Spelare <span class="tiny">(${conf.length})</span></h2>
     ${conf.length ? conf.map((b, i) => row(b, i, true)).join("") : `<p class="sub" style="margin:0">Inga anmälda än. Bli först!</p>`}
-    ${wait.length ? `<h2 style="margin-top:16px">Väntelista <span class="tiny">(${wait.length})</span></h2>${wait.map((b, i) => row(b, i, false)).join("")}` : ""}</section>
+    ${wait.length && !past ? `<h2 style="margin-top:16px">Väntelista <span class="tiny">(${wait.length})</span></h2>${wait.map((b, i) => row(b, i, false)).join("")}` : ""}</section>
   ${orgPanel}
+  <section class="card"><h2>Regler</h2>
+    <div class="stack" style="gap:8px;font-size:15px">
+    <div><b>Avbokning.</b> ${g.freeCancel ? `Gratis till ${esc(kickoff(deadline.toISOString()))} (${g.freeCancel} h innan).` : "Gratis fram till avspark."}${g.price ? ` Avbokar du senare betalar du din del${g.refund === "none" ? "." : ", om ingen från väntelistan tar platsen."}` : ""}</div>
+    ${g.price ? `<div><b>Återbetalning.</b> ${REFUND[g.refund]}</div>` : ""}
+    ${g.minPlayers ? `<div><b>Minst ${g.minPlayers} spelare.</b> Annars ställs matchen in automatiskt vid avbokningsgränsen och ingen betalar.</div>` : ""}
+    <div><b>No-show.</b> Kommer du inte utan att avboka sjunker din pålitlighet. Under 70 % måste du betala i förväg.</div></div></section>
   <section class="card"><h2>Dela matchen</h2><div class="inline">
-    <button class="btn s" data-a="copyLink">Kopiera länk</button><button class="btn s" data-a="copyPost">Kopiera forumtext</button></div>
-    <p class="tiny" style="margin:10px 0 0">I den riktiga appen får matchen en egen länk och en förhandsbild när du klistrar in den i ett forum.</p></section>
+    <button class="btn" data-a="copyLink">Kopiera länk</button><button class="btn" data-a="copyPost">Kopiera forumtext</button>${!myB ? `<button class="btn" data-a="ics">Lägg till i kalendern</button>` : ""}</div></section>
   ${chat}`;
 }
 
+function chatBody(msgs, form) {
+  return `<div class="msgs" id="msgs">${msgs.length ? msgs.map((m) => `<div class="m ${m.pin ? "pin" : m.user === S.me ? "me" : ""}">${m.pin ? `<small>📌 ${esc(player(m.user)?.name ?? "?")}, arrangör</small>` : m.user === S.me ? "" : `<small>${esc(player(m.user)?.name ?? "?")}</small>`}${esc(m.body)}<time>${esc(ago(m.at))}</time></div>`).join("") : `<p class="sub" style="margin:0">Inga meddelanden än.</p>`}</div>
+    <form class="inline" data-f="${form}" style="margin-top:10px"><input id="chatBody" maxlength="1000" placeholder="Skriv ett meddelande…" autocomplete="off"><button class="btn p">Skicka</button></form>`;
+}
+
+function groupsView() {
+  const mineG = S.groups.filter((g) => isMember(g, S.me)), others = S.groups.filter((g) => !isMember(g, S.me));
+  const card = (g) => `<a class="card gc" href="#grp-${g.code}"><div class="date" style="display:grid;place-items:center;font-weight:800;font-size:18px">${esc(initials(g.name))}</div><div class="mid"><h3>${esc(g.name)}</h3><div class="sub">${esc(g.desc)}</div><div class="tiny">${g.members.length} medlemmar</div></div>${isAdmin(g, S.me) ? `<span class="chip">Admin</span>` : ""}</a>`;
+  return `<h1>Grupper</h1><p class="sub" style="margin:-6px 0 0">Gänget du spelar med. Medlemmar får förtur till gruppens matcher och en egen chatt.</p>
+  ${mineG.length ? `<h2 style="margin:6px 0 0">Mina grupper</h2><div class="list">${mineG.map(card).join("")}</div>` : ""}
+  ${others.length ? `<h2 style="margin:6px 0 0">Andra grupper</h2><div class="list">${others.map(card).join("")}</div>` : ""}
+  <section class="card"><h2>Skapa en grupp</h2><form data-f="newGroup" class="stack"><input id="ngName" required maxlength="60" placeholder="Gruppens namn, t.ex. Onsdagsgänget"><input id="ngDesc" maxlength="200" placeholder="Kort beskrivning"><button class="btn p">Skapa grupp</button></form></section>`;
+}
+
+function groupView(grp) {
+  const member = isMember(grp, S.me), admin = isAdmin(grp, S.me);
+  const games = S.games.filter((g) => g.group === grp.id);
+  const upcoming = games.filter((g) => !isPast(g)).sort((a, b) => new Date(a.starts) - new Date(b.starts));
+  const played = games.filter((g) => isPast(g) && g.recorded);
+  const tally = {};
+  for (const g of played) for (const b of bookingsOf(g.id)) if (b.attended && !b.guest) { const t = (tally[b.user] ||= { games: 0, goals: 0 }); t.games++; t.goals += b.goals || 0; }
+  const top = Object.entries(tally).sort((a, b) => b[1].goals - a[1].goals || b[1].games - a[1].games).slice(0, 6);
+  const maxG = Math.max(1, ...top.map(([, t]) => t.goals));
+  const msgs = S.messages.filter((m) => m.group === grp.id).sort((a, b) => a.at - b.at);
+  const members = [...grp.members].sort((a, b) => (a.role === "admin" ? -1 : 1) - (b.role === "admin" ? -1 : 1));
+  return `<a class="back" href="#groups">← Grupper</a>
+  <section class="card top"><div class="head"><div class="meta">Grupp · ${grp.members.length} medlemmar</div><h1 style="margin-top:4px">${esc(grp.name)}</h1><p>${esc(grp.desc)}</p></div>
+    <div class="body"><div class="inline">${member ? `<span class="chip">${admin ? "Du är admin" : "Du är medlem"}</span><button class="btn sm" data-a="invite">Kopiera inbjudningslänk</button>${admin ? `<button class="btn sm p" data-a="newInGroup" data-id="${grp.id}">Ny gruppmatch</button>` : ""}<span style="flex:1"></span><button class="btn sm d" data-a="leaveGroup" data-id="${grp.id}">Lämna</button>` : `<button class="btn p" data-a="joinGroup" data-id="${grp.id}">Gå med i gruppen</button>`}</div>
+    <p class="tiny" style="margin:0">Medlemmar kan anmäla sig ${grp.priorityHours} timmar innan matcherna öppnar för alla.</p></div></section>
+  <h2 style="margin:6px 0 0">Kommande matcher</h2>
+  ${upcoming.length ? `<div class="list">${upcoming.map(gameCard).join("")}</div>` : `<p class="card sub" style="margin:0">Inga matcher planerade.</p>`}
+  ${top.length ? `<section class="card"><h2>Skytteliga</h2><div class="bars">${top.map(([u, t]) => `<div class="b"><a href="#p-${u}" style="text-decoration:none;font-weight:600">${esc(player(u).name)}</a><div class="t"><i style="width:${(t.goals / maxG) * 100}%"></i></div><span class="tiny" style="text-align:right">${t.goals} mål</span></div>`).join("")}</div>
+    <p class="tiny" style="margin:8px 0 0">${played.length} spelade matcher i gruppen.</p></section>` : ""}
+  <section class="card"><h2>Medlemmar</h2>${members.map((m) => { const p = player(m.user); return `<div class="row">${avatar(p.name)}<div class="nm"><div>${plink(p.id, p.name)} ${m.role === "admin" ? `<span class="chip">Admin</span>` : ""}</div><div class="tiny">${esc(POSITIONS[p.position] || "")}</div></div>${lvlDots(levelOf(p))}</div>`; }).join("")}</section>
+  <section class="card"><h2>Gruppchatt</h2>${member ? chatBody(msgs, "gchat") : `<p class="sub" style="margin:0">Gå med i gruppen för att se chatten.</p>`}</section>`;
+}
+
 function newView() {
-  const me = player(S.me);
-  const d = fmt({ year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(Date.now() + 2 * 864e5));
+  const d = fmt({ year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(Date.now() + 2 * D));
   const opts = (o, sel) => Object.entries(o).map(([v, l]) => `<option value="${v}" ${v === sel ? "selected" : ""}>${l}</option>`).join("");
-  return `<button class="back" data-a="home">← Alla matcher</button><section class="card"><h1 style="font-size:26px">Ny match</h1>
+  const adminGroups = S.groups.filter((g) => isAdmin(g, S.me));
+  return `<a class="back" href="#">← Tillbaka</a><section class="card"><h1 style="font-size:26px">Ny match</h1>
   <form data-f="new" class="stack" style="margin-top:14px">
     <label class="f">Rubrik<input id="nTitle" required maxlength="80" placeholder="Tisdagsfotboll 7 mot 7"></label>
     <div class="grid"><label class="f">Plan<input id="nVenue" required maxlength="120" placeholder="Heden konstgräs"></label><label class="f">Adress (valfritt)<input id="nAddr" maxlength="200"></label></div>
     <div class="grid"><label class="f">Datum<input id="nDate" type="date" required value="${d}"></label><label class="f">Avspark<input id="nTime" type="time" required value="19:00"></label><label class="f">Längd (min)<input id="nDur" type="number" min="15" max="300" step="15" value="60"></label></div>
+    <label class="check"><input type="checkbox" id="nRepeat">Upprepa varje vecka (skapar fyra veckor framåt)</label>
     <div class="grid"><label class="f">Format<select id="nFormat">${opts(FORMATS, "7v7")}</select></label><label class="f">Underlag<select id="nSurface">${opts(SURFACES, "turf")}</select></label><label class="f">Nivå<select id="nLevel">${opts(LEVELS, "mixed")}</select></label></div>
-    <div class="grid"><label class="f">Antal platser<input id="nCap" type="number" min="2" max="40" value="14" required></label><label class="f">Planhyra totalt (kr)<input id="nCost" type="number" min="0" value="1200"></label><label class="f">Pris per spelare (kr)<input id="nPrice" type="number" min="0" value="86"></label></div>
-    <p class="tiny" style="margin:-4px 0 0">Förslag: planhyran delat på antal platser, avrundat uppåt.</p>
-    <div class="grid"><label class="f">Ditt Swish-nummer<input id="nSwish" inputmode="tel" value="${esc(me.swish)}" placeholder="070 123 45 67"></label><label class="f">Gratis avbokning till (timmar före)<input id="nFree" type="number" min="0" max="168" value="24"></label></div>
+    <div class="grid"><label class="f">Antal platser<input id="nCap" type="number" min="2" max="40" value="${FORMAT_SPOTS["7v7"]}" required><span class="tiny">Fylls i efter formatet</span></label><label class="f">Varav målvakter<input id="nGk" type="number" min="0" max="4" value="2"></label><label class="f">Minst antal spelare<input id="nMin" type="number" min="0" max="40" value="10"></label></div>
+    <div class="grid"><label class="f">Planhyra totalt (kr)<input id="nCost" type="number" min="0" value="1200"></label><label class="f">Pris per spelare (kr)<input id="nPrice" type="number" min="0" value="100"></label></div>
+    <p class="tiny" style="margin:-4px 0 0">Målvakter spelar gratis, så priset räknas på utespelarna: planhyran delat på antal utespelare, avrundat uppåt.</p>
+    <div class="grid"><label class="f">Ditt Swish-nummer<input id="nSwish" inputmode="tel" value="${esc(me().swish)}" placeholder="070 123 45 67"></label><label class="f">Gratis avbokning till (timmar före)<input id="nFree" type="number" min="0" max="168" value="24"></label></div>
+    <label class="f">Återbetalning<select id="nRefund"><option value="replaced">Tillbaka om någon tar platsen</option><option value="full">Alltid tillbaka vid avbokning i tid</option><option value="none">Ingen återbetalning vid sen avbokning</option></select></label>
+    ${adminGroups.length ? `<label class="f">Grupp<select id="nGroup"><option value="">Ingen grupp</option>${adminGroups.map((g) => `<option value="${g.id}" ${ui.newGroup === g.id ? "selected" : ""}>${esc(g.name)}</option>`).join("")}</select></label>` : ""}
     <label class="f">Info till spelarna (valfritt)<textarea id="nNotes" rows="3" maxlength="2000" placeholder="Ta med ljus och mörk tröja."></textarea></label>
     <div class="f">Synlighet<div class="radio"><label><input type="radio" name="vis" id="nUnlisted" value="unlisted" checked>Bara via länk</label><label><input type="radio" name="vis" id="nPublic" value="public">Öppen, syns i listan</label></div></div>
     <label class="check"><input type="checkbox" id="nJoin" checked>Jag spelar själv</label>
     <button class="btn p big">Skapa match</button></form></section>`;
 }
 
-function profileView() {
-  const me = player(S.me);
-  const mine = S.bookings.filter((b) => b.user === S.me && !b.guest);
-  const played = mine.filter((b) => b.status === "confirmed" && new Date(game(b.game).starts) < new Date()).length;
-  const upcoming = mine.filter((b) => b.status === "confirmed" && new Date(game(b.game).starts) >= new Date()).length;
-  const late = mine.filter((b) => b.owes).length;
+function profileView(pid) {
+  const p = player(pid); if (!p) return `<p class="card">Spelaren finns inte.</p>`;
+  const own = pid === S.me, s = playerStats(pid), pl = peerLevel(p);
+  const games = s.w + s.d + s.l;
   const opts = (o, sel) => `<option value="">–</option>` + Object.entries(o).map(([v, l]) => `<option value="${v}" ${String(v) === String(sel) ? "selected" : ""}>${l}</option>`).join("");
-  return `<button class="back" data-a="home">← Alla matcher</button>
-  <div class="grid" style="grid-template-columns:repeat(3,minmax(0,1fr))">${[[played, "Spelade"], [upcoming, "Kommande"], [late, "Sena avbokningar"]].map(([v, l]) => `<div class="card" style="text-align:center;padding:12px"><b style="font-size:26px">${v}</b><div class="tiny">${l}</div></div>`).join("")}</div>
-  <section class="card"><h1 style="font-size:26px">Profil</h1><form data-f="profile" class="stack" style="margin-top:14px">
-    <label class="f">Namn<input id="pName" required maxlength="60" value="${esc(me.name)}"></label>
-    <div class="grid"><label class="f">Din nivå (1 till 5)<select id="pLevel">${opts({ 1: 1, 2: 2, 3: 3, 4: 4, 5: 5 }, me.level)}</select></label><label class="f">Position<select id="pPos">${opts(POSITIONS, me.position)}</select></label></div>
-    <p class="tiny" style="margin:-4px 0 0">1 = nybörjare, 3 = spelar regelbundet, 5 = har spelat i serie</p>
-    <label class="f">Swish-nummer (för matcher du arrangerar)<input id="pSwish" inputmode="tel" value="${esc(me.swish)}" placeholder="070 123 45 67"></label>
-    <button class="btn p">Spara profil</button></form></section>`;
+  const history = S.bookings.filter((b) => b.user === pid && !b.guest && b.status === "confirmed" && isPast(game(b.game)) && game(b.game).recorded).sort((a, b) => new Date(game(b.game).starts) - new Date(game(a.game).starts)).slice(0, 6);
+  const res = (b) => { const g = game(b.game); if (!b.attended) return `<span class="chip rd">No-show</span>`; if (!g.result || !g.teams) return ""; const side = g.teams.light.includes(b.id) ? "light" : "dark"; const us = g.result[side], th = g.result[side === "light" ? "dark" : "light"]; return `<span class="chip ${us > th ? "" : us === th ? "bl" : "wn"}">${us > th ? "V" : us === th ? "O" : "F"} ${us}–${th}</span>`; };
+  return `<a class="back" href="#">← Tillbaka</a>
+  <section class="card"><div class="status">${avatar(p.name, "l")}<div><h1 style="font-size:26px">${esc(p.name)}</h1><div class="sub">${esc(POSITIONS[p.position] || "Ingen position")} · ${S.groups.filter((g) => isMember(g, pid)).map((g) => esc(g.name)).join(", ") || "Ingen grupp"}</div></div></div>
+    <div class="g2" style="margin-top:14px"><div><div class="tiny">Egen nivå</div>${p.level ? `${lvlDots(p.level)} <b>${p.level}</b>` : "–"}</div><div><div class="tiny">Andras betyg (${p.ratings.length})</div>${pl ? `${lvlDots(pl)} <b>${pl.toFixed(1)}</b>` : "<span class='tiny'>Inga betyg än</span>"}</div></div></section>
+  <div class="g3">${[[s.played, "Matcher"], [s.goals, "Mål"], [s.assists, "Assist"], [`${s.reliability} %`, "Pålitlighet"], [s.noShows, "No-shows"], [s.late, "Sena avbokn."]].map(([v, l]) => `<div class="card kpi"><b>${v}</b><span class="tiny">${l}</span></div>`).join("")}</div>
+  ${games ? `<section class="card"><h2>Resultat</h2><div class="bars">${[["Vinster", s.w], ["Oavgjort", s.d], ["Förluster", s.l]].map(([l, v]) => `<div class="b"><span>${l}</span><div class="t"><i style="width:${(v / games) * 100}%"></i></div><span class="tiny" style="text-align:right">${v}</span></div>`).join("")}</div>
+    <p class="tiny" style="margin:8px 0 0">${Math.round((s.w / games) * 100)} % vinster${s.fav ? ` · Mest spelat på ${esc(s.fav)}` : ""}${own ? ` · ${s.spent} kr betalat via appen` : ""}</p></section>` : ""}
+  ${history.length ? `<section class="card"><h2>Senaste matcherna</h2>${history.map((b) => { const g = game(b.game); return `<a class="row" href="#g-${g.code}" style="text-decoration:none"><span style="flex:1"><b>${esc(g.title)}</b><br><span class="tiny">${esc(kickoff(g.starts))}${b.goals ? ` · ${b.goals} mål` : ""}</span></span>${res(b)}</a>`; }).join("")}</section>` : ""}
+  ${own ? `<section class="card"><h2>Redigera profil</h2><form data-f="profile" class="stack">
+    <label class="f">Namn<input id="pName" required maxlength="60" value="${esc(p.name)}"></label>
+    <div class="grid"><label class="f">Din nivå (1 till 5)<select id="pLevel">${opts({ 1: 1, 2: 2, 3: 3, 4: 4, 5: 5 }, p.level)}</select></label><label class="f">Position<select id="pPos">${opts(POSITIONS, p.position)}</select></label></div>
+    <p class="tiny" style="margin:-4px 0 0">1 = nybörjare, 3 = spelar regelbundet, 5 = har spelat i serie. Andras betyg väger tyngre när de finns.</p>
+    <label class="f">Swish-nummer (för matcher du arrangerar)<input id="pSwish" inputmode="tel" value="${esc(p.swish)}" placeholder="070 123 45 67"></label>
+    <button class="btn p">Spara profil</button></form></section>` : ""}`;
+}
+
+function notifView() {
+  const list = S.notifs.filter((n) => n.user === S.me).sort((a, b) => b.at - a.at);
+  const html = `<h1>Aviseringar</h1><section class="card">${list.length ? list.map((n) => `<a class="notif ${n.read ? "" : "new"}" href="${esc(n.link || "#")}"><span class="dot"></span><span><b style="font-weight:600">${esc(n.text)}</b><br><span class="tiny">${esc(ago(n.at))}</span></span></a>`).join("") : `<p class="sub" style="margin:0">Inga aviseringar.</p>`}</section>
+  <p class="tiny">Välj vilka aviseringar du vill ha under <a href="#settings">Inställningar</a>.</p>`;
+  list.forEach((n) => (n.read = true));
+  return html;
+}
+
+function settingsView() {
+  const s = S.settings, p = me();
+  const sw = (key, label, hint) => `<div class="set"><label for="s-${key}" style="flex:1"><b style="font-weight:600">${label}</b>${hint ? `<span class="tiny">${hint}</span>` : ""}</label><input type="checkbox" class="switch" id="s-${key}" data-s="${key}" ${s[key] ? "checked" : ""}></div>`;
+  const u = ui.update;
+  const upd = !u ? "" : u.state === "checking" ? `<span class="tiny">Söker…</span>` : u.state === "latest" ? `<span class="chip">Du har senaste versionen</span>`
+    : u.state === "new" ? `<span class="chip wn">Version ${esc(u.version)} finns</span> <button class="btn sm p" data-a="reload">Uppdatera nu</button>` : `<span class="tiny">Kunde inte söka efter uppdatering (${esc(u.msg)})</span>`;
+  return `<a class="back" href="#">← Tillbaka</a><h1>Inställningar</h1>
+  <section class="card"><h2>Utseende</h2><div class="seg" role="group" aria-label="Tema">${[["system", "Som telefonen"], ["light", "Ljust"], ["dark", "Mörkt"]].map(([v, l]) => `<button data-a="theme" data-id="${v}" class="${s.theme === v ? "on" : ""}">${l}</button>`).join("")}</div>
+    <div class="set" style="margin-top:8px"><span style="flex:1"><b style="font-weight:600">Språk</b><span class="tiny">Engelska finns i riktiga appen</span></span><select style="width:auto" aria-label="Språk"><option>Svenska</option></select></div></section>
+  <section class="card"><h2>Aviseringar</h2>
+    ${sw("push", "Push-notiser", "På telefonen, även när appen är stängd")}${sw("email", "E-post", "")}
+    ${sw("remind24", "Påminnelse 24 timmar innan", "")}${sw("remind2", "Påminnelse 2 timmar innan", "")}
+    ${sw("waitlist", "När jag flyttas upp från väntelistan", "")}${sw("chat", "Nya chattmeddelanden", "Kan bli många i stora grupper")}</section>
+  <section class="card"><h2>Integritet</h2>
+    ${sw("showLevel", "Visa min nivå för andra", "Arrangörer ser den alltid, för lagdelningen")}${sw("showStats", "Visa min statistik på profilen", "")}</section>
+  <section class="card"><h2>Arrangör</h2>
+    <div class="set"><span style="flex:1"><b style="font-weight:600">Swish-nummer</b><span class="tiny">${p.swish ? esc(phoneFmt(p.swish)) : "Inte angivet"}</span></span><a class="btn sm" href="#p-${p.id}">Ändra</a></div>
+    ${sw("autoBalance", "Dela upp lag automatiskt", "Två timmar innan avspark")}</section>
+  <section class="card"><h2>Konto</h2>
+    <div class="set"><span style="flex:1"><b style="font-weight:600">Inloggad med Google</b><span class="tiny">${esc(p.email)}</span></span><button class="btn sm" data-a="logout">Logga ut</button></div>
+    <div class="set"><span style="flex:1"><b style="font-weight:600">Mina data</b><span class="tiny">Profil, bokningar och meddelanden som en fil</span></span><button class="btn sm" data-a="export">Ladda ner</button></div>
+    <div class="set"><span style="flex:1"><b style="font-weight:600">Börja om demon</b><span class="tiny">Tar bort allt du ändrat</span></span>${ui.confirmReset ? `<button class="btn sm dd" data-a="doReset">Ja, börja om</button>` : `<button class="btn sm d" data-a="askReset">Börja om</button>`}</div></section>
+  <section class="card"><h2>Om Lirakorpen</h2>
+    <div class="set"><span style="flex:1"><b style="font-weight:600">Version ${APP_VERSION}</b><span class="tiny">Byggd ${APP_BUILT} · demo</span></span><button class="btn sm" data-a="checkUpdate">Sök efter uppdatering</button></div>
+    <div style="min-height:24px">${upd}</div>
+    <h3>Nytt i versionerna</h3>${CHANGELOG.map(([v, t]) => `<p style="margin:4px 0 8px;font-size:14px"><b>${v}</b> ${esc(t)}</p>`).join("")}
+    <p class="tiny" style="margin:8px 0 0">Källkod: <a href="https://github.com/ludvigdavid/lirakorpen.io" target="_blank" rel="noreferrer">github.com/ludvigdavid/lirakorpen.io</a></p></section>`;
+}
+
+async function checkUpdate() {
+  ui.update = { state: "checking" }; render();
+  try {
+    const r = await fetch("version.json?t=" + Date.now(), { cache: "no-store" });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const v = String((await r.json()).version || "");
+    const newer = v.split(".").map(Number).reduce((acc, n, i) => acc ?? (n > (+APP_VERSION.split(".")[i] || 0) ? true : n < (+APP_VERSION.split(".")[i] || 0) ? false : null), null);
+    ui.update = newer ? { state: "new", version: v } : { state: "latest" };
+  } catch (e) { ui.update = { state: "error", msg: e.message || "okänt fel" }; }
+  if (location.hash === "#settings") render();
 }
 
 // ---------- render & routing ----------
-function render() {
-  $("#who").innerHTML = S.players.map((p) => `<option value="${p.id}" ${p.id === S.me ? "selected" : ""}>${esc(p.name)}</option>`).join("");
+function header() {
+  const unread = S.me ? S.notifs.filter((n) => n.user === S.me && !n.read).length : 0;
   const h = location.hash.slice(1);
+  if (!S.me) return `<a class="nav" href="#login">Logga in</a>`;
+  const p = me();
+  const on = (c) => (c ? "on" : "");
+  return `<a class="nav t ${on(!h || h.startsWith("g-"))}" href="#">Matcher</a><a class="nav t ${on(h.startsWith("gr"))}" href="#groups">Grupper</a><a class="nav t ${on(h === "new")}" href="#new">Ny match</a>
+    <a class="nav bell" href="#notifs" aria-label="Aviseringar">🔔${unread ? `<b>${unread}</b>` : ""}</a>
+    <a class="nav" href="#settings" aria-label="Inställningar" style="font-size:19px">⚙︎</a>
+    <div class="acct"><button type="button" data-a="menu" aria-expanded="${ui.menu}" aria-label="${esc(p.name)}">${avatar(p.name, "s")}<span>${esc(p.name)}</span></button>
+      <div class="menu ${ui.menu ? "open" : ""}"><a href="#p-${p.id}">Min profil och statistik</a><a href="#settings">Inställningar</a><hr><div class="lbl">Byt spelare (demo)</div>
+      ${S.players.filter((x) => x.id !== S.me).map((x) => `<button data-a="switch" data-id="${x.id}">${avatar(x.name, "s")}${esc(x.name)}</button>`).join("")}<hr><button data-a="logout">Logga ut</button></div></div>`;
+}
+function render() {
+  applyTheme();
+  autoCancel();
+  const h = location.hash.slice(1);
+  if (!S.me && h !== "login") { location.replace("#login"); return; }
+  $("#headNav").innerHTML = header();
+  $("#headNav").style.cssText = "display:flex;align-items:center;gap:2px";
+  $("#tabs").innerHTML = S.me ? [["#", "⚽", "Matcher", !h || h.startsWith("g-")], ["#groups", "👥", "Grupper", h.startsWith("gr")], ["#new", "＋", "Ny match", h === "new"], ["#p-" + S.me, "📊", "Profil", h.startsWith("p-")]].map(([href, i, l, on]) => `<a href="${href}" class="${on ? "on" : ""}"><span>${i}</span>${l}</a>`).join("") : "";
   let html;
-  if (h === "new") html = newView();
-  else if (h === "profile") html = profileView();
-  else if (h.startsWith("g-")) {
-    const g = S.games.find((x) => x.code === h.slice(2));
-    html = g ? gameView(g) : `<p class="card">Matchen finns inte.</p>`;
-  } else html = home();
-  const keepFocus = document.activeElement?.id;
+  if (h === "login") html = loginView();
+  else if (h === "new") html = newView();
+  else if (h === "groups") html = groupsView();
+  else if (h === "notifs") html = notifView();
+  else if (h === "settings") html = settingsView();
+  else if (h.startsWith("p-")) html = profileView(h.slice(2));
+  else if (h.startsWith("grp-")) { const g = S.groups.find((x) => x.code === h.slice(4)); html = g ? groupView(g) : `<p class="card">Gruppen finns inte.</p>`; }
+  else if (h.startsWith("g-")) { const g = S.games.find((x) => x.code === h.slice(2)); html = g ? gameView(g) : `<p class="card">Matchen finns inte.</p>`; }
+  else html = home();
+  const keep = document.activeElement?.id;
   $("#app").innerHTML = html;
   const m = $("#msgs"); if (m) m.scrollTop = m.scrollHeight;
-  if (keepFocus && document.getElementById(keepFocus)) document.getElementById(keepFocus).focus();
+  if (keep && document.getElementById(keep)) document.getElementById(keep).focus();
+  save();
 }
 const go = (hash) => { if (location.hash !== hash) location.hash = hash; else render(); };
 const currentGame = () => S.games.find((x) => x.code === location.hash.slice(3));
+const currentGroup = () => S.groups.find((x) => x.code === location.hash.slice(5));
 function act(fn, ok) {
   try { const r = fn(); save(); if (ok) toast(typeof ok === "function" ? ok(r) : ok); }
   catch (e) { if (e instanceof Rule) toast(e.message); else throw e; }
   render();
 }
+async function copy(text, msg = "Kopierat!") { try { await navigator.clipboard.writeText(text); toast(msg); } catch { toast("Kunde inte kopiera här"); } }
+function download(name, text, type) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; document.body.append(a); a.click(); a.remove(); }
+function resetDemo() { S = seed(); save(); resetUi(); ui.update = null; go("#"); toast("Demon är återställd"); }
 
-addEventListener("hashchange", () => { Object.assign(ui, { confirmLeave: false, guestOpen: false, confirmCancel: false, confirmRemove: null }); render(); scrollTo(0, 0); });
-$("#navNew").onclick = () => go("#new");
-$("#navProfile").onclick = () => go("#profile");
-$("#who").onchange = (e) => { S.me = e.target.value; save(); Object.assign(ui, { confirmLeave: false, guestOpen: false }); render(); toast(`Du är nu ${player(S.me).name}`); };
-$("#reset").onclick = () => { S = seed(); save(); go("#"); toast("Demon är återställd"); };
+addEventListener("hashchange", () => { resetUi(); render(); scrollTo(0, 0); });
+$("#reset").onclick = resetDemo;
+document.addEventListener("click", (e) => { if (ui.menu && !e.target.closest(".acct")) { ui.menu = false; render(); } });
 
-$("#app").addEventListener("click", async (e) => {
+document.body.addEventListener("click", async (e) => {
   const el = e.target.closest("[data-a]"); if (!el) return;
   const a = el.dataset.a, id = el.dataset.id, g = currentGame();
   const b = id && S.bookings.find((x) => x.id === id);
-  if (a === "home") return go("#");
+  if (a === "menu") { ui.menu = !ui.menu; return render(); }
+  if (a === "switch") { S.me = id; resetUi(); save(); render(); return toast(`Inloggad som ${me().name}`); }
+  if (a === "logout") { S.me = null; resetUi(); save(); return go("#login"); }
+  if (a === "chooser") { ui.chooser = true; return render(); }
+  if (a === "loginAs") { S.me = id; ui.chooser = false; save(); go("#"); return toast(`Välkommen ${me().name.split(" ")[0]}!`); }
+  if (a === "theme") { S.settings.theme = id; return render(); }
+  if (a === "checkUpdate") return checkUpdate();
+  if (a === "reload") return location.reload();
+  if (a === "askReset") { ui.confirmReset = true; return render(); }
+  if (a === "doReset") return resetDemo();
   if (a === "join") return act(() => join(g.id), (s) => (s === "confirmed" ? "Du är med!" : "Du står på väntelistan"));
+  if (a === "joinGk") return act(() => join(g.id, { role: "gk" }), (s) => (s === "confirmed" ? "Du är med som målvakt!" : "Du står på målvaktsväntelistan"));
   if (a === "guestOpen") { ui.guestOpen = true; render(); $("#guestName")?.focus(); return; }
   if (a === "confirmLeave") { ui.confirmLeave = true; return render(); }
   if (a === "noLeave") { ui.confirmLeave = false; return render(); }
   if (a === "leave") { ui.confirmLeave = false; return act(() => leave(id), b.guest ? "Kompisen är borttagen" : "Du har avbokat"); }
-  if (a === "pay") return act(() => { b.pay = b.pay === "paid" ? "unpaid" : "paid"; });
-  if (a === "refund") return act(() => { b.pay = "refunded"; }, "Markerad som återbetald");
+  if (a === "pay") return act(() => { b.pay = b.pay === "paid" ? "unpaid" : "paid"; if (b.pay === "paid") notify(b.user, `${me().name} har tagit emot din betalning för ${g.title}`, "#g-" + g.code); });
+  if (a === "refund") return act(() => { b.pay = "refunded"; notify(b.user, `Du har fått tillbaka ${g.price} kr för ${g.title}`, "#g-" + g.code); }, "Markerad som återbetald");
+  if (a === "remind") return act(() => { confirmedOf(g.id).filter((x) => x.pay === "unpaid" && x.user !== g.organiser && x.role !== "gk").forEach((x) => notify(x.user, `Påminnelse: betala ${g.price} kr för ${g.title}`, "#g-" + g.code)); }, "Påminnelse skickad");
   if (a === "askRemove") { ui.confirmRemove = id; return render(); }
   if (a === "remove") { ui.confirmRemove = null; return act(() => removePlayer(id), "Spelaren är borttagen"); }
   if (a === "cap") return act(() => setCapacity(g.id, Math.max(2, Math.min(40, +$("#cap").value))), "Antal platser sparat");
   if (a === "askCancel") { ui.confirmCancel = true; return render(); }
   if (a === "noCancel") { ui.confirmCancel = false; return render(); }
-  if (a === "cancelGame") { ui.confirmCancel = false; return act(() => { g.status = "cancelled"; S.bookings.forEach((x) => x.game === g.id && (x.owes = false)); }, "Matchen är inställd"); }
+  if (a === "cancelGame") { ui.confirmCancel = false; return act(() => cancelGame(g), "Matchen är inställd. Alla har fått en avisering."); }
+  if (a === "balance") return act(() => balance(g), "Lagen är uppdelade");
+  if (a === "shuffle") return act(() => balance(g, true), "Nya lag");
+  if (a === "rate") return act(() => { const p = player(id), v = +el.dataset.v; p.ratings = p.ratings.filter((r) => !(r.by === S.me && r.game === g.id)); p.ratings.push({ by: S.me, value: v, game: g.id }); });
+  if (a === "ics") { download(`${g.title}.ics`, icsFor(g), "text/calendar"); return toast("Kalenderfil nedladdad"); }
   if (a === "copyLink" || a === "copyPost") {
-    const left = Math.max(g.capacity - confirmedOf(g.id).length, 0);
-    const link = location.href.split("#")[0] + "#g-" + g.code;
-    const text = a === "copyLink" ? link : `${g.title}\n${kickoff(g.starts)}, ${g.venue}\n${FORMATS[g.format]} · ${g.price ? g.price + " kr" : "Gratis"} · ${left ? spotsText(left) : "Fullt"}\n${link}`;
-    try { await navigator.clipboard.writeText(text); toast("Kopierat!"); } catch { toast("Kunde inte kopiera här"); }
+    const left = Math.max(g.capacity - confirmedOf(g.id).length, 0), link = location.href.split("#")[0] + "#g-" + g.code;
+    return copy(a === "copyLink" ? link : `${g.title}\n${kickoff(g.starts)}, ${g.venue}\n${FORMATS[g.format]} · ${g.price ? g.price + " kr" : "Gratis"} · ${left ? spotsText(left) : "Fullt"}\n${link}`);
   }
+  if (a === "invite") return copy(location.href.split("#")[0] + "#grp-" + currentGroup().code, "Inbjudningslänk kopierad");
+  if (a === "joinGroup") return act(() => { const grp = group(id); grp.members.push({ user: S.me, role: "member" }); grp.members.filter((m) => m.role === "admin").forEach((m) => notify(m.user, `${me().name} gick med i ${grp.name}`, "#grp-" + grp.code)); }, "Du är med i gruppen!");
+  if (a === "leaveGroup") return act(() => { const grp = group(id); grp.members = grp.members.filter((m) => m.user !== S.me); }, "Du har lämnat gruppen");
+  if (a === "newInGroup") { ui.newGroup = id; return go("#new"); }
+  if (a === "export") { download("mina-data.json", JSON.stringify({ profil: me(), bokningar: S.bookings.filter((x) => x.user === S.me), meddelanden: S.messages.filter((m) => m.user === S.me) }, null, 2), "application/json"); return toast("Dina data är nedladdade"); }
 });
 
+document.body.addEventListener("change", (e) => {
+  const map = { fFormat: "format", fLevel: "level", fWhen: "when" };
+  if (map[e.target.id]) { ui.filter[map[e.target.id]] = e.target.value; render(); }
+  if (e.target.dataset.s) { S.settings[e.target.dataset.s] = e.target.checked; save(); toast("Sparat"); }
+});
+$("#app").addEventListener("input", (e) => {
+  if (e.target.id === "nFormat" && FORMAT_SPOTS[e.target.value]) $("#nCap").value = FORMAT_SPOTS[e.target.value];
+  if (!["nCap", "nCost", "nGk", "nFormat"].includes(e.target.id)) return;
+  const field = +$("#nCap").value - +$("#nGk").value, cost = +$("#nCost").value;
+  if (field > 0) $("#nPrice").value = Math.ceil(cost / field);
+});
 $("#app").addEventListener("submit", (e) => {
   e.preventDefault();
   const f = e.target.dataset.f, g = currentGame();
-  if (f === "guest") { const n = $("#guestName").value.trim(); if (!n) return; ui.guestOpen = false; return act(() => join(g.id, n), (s) => (s === "confirmed" ? `${n} är med!` : `${n} står på väntelistan`)); }
-  if (f === "chat") {
+  if (f === "email") return toast("I demon loggar du in med Google-knappen.");
+  if (f === "guest") { const n = $("#guestName").value.trim(); if (!n) return; ui.guestOpen = false; return act(() => join(g.id, { guest: n }), (s) => (s === "confirmed" ? `${n} är med!` : `${n} står på väntelistan`)); }
+  if (f === "chat" || f === "gchat") {
     const body = $("#chatBody").value.trim(); if (!body) return;
-    S.messages.push({ id: uid(), game: g.id, user: S.me, body, at: Date.now() }); save(); render(); $("#chatBody").focus(); return;
+    S.messages.push({ id: uid(), ...(f === "chat" ? { game: g.id } : { group: currentGroup().id }), user: S.me, body, pin: false, at: Date.now() });
+    save(); render(); $("#chatBody").focus(); return;
+  }
+  if (f === "pin") {
+    const body = $("#pinBody").value.trim(); if (!body) return;
+    return act(() => { S.messages.push({ id: uid(), game: g.id, user: S.me, body, pin: true, at: Date.now() }); confirmedOf(g.id).forEach((b) => b.user !== S.me && notify(b.user, `${g.title}: ${body}`, "#g-" + g.code)); }, "Skickat till alla anmälda");
+  }
+  if (f === "record") {
+    return act(() => {
+      for (const b of confirmedOf(g.id)) { b.attended = $("#att-" + b.id).checked; b.goals = Math.max(0, +$("#gl-" + b.id).value || 0); }
+      if (g.teams && $("#sL")) g.result = { light: +$("#sL").value || 0, dark: +$("#sD").value || 0 };
+      g.recorded = true;
+      confirmedOf(g.id).forEach((b) => b.user !== S.me && notify(b.user, `Resultatet från ${g.title} är inlagt. Betygsätt dina medspelare!`, "#g-" + g.code));
+    }, "Resultatet är sparat");
   }
   if (f === "profile") {
-    const p = player(S.me);
-    const sw = $("#pSwish").value.replace(/\D/g, "");
+    const p = me(), sw = $("#pSwish").value.replace(/\D/g, "");
     if (sw && !/^07\d{8}$/.test(sw)) return toast("Ange ett giltigt Swish-nummer, t.ex. 070 123 45 67.");
     Object.assign(p, { name: $("#pName").value.trim() || p.name, level: +$("#pLevel").value || null, position: $("#pPos").value, swish: sw });
     save(); render(); return toast("Sparat!");
   }
+  if (f === "newGroup") {
+    const grp = { id: uid(), code: uid().slice(0, 6), name: $("#ngName").value.trim(), desc: $("#ngDesc").value.trim(), priorityHours: 48, members: [{ user: S.me, role: "admin" }] };
+    S.groups.push(grp); save(); go("#grp-" + grp.code); return toast("Gruppen är skapad. Bjud in med länken!");
+  }
   if (f === "new") {
     const [y, m, d] = $("#nDate").value.split("-").map(Number), [hh, mm] = $("#nTime").value.split(":").map(Number);
-    const starts = localToIso(y, m, d, hh, mm);
-    if (new Date(starts) < new Date()) return toast("Avspark måste vara i framtiden.");
+    const first = localToIso(y, m, d, hh, mm);
+    if (new Date(first) < new Date()) return toast("Avspark måste vara i framtiden.");
     const sw = $("#nSwish").value.replace(/\D/g, "");
     if (sw && !/^07\d{8}$/.test(sw)) return toast("Ange ett giltigt Swish-nummer, t.ex. 070 123 45 67.");
-    const g2 = { id: uid(), code: uid().slice(0, 6), status: "open", organiser: S.me, title: $("#nTitle").value.trim(), venue: $("#nVenue").value.trim(), address: $("#nAddr").value.trim(),
-      starts, duration: +$("#nDur").value || 60, format: $("#nFormat").value, surface: $("#nSurface").value, level: $("#nLevel").value, capacity: Math.max(2, Math.min(40, +$("#nCap").value || 14)),
-      pitchCost: +$("#nCost").value || 0, price: +$("#nPrice").value || 0, swish: sw, freeCancel: +$("#nFree").value || 0, notes: $("#nNotes").value.trim(), visibility: $("#nPublic").checked ? "public" : "unlisted" };
-    S.games.push(g2);
-    if (sw) player(S.me).swish = sw;
-    if ($("#nJoin").checked) S.bookings.push({ id: uid(), game: g2.id, user: S.me, guest: null, status: "confirmed", pay: "waived", owes: false, at: Date.now() });
-    save(); go("#g-" + g2.code); toast("Matchen är skapad. Dela länken!");
+    const cap = Math.max(2, Math.min(40, +$("#nCap").value || 14));
+    const repeat = $("#nRepeat").checked, series = repeat ? uid() : null;
+    let firstGame;
+    for (let w = 0; w < (repeat ? 4 : 1); w++) {
+      const ng = { id: uid(), code: uid().slice(0, 6), status: "open", organiser: S.me, title: $("#nTitle").value.trim(), venue: $("#nVenue").value.trim(), address: $("#nAddr").value.trim(),
+        starts: new Date(new Date(first).getTime() + w * 7 * D).toISOString(), duration: +$("#nDur").value || 60, format: $("#nFormat").value, surface: $("#nSurface").value, level: $("#nLevel").value,
+        capacity: cap, gkSlots: Math.min(+$("#nGk").value || 0, cap - 1), minPlayers: Math.min(+$("#nMin").value || 0, cap), pitchCost: +$("#nCost").value || 0, price: +$("#nPrice").value || 0, swish: sw,
+        freeCancel: +$("#nFree").value || 0, refund: $("#nRefund").value, group: $("#nGroup")?.value || null, notes: $("#nNotes").value.trim(), visibility: $("#nPublic").checked ? "public" : "unlisted", teams: null, result: null, recorded: false, series };
+      S.games.push(ng); firstGame ||= ng;
+      if ($("#nJoin").checked) S.bookings.push({ id: uid(), game: ng.id, user: S.me, guest: null, role: "field", status: "confirmed", pay: "waived", owes: false, attended: null, goals: 0, assists: 0, at: Date.now() });
+      if (ng.group) group(ng.group).members.forEach((x) => x.user !== S.me && notify(x.user, `Ny match i ${group(ng.group).name}: ${ng.title} ${kickoff(ng.starts)}`, "#g-" + ng.code));
+    }
+    if (sw) me().swish = sw;
+    ui.newGroup = null; save(); go("#g-" + firstGame.code); toast(repeat ? "Fyra matcher skapade, en per vecka" : "Matchen är skapad. Dela länken!");
   }
 });
-$("#app").addEventListener("input", (e) => {
-  if (!["nCap", "nCost"].includes(e.target.id)) return;
-  const cap = +$("#nCap").value, cost = +$("#nCost").value;
-  if (cap > 0) $("#nPrice").value = Math.ceil(cost / cap);
-});
 
-save();
 render();
 }
 </script>
