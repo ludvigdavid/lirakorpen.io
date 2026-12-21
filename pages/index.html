@@ -196,9 +196,10 @@ form.banf input{flex:1 1 180px}form.banf select{width:auto}
 <script>
 {
 // Bump on every change, together with version.json, so the update check finds it.
-const APP_VERSION = "1.6.0";
+const APP_VERSION = "1.7.0";
 const APP_BUILT = "2026-12-21";
 const CHANGELOG = [
+  ["1.7.0", "Ny flik Planer: kommunens konstgräsplaner och fotbollshallar i Göteborg med länkar för bokning, karta och en knapp för att skapa en match där. Admin kan lägga till, ändra och ta bort planer. Inställningar ligger i namnmenyn under Min profil. Fixat: Redigera match syntes inte i ljust läge. Ny integritetspolicy, länkad längst ner i profilen och på inloggningssidan."],
   ["1.6.0", "Arrangörens e-post syns på matchsidan. Swish-numret syns bara för spelare som loggat in med Google och anmält sig till arrangörens match, och det skyddas i databasen. Versionsinfo och uppdateringar syns bara för admin. Knappen heter nu Logga in med Google."],
   ["1.5.2", "Nivån visas med namn även i grupplistor, i stället för prickar."],
   ["1.5.1", "Nya nivånamn: Kass, Hyfsad, Duktig, Avancerad och Elitspelare."],
@@ -233,6 +234,8 @@ const H = 36e5, D = 864e5;
 
 // Line icons (Lucide style), drawn with currentColor so they follow the theme.
 const ICONS = {
+  field: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M12 5v14"/><circle cx="12" cy="12" r="2.5"/>',
+  ext: '<path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
   calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
   users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
   plus: '<circle cx="12" cy="12" r="10"/><path d="M8 12h8M12 8v8"/>',
@@ -286,6 +289,8 @@ function localToIso(y, m, d, hh, mm) {
 
 // ---------- seed ----------
 const DEFAULT_SETTINGS = () => ({ theme: "system", push: true, email: true, remind24: true, remind2: true, waitlist: true, chat: false, showLevel: true, showStats: true, autoBalance: false });
+// Built-in list: the demo uses it, and the live site falls back to it until the database has lk_venues.
+const VENUES = [{"id":"gbg-heden","area":"Göteborg","name":"Heden","place":"Centrum","kind":"turf","sizes":"11-manna (3 st), 7-manna (2 st)","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-valhalla","area":"Göteborg","name":"Valhalla IP","place":"Johanneberg","kind":"turf","sizes":"11-manna, uppvärmd","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-guldheden","area":"Göteborg","name":"Guldheden Södra","place":"Guldheden","kind":"turf","sizes":"11-manna, 5-manna","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-gronavallen","area":"Göteborg","name":"Gröna Vallen","place":"Majorna","kind":"turf","sizes":"11-manna","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-dalen","area":"Göteborg","name":"Dalens bollplan","place":"Slottsskogen","kind":"turf","sizes":"7-manna, utan gummigranulat","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-karljohan","area":"Göteborg","name":"Karl Johanstorgets bollplan","place":"Majorna","kind":"turf","sizes":"","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-harlanda","area":"Göteborg","name":"Härlanda Park","place":"Kålltorp","kind":"turf","sizes":"11-manna (2 st)","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-overas","area":"Göteborg","name":"Överåsvallen","place":"Lunden","kind":"turf","sizes":"11-manna","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-kviberg","area":"Göteborg","name":"Kvibergs Park","place":"Kviberg","kind":"turf","sizes":"11-manna (3 st), 7-manna (3 st)","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-gamlestad","area":"Göteborg","name":"Gamlestadsvallen","place":"Gamlestaden","kind":"turf","sizes":"11-manna","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-bergsjo","area":"Göteborg","name":"Bergsjövallen","place":"Bergsjön","kind":"turf","sizes":"11-manna","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-kortedala","area":"Göteborg","name":"Kortedalavallen","place":"Kortedala","kind":"turf","sizes":"7-manna","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-lemming","area":"Göteborg","name":"Lemmingvallen","place":"Utby","kind":"turf","sizes":"11-manna","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-blasebo","area":"Göteborg","name":"Bläsebovallen","place":"Hjällbo","kind":"turf","sizes":"11-manna","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-gunnared","area":"Göteborg","name":"Gunnaredsplan","place":"Angered","kind":"turf","sizes":"11-manna","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-lovgarde","area":"Göteborg","name":"Lövgärdesplan","place":"Lövgärdet","kind":"turf","sizes":"11-manna","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-bergum","area":"Göteborg","name":"Bergumsvallen","place":"Olofstorp","kind":"turf","sizes":"11-manna","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-backa","area":"Göteborg","name":"Backavallen","place":"Backa","kind":"turf","sizes":"11-manna","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-generator","area":"Göteborg","name":"Generatorsplan","place":"Backaplan","kind":"turf","sizes":"11-manna","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-farjenas","area":"Göteborg","name":"Färjenäsplan","place":"Eriksberg","kind":"turf","sizes":"9-manna","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-krokang","area":"Göteborg","name":"Krokängsplan","place":"Eriksberg","kind":"turf","sizes":"11-manna","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-nwarena","area":"Göteborg","name":"Nordic Wellness Arena","place":"Lundby","kind":"turf","sizes":"11-manna","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-lillhag","area":"Göteborg","name":"Lillhagsplan","place":"Skogome","kind":"turf","sizes":"11-manna","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-klareberg","area":"Göteborg","name":"Klarebergsvallen","place":"Kärra","kind":"turf","sizes":"11-manna","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-salofjord","area":"Göteborg","name":"Sälöfjordsvallen","place":"Kyrkbyn","kind":"turf","sizes":"11-manna","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-torslanda","area":"Göteborg","name":"Torslandavallen","place":"Torslanda","kind":"turf","sizes":"11-manna","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-tuve","area":"Göteborg","name":"Tuvevallen","place":"Tuve","kind":"turf","sizes":"11-manna","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-apelsin","area":"Göteborg","name":"Apelsinplan","place":"Tynnered","kind":"turf","sizes":"11-manna","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-flatas","area":"Göteborg","name":"Flatåsplan","place":"Västra Frölunda","kind":"turf","sizes":"7-manna","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-ruddalen","area":"Göteborg","name":"Ruddalen","place":"Frölunda","kind":"turf","sizes":"11-manna (2 st)","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-kobben","area":"Göteborg","name":"Kobbens IP","place":"Sisjön","kind":"turf","sizes":"11-manna","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-pavelund","area":"Göteborg","name":"Påvelundsplan","place":"Påvelund","kind":"turf","sizes":"11-manna","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-akered","area":"Göteborg","name":"Åkeredsvallen","place":"Åkered","kind":"turf","sizes":"11-manna, 9-manna","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-valen","area":"Göteborg","name":"Välen","place":"Västra Frölunda","kind":"turf","sizes":"11-manna","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-donso","area":"Göteborg","name":"Donsövallen","place":"Donsö","kind":"turf","sizes":"11-manna","book":"https://bokningochbidrag.goteborg.se/gbg_login/login.html","info":"","note":""},{"id":"gbg-serneke","area":"Göteborg","name":"Prioritet Serneke Arena, fotbollshall","place":"Kviberg, Krutvägen 2–4","kind":"indoor","sizes":"","book":"mailto:Bokning@prioritetsernekearena.se","info":"https://www.prioritetsernekearena.se/boka-hall/fotbollshall/","note":"Bokas via e-post eller 031-395 11 00."}];
 function seed() {
   if (!DEMO) return { players: [], me: null, groups: [], games: [], bookings: [], messages: [], notifs: [], audit: [], settings: DEFAULT_SETTINGS() };
   const P = (name, email, level, position, swish = "") => ({ id: uid(), name, email, level, position, swish, ratings: [] });
@@ -363,6 +368,7 @@ if (!S || !S.players) S = seed();
 if (!DEMO) { try { S.settings = { ...DEFAULT_SETTINGS(), ...JSON.parse(localStorage.getItem("lk.settings")) }; } catch {} S.loading = true; }
 S.settings ||= seed().settings;
 S.audit ||= [];
+S.venues ||= structuredClone(VENUES);
 if (S.players.length && !S.players.some((p) => p.role === "admin")) S.players[0].role = "admin";
 const save = () => {
   try { if (DEMO) localStorage.setItem(KEY, JSON.stringify(S)); else localStorage.setItem("lk.settings", JSON.stringify(S.settings)); } catch {}
@@ -374,7 +380,7 @@ const save = () => {
 // pull and written to the lk_ tables; spot changes go through database functions.
 const SB_URL = "https://ewpphazmmvgoazbuzzho.supabase.co", SB_KEY = "sb_publishable_lWFKbW4At1jGYFqGjjnZlw_u6yk2G3r";
 const SB_LIB = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js";
-const SCHEMA_WANTED = 4; // bump together with lk_schema_version() in supabase.sql
+const SCHEMA_WANTED = 5; // bump together with lk_schema_version() in supabase.sql
 let schemaOld = false, noGuestCol = false, schemaVer = 0, mySwish = null;
 let sb = null, snap = null, dirty = false, pullT = null, queue = Promise.resolve();
 const msOf = (t) => (t ? new Date(t).getTime() : null), isoOf = (n) => new Date(n).toISOString();
@@ -389,6 +395,7 @@ const SPECS = [
   { t: "lk_ratings", pk: ["by_user", "to_user", "game_id"], del: true, rows: () => S.players.flatMap((p) => p.ratings.map((x) => ({ by_user: x.by, to_user: p.id, game_id: x.game, value: x.value }))) },
   { t: "lk_notifs", pk: ["id"], rows: () => S.notifs.map((n) => ({ id: n.id, user_id: n.user, text: n.text, link: n.link || null, at: isoOf(n.at), read: !!n.read })) },
   { t: "lk_audit", pk: ["id"], rows: () => S.audit.map((a) => ({ id: a.id, by_user: a.by, text: a.text, at: isoOf(a.at) })) },
+  { t: "lk_venues", pk: ["id"], del: true, rows: () => (schemaVer >= 5 ? S.venues.map(({ id, area, ...data }) => ({ id, area, data })) : []) },
 ];
 const snapshot = () => SPECS.map((sp) => new Map(sp.rows().map((row) => [sp.pk.map((k) => row[k]).join("|"), JSON.stringify(row)])));
 const sameSnap = (a, b) => a.every((m, i) => m.size === b[i].size && [...m].every(([k, v]) => b[i].get(k) === v));
@@ -439,6 +446,7 @@ async function pull() {
   const gsw = schemaVer >= 4 ? Object.fromEntries((await q(sb.rpc("lk_game_swish"))).map((x) => [x.game_id, x.swish])) : null;
   const admin = players.some((p) => p.id === uid && p.role === "admin");
   const audit = admin ? await q(sb.from("lk_audit").select("*").order("at", { ascending: false }).limit(300)) : [];
+  const venues = schemaVer >= 5 ? (await q(sb.from("lk_venues").select("*").order("created_at"))).map((v) => ({ id: v.id, area: v.area, ...v.data })) : structuredClone(VENUES);
   if (dirty) return;
   if (!players.some((p) => p.id === uid)) { await sb.auth.signOut(); return location.reload(); }
   const em = Object.fromEntries(emails.map((e) => [e.id, e.email]));
@@ -451,7 +459,7 @@ async function pull() {
     bookings: bookings.map((b) => ({ id: b.id, game: b.game_id, user: b.user_id, guest: b.guest, role: b.role, status: b.status, pay: b.pay, owes: b.owes, at: msOf(b.at), attended: b.data?.attended ?? null, goals: b.data?.goals || 0, assists: b.data?.assists || 0 })),
     messages: messages.reverse().map((m) => ({ id: m.id, game: m.game_id, group: m.group_id, user: m.user_id, body: m.body, pin: m.pin, at: msOf(m.at) })),
     notifs: notifs.map((n) => ({ id: n.id, user: n.user_id, text: n.text, link: n.link, at: msOf(n.at), read: n.read })),
-    audit: audit.map((a) => ({ id: a.id, by: a.by_user, text: a.text, at: msOf(a.at) })),
+    audit: audit.map((a) => ({ id: a.id, by: a.by_user, text: a.text, at: msOf(a.at) })), venues,
   };
   snap = snapshot(); mySwish = me()?.swish ?? null;
   if (!S.loading) liveRender();
@@ -704,7 +712,7 @@ let toastT;
 function toast(msg) { const t = $("#toast"); t.textContent = msg; t.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => (t.style.opacity = 0), 2800); }
 const spotsText = (n) => (n === 1 ? "1 plats kvar" : `${n} platser kvar`);
 const ui = { confirmLeave: false, guestOpen: false, confirmCancel: false, confirmRemove: null, menu: false, filter: { format: "", level: "", when: "" }, update: null, confirmReset: false };
-const resetUi = () => Object.assign(ui, { gmenu: false, proofView: null, banFor: null, admCancel: null, confirmLeave: false, guestOpen: false, confirmCancel: false, confirmRemove: null, menu: false, confirmReset: false });
+const resetUi = () => Object.assign(ui, { gmenu: false, proofView: null, banFor: null, admCancel: null, confirmLeave: false, guestOpen: false, confirmCancel: false, confirmRemove: null, menu: false, confirmReset: false, venueEdit: null });
 const plink = (pid, name) => `<a href="#p-${esc(pid)}">${esc(name)}</a>`;
 
 function gameCard(g) {
@@ -730,9 +738,10 @@ function loginView() {
     <div class="tiny" style="margin:12px 0">eller</div><form class="stack" data-f="email"><input type="email" id="loginEmail" placeholder="Din e-post" required autocomplete="email"><button class="btn p">Skicka inloggningslänk</button></form>
     <div class="tiny" style="margin:12px 0">eller</div>
     ${ui.guestLogin ? `<form class="stack" data-f="guestLogin"><input id="guestLoginName" required maxlength="40" placeholder="Ditt namn, som arrangören ser" autocomplete="name"><button class="btn">Fortsätt som gäst</button></form>
-      <p class="tiny" style="margin-top:8px">Som gäst kan du anmäla dig, chatta och betala, men inte skapa matcher. Kontot finns bara i den här webbläsaren tills du sparar det med Google.</p>`
+      <p class="tiny" style="margin-top:8px">Som gäst kan du anmäla dig, chatta och betala, men inte skapa matcher. Kontot finns bara i den här webbläsaren tills du loggar in med Google.</p>`
       : `<button class="btn" data-a="guestLogin" style="width:100%">Fortsätt som gäst</button>`}
-    <p class="tiny" style="margin-top:12px">Öppna e-postlänken i samma webbläsare som du begärde den i.</p></section>`;
+    <p class="tiny" style="margin-top:12px">Öppna e-postlänken i samma webbläsare som du begärde den i.</p>
+    <p class="tiny" style="margin:10px 0 0">Genom att logga in godkänner du vår ${privacyLink("integritetspolicy")}.</p></section>`;
   return `<section class="card login"><h1 style="font-size:26px">Logga in på Lirakorpen</h1><p class="sub">Du behöver ett konto för att anmäla dig, så arrangören vet vem som kommer.</p>
     ${ui.chooser ? `<div style="text-align:left;border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-top:14px">
       <div style="padding:12px 14px;display:flex;gap:10px;align-items:center">${gIcon()}<b>Välj ett konto</b></div>
@@ -741,6 +750,7 @@ function loginView() {
       <p class="tiny" style="margin-top:10px">${DEMO ? "I demon låtsas vi vara Google. I riktiga appen öppnas Googles inloggning." : `Googles inloggning kopplas på senare. Tills dess skriver du namn och e-post här.${S.players.length ? "" : " Den första som loggar in blir admin."}`}</p>`
     : `<button class="gbtn" data-a="chooser" style="margin-top:14px">${gIcon()}Fortsätt med Google</button>
       <div class="tiny" style="margin:12px 0">eller</div><form class="stack" data-f="email"><input type="email" id="loginEmail" placeholder="Din e-post" required><button class="btn p">Skicka inloggningslänk</button></form>`}
+    <p class="tiny" style="margin:14px 0 0">Genom att logga in godkänner du vår ${privacyLink("integritetspolicy")}.</p>
   </section>`;
 }
 
@@ -984,7 +994,8 @@ function newView(g = null) {
   // Same form for a new game and for editing one (g).
   const ymd = (iso) => fmt({ year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso));
   const d = g ? ymd(g.starts) : ymd(Date.now() + 2 * D), hm = g ? time(g.starts) : "19:00";
-  const v = (k, def) => esc(g ? g[k] ?? def : def);
+  const pre = !g && prefillVenue; prefillVenue = null;
+  const v = (k, def) => esc(g ? g[k] ?? def : pre && k === "venue" ? pre.name : pre && k === "address" ? pre.place : def);
   const opts = (o, sel) => Object.entries(o).map(([v, l]) => `<option value="${v}" ${v === sel ? "selected" : ""}>${l}</option>`).join("");
   const adminGroups = S.groups.filter((g) => isAdmin(g, S.me));
   return `<a class="back" href="${g ? "#g-" + g.code : "#"}">${ic("left")} Tillbaka</a><section class="card"><h1 style="font-size:26px">${g ? "Redigera match" : "Ny match"}</h1>
@@ -1026,7 +1037,8 @@ function profileView(pid) {
     <div class="grid"><label class="f">Din nivå<select id="pLevel">${opts(PLAYER_LEVELS, p.level)}</select></label><label class="f">Position<select id="pPos">${opts(POSITIONS, p.position)}</select></label></div>
     <p class="tiny" style="margin:-4px 0 0">Kass = har knappt spelat, Duktig = spelar regelbundet, Elitspelare = har spelat på hög nivå. Andras betyg väger tyngre när de finns.</p>
     <label class="f">Swish-nummer (för matcher du arrangerar)<input id="pSwish" inputmode="tel" value="${esc(p.swish)}" placeholder="070 123 45 67"></label>
-    <button class="btn p">Spara profil</button></form></section>` : ""}`;
+    <button class="btn p">Spara profil</button></form></section>
+    <p class="tiny" style="text-align:center;margin:8px 0 0">${privacyLink("Integritetspolicy")} · Så hanterar vi dina uppgifter</p>` : ""}`;
 }
 
 function banForm(pid) {
@@ -1135,7 +1147,7 @@ function settingsView() {
     <div class="set"><span style="flex:1"><b style="font-weight:600">Version ${APP_VERSION}</b><span class="tiny">Byggd ${APP_BUILT}${DEMO ? " · demo" : ""}</span></span>${isSiteAdmin() ? `<button class="btn sm" data-a="checkUpdate">Sök efter uppdatering</button>` : ""}</div>
     ${isSiteAdmin() ? `<div style="min-height:24px">${upd}</div>
     <h3>Nytt i versionerna</h3>${CHANGELOG.map(([v, t]) => `<p style="margin:4px 0 8px;font-size:14px"><b>${v}</b> ${esc(t)}</p>`).join("")}` : ""}
-    <p class="tiny" style="margin:8px 0 0">Källkod: <a href="https://github.com/ludvigdavid/lirakorpen.io" target="_blank" rel="noreferrer">github.com/ludvigdavid/lirakorpen.io</a></p></section>`;
+    <p class="tiny" style="margin:8px 0 0">${privacyLink()} · Källkod: <a href="https://github.com/ludvigdavid/lirakorpen.io" target="_blank" rel="noreferrer">github.com/ludvigdavid/lirakorpen.io</a></p></section>`;
 }
 
 async function checkUpdate() {
@@ -1157,11 +1169,10 @@ function header() {
   if (!S.me) return `<a class="nav" href="#login">Logga in</a>`;
   const p = me();
   const on = (c) => (c ? "on" : "");
-  return `<a class="nav t ${on(!h || h.startsWith("g-"))}" href="#">Matcher</a><a class="nav t ${on(h.startsWith("gr"))}" href="#groups">Grupper</a><a class="nav t ${on(h === "new")}" href="#new">Ny match</a>${isSiteAdmin() ? `<a class="nav t ${on(h === "admin")}" href="#admin">Admin</a>` : ""}
+  return `<a class="nav t ${on(!h || h.startsWith("g-"))}" href="#">Matcher</a><a class="nav t ${on(h === "venues")}" href="#venues">Planer</a><a class="nav t ${on(h.startsWith("gr"))}" href="#groups">Grupper</a><a class="nav t ${on(h === "new")}" href="#new">Ny match</a>${isSiteAdmin() ? `<a class="nav t ${on(h === "admin")}" href="#admin">Admin</a>` : ""}
     <a class="nav bell" href="#notifs" aria-label="Aviseringar">${ic("bell", 21)}${unread ? `<b>${unread}</b>` : ""}</a>
-    <a class="nav" href="#settings" aria-label="Inställningar">${ic("settings", 21)}</a>
     <div class="acct"><button type="button" data-a="menu" aria-expanded="${ui.menu}" aria-label="${esc(p.name)}">${avatar(p.name, "s")}<span class="who">${esc(p.name.split(" ")[0])}</span></button>
-      <div class="menu ${ui.menu ? "open" : ""}"><a href="#p-${p.id}">Min profil och statistik</a>${isSiteAdmin() ? `<a href="#admin">Admin</a>` : ""}<a href="#settings">Inställningar</a>${DEMO ? `<hr><div class="lbl">Byt spelare (demo)</div>
+      <div class="menu ${ui.menu ? "open" : ""}"><a href="#p-${p.id}">${ic("user", 18)} Min profil</a><a href="#settings">${ic("settings", 18)} Inställningar</a>${isSiteAdmin() ? `<a href="#admin">${ic("shield", 18)} Admin</a>` : ""}${DEMO ? `<hr><div class="lbl">Byt spelare (demo)</div>
       ${S.players.filter((x) => x.id !== S.me).map((x) => `<button data-a="switch" data-id="${x.id}">${avatar(x.name, "s")}${esc(x.name)}${x.role === "admin" ? " · admin" : banOf(x.id) ? " · avstängd" : ""}</button>`).join("")}` : ""}<hr><button data-a="logout">Logga ut</button></div></div>`;
 }
 function render() {
@@ -1176,12 +1187,13 @@ function render() {
   if (!S.me && h !== "login") { if (h) ui.after = "#" + h; location.replace("#login"); return; }
   $("#headNav").innerHTML = header();
   $("#headNav").style.cssText = "display:flex;align-items:center;gap:2px";
-  $("#tabs").innerHTML = S.me ? [["#", ic("calendar", 22), "Matcher", !h || h.startsWith("g-")], ["#groups", ic("users", 22), "Grupper", h.startsWith("gr")], ["#new", ic("plus", 22), "Ny match", h === "new"], ["#p-" + S.me, ic("user", 22), "Profil", h.startsWith("p-")], ...(isSiteAdmin() ? [["#admin", ic("shield", 22), "Admin", h === "admin"]] : [])].map(([href, i, l, on]) => `<a href="${href}" class="${on ? "on" : ""}"><span>${i}</span>${l}</a>`).join("") : "";
+  $("#tabs").innerHTML = S.me ? [["#", ic("calendar", 22), "Matcher", !h || h.startsWith("g-")], ["#groups", ic("users", 22), "Grupper", h.startsWith("gr")], ["#new", ic("plus", 22), "Ny match", h === "new"], ["#venues", ic("field", 22), "Planer", h === "venues"], ...(isSiteAdmin() ? [["#admin", ic("shield", 22), "Admin", h === "admin"]] : [])].map(([href, i, l, on]) => `<a href="${href}" class="${on ? "on" : ""}"><span>${i}</span>${l}</a>`).join("") : "";
   let html;
   if (h === "login") html = loginView();
   else if (h === "new") html = !DEMO && isGuest() ? `<a class="back" href="#">${ic("left")} Tillbaka</a><section class="card"><h2>Gäster kan inte skapa matcher</h2><p class="sub">Logga in med Google, så kan du skapa och arrangera matcher.</p><button class="btn p" data-a="linkGoogle">Logga in med Google</button></section>` : newView();
   else if (h.startsWith("edit-")) { const g = S.games.find((x) => x.code === h.slice(5)); html = !g ? `<p class="card">Matchen finns inte.</p>` : g.organiser === S.me || isSiteAdmin() ? newView(g) : `<p class="card">Bara arrangören kan ändra matchen.</p>`; }
   else if (h === "groups") html = groupsView();
+  else if (h === "venues") html = venuesView();
   else if (h === "notifs") html = notifView();
   else if (h === "settings") html = settingsView();
   else if (h === "admin") html = adminView();
@@ -1196,6 +1208,38 @@ function render() {
   const m = $("#msgs"); if (m) m.scrollTop = m.scrollHeight;
   if (keep && document.getElementById(keep)) document.getElementById(keep).focus();
   save();
+}
+const PRIVACY_URL = DEMO ? "../privacy.html" : "privacy.html";
+const privacyLink = (txt = "Integritetspolicy") => `<a href="${PRIVACY_URL}" target="_blank" rel="noreferrer">${txt}</a>`;
+let prefillVenue = null;
+const KINDS = { turf: "Konstgräs", grass: "Gräs", indoor: "Inomhus" };
+const safeUrl = (u) => (/^(https?:|mailto:|tel:)/i.test(u || "") ? u : "");
+function venueForm(x) {
+  const k = x || { name: "", place: "", kind: "turf", sizes: "", book: "", info: "", note: "", area: ui.venueArea || "Göteborg" };
+  return `<form class="stack card" data-f="venue" data-id="${x ? x.id : ""}" style="margin:10px 0"><h3 style="margin:0">${x ? "Ändra plan" : "Lägg till plan eller hall"}</h3>
+    <div class="grid"><label class="f">Namn<input id="vName" required maxlength="80" value="${esc(k.name)}"></label><label class="f">Område<input id="vArea" required maxlength="40" value="${esc(k.area)}"></label></div>
+    <div class="grid"><label class="f">Stadsdel eller adress<input id="vPlace" maxlength="120" value="${esc(k.place)}"></label><label class="f">Typ<select id="vKind">${Object.entries(KINDS).map(([a, l]) => `<option value="${a}" ${a === k.kind ? "selected" : ""}>${l}</option>`).join("")}</select></label></div>
+    <div class="grid"><label class="f">Storlekar (t.ex. 11, 7)<input id="vSizes" maxlength="60" value="${esc(k.sizes)}"></label><label class="f">Bokningslänk<input id="vBook" maxlength="300" value="${esc(k.book)}" placeholder="https://… eller mailto:…"></label></div>
+    <div class="grid"><label class="f">Mer info (länk)<input id="vInfo" maxlength="300" value="${esc(k.info)}"></label><label class="f">Anteckning<input id="vNote" maxlength="200" value="${esc(k.note)}"></label></div>
+    <div class="inline"><button class="btn p">Spara</button><button type="button" class="btn" data-a="venueClose">Avbryt</button>${x ? `<button type="button" class="btn dd" data-a="venueDel" data-id="${x.id}" style="margin-left:auto">Ta bort</button>` : ""}</div></form>`;
+}
+function venuesView() {
+  const areas = [...new Set(S.venues.map((x) => x.area))].sort((a, b) => a.localeCompare(b, "sv"));
+  const area = areas.includes(ui.venueArea) ? ui.venueArea : areas.includes("Göteborg") ? "Göteborg" : areas[0];
+  const kind = ui.venueKind || "";
+  const list = S.venues.filter((x) => x.area === area && (!kind || x.kind === kind)).sort((a, b) => a.name.localeCompare(b.name, "sv"));
+  const admin = isSiteAdmin();
+  const maps = (x) => "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(`${x.name}, ${x.place ? x.place + ", " : ""}${x.area}`);
+  const row = (x) => ui.venueEdit === x.id ? venueForm(x) : `<div class="row vrow" data-q="${esc((x.name + " " + x.place + " " + x.sizes).toLowerCase())}"><div class="nm"><b style="font-weight:600">${esc(x.name)}</b>
+      <div class="tiny">${[x.place, KINDS[x.kind], x.sizes].filter(Boolean).map(esc).join(" · ")}</div>${x.note ? `<div class="tiny">${esc(x.note)}</div>` : ""}
+      <div class="inline" style="margin-top:6px;gap:6px">${safeUrl(x.book) ? `<a class="btn sm p" href="${esc(safeUrl(x.book))}" target="_blank" rel="noreferrer">Boka ${ic("ext", 14)}</a>` : ""}<a class="btn sm" href="${esc(maps(x))}" target="_blank" rel="noreferrer">${ic("pin", 14)} Karta</a>${safeUrl(x.info) ? `<a class="btn sm" href="${esc(safeUrl(x.info))}" target="_blank" rel="noreferrer">Mer info</a>` : ""}<button class="btn sm" data-a="venueMatch" data-id="${x.id}">Skapa match</button>${admin ? `<button class="btn sm" data-a="venueEdit" data-id="${x.id}" aria-label="Ändra">${ic("pencil", 14)}</button>` : ""}</div></div></div>`;
+  return `<section class="card"><h2>Planer och hallar</h2><p class="sub">Planer och hallar som går att boka. Boka planen där, och skapa sedan en match här så att andra kan anmäla sig.</p>
+    <div class="grid"><label class="f">Område<select id="vAreaSel">${areas.map((a) => `<option ${a === area ? "selected" : ""}>${esc(a)}</option>`).join("")}</select></label>
+    <label class="f">Typ<select id="vKindSel"><option value="">Alla</option>${Object.entries(KINDS).map(([a, l]) => `<option value="${a}" ${a === kind ? "selected" : ""}>${l}</option>`).join("")}</select></label></div>
+    <label class="f" style="margin-top:10px">Sök<input id="vSearch" type="search" placeholder="Namn eller stadsdel" autocomplete="off"></label>
+    ${admin ? (ui.venueEdit === "new" ? venueForm(null) : `<button class="btn sm" data-a="venueNew" style="margin-top:10px">${ic("plus", 14)} Lägg till plan</button>`) : ""}
+    <div style="margin-top:10px">${list.map(row).join("") || `<p class="sub">Inga planer här än.</p>`}</div>
+    <p class="tiny" style="margin:10px 0 0">${list.length} st. Kommunens planer bokas i <a href="https://bokningochbidrag.goteborg.se/gbg_login/login.html" target="_blank" rel="noreferrer">Göteborgs Stads e-tjänst</a>.${admin ? "" : " Saknas en plan? Säg till en admin."}</p></section>`;
 }
 const go = (hash) => { if (location.hash !== hash) location.hash = hash; else render(); };
 const currentGame = () => S.games.find((x) => x.code === location.hash.slice(3));
@@ -1225,6 +1269,10 @@ document.body.addEventListener("click", async (e) => {
   if (a === "gmenu") { ui.gmenu = !ui.gmenu; ui.menu = false; return render(); }
   if (a === "leaveFromMenu") { ui.gmenu = false; ui.confirmLeave = true; render(); return document.querySelector(".warnbox")?.scrollIntoView({ behavior: "smooth", block: "center" }); }
   if (a === "menu") { ui.menu = !ui.menu; return render(); }
+  if (a === "venueNew" || a === "venueEdit") { if (!isSiteAdmin()) return; ui.venueEdit = a === "venueNew" ? "new" : id; return render(); }
+  if (a === "venueClose") { ui.venueEdit = null; return render(); }
+  if (a === "venueDel") { if (!isSiteAdmin()) return; return act(() => { const x = S.venues.find((v) => v.id === id); S.venues = S.venues.filter((v) => v.id !== id); ui.venueEdit = null; logAdmin(`Tog bort planen ${x?.name}`); }, "Planen är borttagen"); }
+  if (a === "venueMatch") { prefillVenue = S.venues.find((v) => v.id === id) || null; return go("#new"); }
   if (a === "switch") { S.me = id; resetUi(); save(); render(); return toast(`Inloggad som ${me().name}`); }
   if (a === "logout" && !DEMO) { await sb.auth.signOut(); location.hash = ""; return location.reload(); }
   if (a === "logout") { S.me = null; resetUi(); save(); return go("#login"); }
@@ -1320,11 +1368,14 @@ document.body.addEventListener("change", async (e) => {
       S.messages.push({ id: uid(), game: g.id, user: S.me, body: "Bokningsbekräftelse för planen är uppladdad. Du ser den högst upp på matchsidan.", pin: true, at: Date.now() });
     }, "Bekräftelsen är uppladdad");
   }
+  if (e.target.id === "vAreaSel") { ui.venueArea = e.target.value; return render(); }
+  if (e.target.id === "vKindSel") { ui.venueKind = e.target.value; return render(); }
   const map = { fFormat: "format", fLevel: "level", fWhen: "when" };
   if (map[e.target.id]) { ui.filter[map[e.target.id]] = e.target.value; render(); }
   if (e.target.dataset.s) { S.settings[e.target.dataset.s] = e.target.checked; save(); toast("Sparat"); }
 });
 $("#app").addEventListener("input", (e) => {
+  if (e.target.id === "vSearch") { const q = e.target.value.trim().toLowerCase(); for (const r of document.querySelectorAll(".vrow")) r.style.display = !q || r.dataset.q.includes(q) ? "" : "none"; return; }
   if (e.target.id === "nFormat" && FORMAT_SPOTS[e.target.value]) { $("#nCap").value = FORMAT_SPOTS[e.target.value]; $("#nMin").value = Math.max(2, FORMAT_SPOTS[e.target.value] - 2); }
   if (!["nCap", "nCost", "nGk", "nFormat"].includes(e.target.id)) return;
   const field = +$("#nCap").value - +$("#nGk").value, cost = +$("#nCost").value;
@@ -1383,6 +1434,14 @@ $("#app").addEventListener("submit", async (e) => {
       g.recorded = true;
       confirmedOf(g.id).forEach((b) => b.user !== S.me && notify(b.user, `Resultatet från ${g.title} är inlagt. Betygsätt dina medspelare!`, "#g-" + g.code));
     }, "Resultatet är sparat");
+  }
+  if (f === "venue") {
+    if (!isSiteAdmin()) return;
+    const id = e.target.dataset.id, val = (k) => $("#" + k).value.trim();
+    const x = { id: id || uid(), area: val("vArea") || "Göteborg", name: val("vName"), place: val("vPlace"), kind: val("vKind"), sizes: val("vSizes"), book: val("vBook"), info: val("vInfo"), note: val("vNote") };
+    if (!x.name) return;
+    for (const k of ["book", "info"]) if (x[k] && !safeUrl(x[k])) x[k] = "https://" + x[k];
+    return act(() => { const i = S.venues.findIndex((v) => v.id === x.id); if (i >= 0) S.venues[i] = x; else S.venues.push(x); ui.venueEdit = null; ui.venueArea = x.area; ui.venueKind = ""; logAdmin(`${i >= 0 ? "Ändrade" : "Lade till"} planen ${x.name}`); }, "Sparat");
   }
   if (f === "profile") {
     const p = me(), sw = $("#pSwish").value.replace(/\D/g, "");

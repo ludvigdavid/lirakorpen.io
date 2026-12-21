@@ -64,6 +64,54 @@ create table if not exists public.lk_contact (
   id uuid primary key references public.lk_players (id) on delete cascade,
   swish text not null default '' check (length(swish) <= 20)
 );
+-- Added in 1.7: pitches and halls on the Planer tab. Everyone signed in reads them, only admins change them.
+create table if not exists public.lk_venues (
+  id text primary key,
+  area text not null default 'Göteborg',
+  data jsonb not null default '{}',
+  created_at timestamptz not null default now()
+);
+-- First run only: Göteborg's bookable pitches. Admins add, edit and remove entries in the app afterwards.
+insert into public.lk_venues (id, area, data)
+select v.id, v.area, v.data::jsonb from (values
+  ('gbg-heden', 'Göteborg', '{"name": "Heden", "place": "Centrum", "kind": "turf", "sizes": "11-manna (3 st), 7-manna (2 st)", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": ""}'),
+  ('gbg-valhalla', 'Göteborg', '{"name": "Valhalla IP", "place": "Johanneberg", "kind": "turf", "sizes": "11-manna, uppvärmd", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": ""}'),
+  ('gbg-guldheden', 'Göteborg', '{"name": "Guldheden Södra", "place": "Guldheden", "kind": "turf", "sizes": "11-manna, 5-manna", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": ""}'),
+  ('gbg-gronavallen', 'Göteborg', '{"name": "Gröna Vallen", "place": "Majorna", "kind": "turf", "sizes": "11-manna", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": ""}'),
+  ('gbg-dalen', 'Göteborg', '{"name": "Dalens bollplan", "place": "Slottsskogen", "kind": "turf", "sizes": "7-manna, utan gummigranulat", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": ""}'),
+  ('gbg-karljohan', 'Göteborg', '{"name": "Karl Johanstorgets bollplan", "place": "Majorna", "kind": "turf", "sizes": "", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": ""}'),
+  ('gbg-harlanda', 'Göteborg', '{"name": "Härlanda Park", "place": "Kålltorp", "kind": "turf", "sizes": "11-manna (2 st)", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": ""}'),
+  ('gbg-overas', 'Göteborg', '{"name": "Överåsvallen", "place": "Lunden", "kind": "turf", "sizes": "11-manna", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": ""}'),
+  ('gbg-kviberg', 'Göteborg', '{"name": "Kvibergs Park", "place": "Kviberg", "kind": "turf", "sizes": "11-manna (3 st), 7-manna (3 st)", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": ""}'),
+  ('gbg-gamlestad', 'Göteborg', '{"name": "Gamlestadsvallen", "place": "Gamlestaden", "kind": "turf", "sizes": "11-manna", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": ""}'),
+  ('gbg-bergsjo', 'Göteborg', '{"name": "Bergsjövallen", "place": "Bergsjön", "kind": "turf", "sizes": "11-manna", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": ""}'),
+  ('gbg-kortedala', 'Göteborg', '{"name": "Kortedalavallen", "place": "Kortedala", "kind": "turf", "sizes": "7-manna", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": ""}'),
+  ('gbg-lemming', 'Göteborg', '{"name": "Lemmingvallen", "place": "Utby", "kind": "turf", "sizes": "11-manna", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": ""}'),
+  ('gbg-blasebo', 'Göteborg', '{"name": "Bläsebovallen", "place": "Hjällbo", "kind": "turf", "sizes": "11-manna", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": ""}'),
+  ('gbg-gunnared', 'Göteborg', '{"name": "Gunnaredsplan", "place": "Angered", "kind": "turf", "sizes": "11-manna", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": ""}'),
+  ('gbg-lovgarde', 'Göteborg', '{"name": "Lövgärdesplan", "place": "Lövgärdet", "kind": "turf", "sizes": "11-manna", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": ""}'),
+  ('gbg-bergum', 'Göteborg', '{"name": "Bergumsvallen", "place": "Olofstorp", "kind": "turf", "sizes": "11-manna", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": ""}'),
+  ('gbg-backa', 'Göteborg', '{"name": "Backavallen", "place": "Backa", "kind": "turf", "sizes": "11-manna", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": ""}'),
+  ('gbg-generator', 'Göteborg', '{"name": "Generatorsplan", "place": "Backaplan", "kind": "turf", "sizes": "11-manna", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": ""}'),
+  ('gbg-farjenas', 'Göteborg', '{"name": "Färjenäsplan", "place": "Eriksberg", "kind": "turf", "sizes": "9-manna", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": ""}'),
+  ('gbg-krokang', 'Göteborg', '{"name": "Krokängsplan", "place": "Eriksberg", "kind": "turf", "sizes": "11-manna", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": ""}'),
+  ('gbg-nwarena', 'Göteborg', '{"name": "Nordic Wellness Arena", "place": "Lundby", "kind": "turf", "sizes": "11-manna", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": ""}'),
+  ('gbg-lillhag', 'Göteborg', '{"name": "Lillhagsplan", "place": "Skogome", "kind": "turf", "sizes": "11-manna", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": ""}'),
+  ('gbg-klareberg', 'Göteborg', '{"name": "Klarebergsvallen", "place": "Kärra", "kind": "turf", "sizes": "11-manna", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": ""}'),
+  ('gbg-salofjord', 'Göteborg', '{"name": "Sälöfjordsvallen", "place": "Kyrkbyn", "kind": "turf", "sizes": "11-manna", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": ""}'),
+  ('gbg-torslanda', 'Göteborg', '{"name": "Torslandavallen", "place": "Torslanda", "kind": "turf", "sizes": "11-manna", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": ""}'),
+  ('gbg-tuve', 'Göteborg', '{"name": "Tuvevallen", "place": "Tuve", "kind": "turf", "sizes": "11-manna", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": ""}'),
+  ('gbg-apelsin', 'Göteborg', '{"name": "Apelsinplan", "place": "Tynnered", "kind": "turf", "sizes": "11-manna", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": ""}'),
+  ('gbg-flatas', 'Göteborg', '{"name": "Flatåsplan", "place": "Västra Frölunda", "kind": "turf", "sizes": "7-manna", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": ""}'),
+  ('gbg-ruddalen', 'Göteborg', '{"name": "Ruddalen", "place": "Frölunda", "kind": "turf", "sizes": "11-manna (2 st)", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": ""}'),
+  ('gbg-kobben', 'Göteborg', '{"name": "Kobbens IP", "place": "Sisjön", "kind": "turf", "sizes": "11-manna", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": ""}'),
+  ('gbg-pavelund', 'Göteborg', '{"name": "Påvelundsplan", "place": "Påvelund", "kind": "turf", "sizes": "11-manna", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": ""}'),
+  ('gbg-akered', 'Göteborg', '{"name": "Åkeredsvallen", "place": "Åkered", "kind": "turf", "sizes": "11-manna, 9-manna", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": ""}'),
+  ('gbg-valen', 'Göteborg', '{"name": "Välen", "place": "Västra Frölunda", "kind": "turf", "sizes": "11-manna", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": ""}'),
+  ('gbg-donso', 'Göteborg', '{"name": "Donsövallen", "place": "Donsö", "kind": "turf", "sizes": "11-manna", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": ""}'),
+  ('gbg-serneke', 'Göteborg', '{"name": "Prioritet Serneke Arena, fotbollshall", "place": "Kviberg, Krutvägen 2–4", "kind": "indoor", "sizes": "", "book": "mailto:Bokning@prioritetsernekearena.se", "info": "https://www.prioritetsernekearena.se/boka-hall/fotbollshall/", "note": "Bokas via e-post eller 031-395 11 00."}')) as v (id, area, data)
+where not exists (select 1 from public.lk_venues);
+
 create table if not exists public.lk_game_secret (
   game_id text primary key,
   swish text not null default '' check (length(swish) <= 20)
@@ -254,12 +302,13 @@ alter table public.lk_messages enable row level security;
 alter table public.lk_notifs enable row level security;
 alter table public.lk_ratings enable row level security;
 alter table public.lk_audit enable row level security;
+alter table public.lk_venues enable row level security;
 alter table public.lk_contact enable row level security;
 alter table public.lk_game_secret enable row level security;
 revoke all on public.lk_contact, public.lk_game_secret from anon, authenticated;
 
 do $$ declare t text; p record; begin
-  foreach t in array array['lk_players','lk_groups','lk_group_members','lk_games','lk_bookings','lk_messages','lk_notifs','lk_ratings','lk_audit'] loop
+  foreach t in array array['lk_players','lk_groups','lk_group_members','lk_games','lk_bookings','lk_messages','lk_notifs','lk_ratings','lk_audit','lk_venues'] loop
     for p in select policyname from pg_policies where schemaname = 'public' and tablename = t loop
       execute format('drop policy %I on public.%I', p.policyname, t);
     end loop;
@@ -268,7 +317,7 @@ end $$;
 
 -- Nothing is readable without signing in.
 revoke all on public.lk_players, public.lk_groups, public.lk_group_members, public.lk_games, public.lk_bookings,
-  public.lk_messages, public.lk_notifs, public.lk_ratings, public.lk_audit from anon;
+  public.lk_messages, public.lk_notifs, public.lk_ratings, public.lk_audit, public.lk_venues from anon;
 
 -- E-mail addresses are hidden from other players: only admins see them, through lk_emails().
 revoke select on public.lk_players from authenticated;
@@ -317,6 +366,11 @@ create policy lk_ratings_read on public.lk_ratings for select to authenticated u
 create policy lk_ratings_write on public.lk_ratings for insert to authenticated with check (by_user = auth.uid());
 create policy lk_ratings_update on public.lk_ratings for update to authenticated using (by_user = auth.uid());
 create policy lk_ratings_delete on public.lk_ratings for delete to authenticated using (by_user = auth.uid());
+
+create policy lk_venues_read on public.lk_venues for select to authenticated using (true);
+create policy lk_venues_insert on public.lk_venues for insert to authenticated with check (public.lk_is_admin());
+create policy lk_venues_update on public.lk_venues for update to authenticated using (public.lk_is_admin());
+create policy lk_venues_delete on public.lk_venues for delete to authenticated using (public.lk_is_admin());
 
 create policy lk_audit_read on public.lk_audit for select to authenticated using (public.lk_is_admin());
 create policy lk_audit_insert on public.lk_audit for insert to authenticated with check (public.lk_is_admin() and by_user = auth.uid());
@@ -532,7 +586,7 @@ grant execute on function public.lk_join(text, text, text), public.lk_leave(text
 
 -- ---------- schema version ----------
 -- The page compares this with the version it expects and tells admins to rerun this file when it is behind.
-create or replace function public.lk_schema_version() returns int language sql immutable as $$ select 4 $$;
+create or replace function public.lk_schema_version() returns int language sql immutable as $$ select 5 $$;
 grant execute on function public.lk_schema_version() to authenticated, anon;
 
 -- ---------- live updates ----------
@@ -541,7 +595,7 @@ do $$ declare t text; begin
   if exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'lk_players') then
     alter publication supabase_realtime drop table public.lk_players;
   end if;
-  foreach t in array array['lk_groups','lk_group_members','lk_games','lk_bookings','lk_messages','lk_notifs','lk_ratings'] loop
+  foreach t in array array['lk_groups','lk_group_members','lk_games','lk_bookings','lk_messages','lk_notifs','lk_ratings','lk_venues'] loop
     if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t) then
       execute format('alter publication supabase_realtime add table public.%I', t);
     end if;
