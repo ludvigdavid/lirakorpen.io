@@ -196,9 +196,10 @@ form.banf input{flex:1 1 180px}form.banf select{width:auto}
 <script>
 {
 // Bump on every change, together with version.json, so the update check finds it.
-const APP_VERSION = "1.7.1";
+const APP_VERSION = "1.8.0";
 const APP_BUILT = "2026-12-21";
 const CHANGELOG = [
+  ["1.8.0", "Matchstorlek: arrangören anger minst och max antal spelare (max kan lämnas tomt). Matchen visar live hur lagen blir, till exempel 5 mot 5 + 1 avbytare. Planhyran delas på alla utespelare som kommer och priset låses vid gränsen för gratis avbokning. Admin nås bara via namnmenyn."],
   ["1.7.1", "Användarvillkor, länkade på inloggningssidan, längst ner i profilen och under Om."],
   ["1.7.0", "Ny flik Planer: kommunens konstgräsplaner och fotbollshallar i Göteborg med länkar för bokning, karta och en knapp för att skapa en match där. Admin kan lägga till, ändra och ta bort planer. Inställningar ligger i namnmenyn under Min profil. Fixat: Redigera match syntes inte i ljust läge. Ny integritetspolicy, länkad längst ner i profilen och på inloggningssidan."],
   ["1.6.0", "Arrangörens e-post syns på matchsidan. Swish-numret syns bara för spelare som loggat in med Google och anmält sig till arrangörens match, och det skyddas i databasen. Versionsinfo och uppdateringar syns bara för admin. Knappen heter nu Logga in med Google."],
@@ -546,6 +547,17 @@ function splitDivisor(g) {
   return Math.max(n, Math.max(1, (g.minPlayers || 0) - (g.gkSlots || 0)));
 }
 const priceOf = (g) => (!g ? 0 : g.split ? (g.pitchCost ? Math.ceil(g.pitchCost / splitDivisor(g)) : 0) : g.price || 0);
+// Reads min, max and pitch cost from the game form. No max means 40, the database's limit.
+function sizeFromForm(gk) {
+  const min = Math.max(2, Math.min(40, +$("#nMin").value || 2)), maxIn = +$("#nCap").value || 0, noMax = !maxIn;
+  const capacity = noMax ? 40 : Math.max(min, Math.min(40, Math.max(2, maxIn))), pitchCost = Math.max(0, +$("#nCost").value || 0);
+  return { minPlayers: min, capacity, noMax, pitchCost, split: true, price: pitchCost ? Math.ceil(pitchCost / Math.max(1, min - gk)) : 0, format: undefined };
+}
+function priceInfo(cost, min, max, gk) {
+  if (!cost) return "Gratis match.";
+  const lo = Math.max(1, min - gk), each = (n) => Math.ceil(cost / n);
+  return `Planhyran delas på utespelarna som kommer (målvakter spelar gratis). Med ${lo} utespelare blir det ${each(lo)} kr var${max && max - gk > lo ? `, med ${max - gk} blir det ${each(max - gk)} kr` : `, med ${lo + 4} blir det ${each(lo + 4)} kr`}. Priset låses vid gränsen för gratis avbokning.`;
+}
 const priceNote = (g) => (!g.split || !g.pitchCost ? "per spelare" : Date.now() < lockAt(g) ? "per spelare just nu, blir billigare ju fler som kommer" : "per spelare, låst");
 const isMember = (grp, u) => !!grp?.members.some((m) => m.user === u);
 const isAdmin = (grp, u) => !!grp?.members.some((m) => m.user === u && m.role === "admin");
@@ -736,16 +748,16 @@ const plink = (pid, name) => `<a href="#p-${esc(pid)}">${esc(name)}</a>`;
 
 function gameCard(g) {
   const c = confirmedOf(g.id).length, w = waitOf(g.id).length, left = Math.max(g.capacity - c, 0);
-  const d = new Date(g.starts);
+  const d = new Date(g.starts), on = c >= Math.max(g.minPlayers || 0, 2);
   const mine = bookingsOf(g.id).find((b) => b.user === S.me && !b.guest && active(b));
   const grp = group(g.group);
   const badge = g.organiser === S.me ? `<span class="chip">Arrangör</span>` : mine?.status === "waitlisted" ? `<span class="chip wn">Väntelista</span>` : mine ? `<span class="chip">Anmäld</span>` : "";
-  const right = g.status === "cancelled" ? `<span class="rd">Inställd</span>` : isPast(g) ? `<span class="tiny">${g.result ? `${g.result.light}–${g.result.dark}` : "Spelad"}</span>` : left ? `<span class="ok">${spotsText(left)}</span>` : `<span class="wn">Fullt${w ? `<br><span class="tiny">${w} på väntelistan</span>` : ""}</span>`;
+  const right = g.status === "cancelled" ? `<span class="rd">Inställd</span>` : isPast(g) ? `<span class="tiny">${g.result ? `${g.result.light}–${g.result.dark}` : "Spelad"}</span>` : g.noMax ? `<span class="${on ? "ok" : ""}">${c} anmälda</span>` : left ? `<span class="ok">${spotsText(left)}</span>` : `<span class="wn">Fullt${w ? `<br><span class="tiny">${w} på väntelistan</span>` : ""}</span>`;
   const minNote = g.minPlayers && c < g.minPlayers && g.status === "open" && !isPast(g) ? ` · <span class="wn">${g.minPlayers - c} till behövs</span>` : "";
   return `<a class="card gc" href="#g-${esc(g.code)}">
     <div class="date"><span>${esc(fmt({ weekday: "short" }).format(d))}</span><b>${esc(fmt({ day: "numeric" }).format(d))}</b></div>
     <div class="mid"><h3>${esc(g.title)} ${badge}${g.visibility !== "public" ? ` <span class="chip bl" title="Syns bara för den som har länken">Privat</span>` : ""}</h3><div class="sub">${esc(kickoff(g.starts))} · ${esc(g.venue)}</div>
-    <div class="tiny">${esc(FORMATS[g.format])} · ${esc(LEVELS[g.level])} · ${priceOf(g) ? `${priceOf(g)} kr` : "Gratis"}${grp ? ` · ${esc(grp.name)}` : ""}${minNote}</div></div>
+    <div class="tiny">${on ? esc(sizeLabel(g)) + " · " : ""}${esc(LEVELS[g.level])} · ${priceOf(g) ? `${g.split ? "ca " : ""}${priceOf(g)} kr` : "Gratis"}${grp ? ` · ${esc(grp.name)}` : ""}${minNote}</div></div>
     <div class="right">${right}</div></a>`;
 }
 
@@ -782,7 +794,7 @@ function home() {
   const toRecord = S.games.filter((g) => g.organiser === S.me && isPast(g) && !g.recorded && g.status === "open");
   const f = ui.filter;
   const open = soon.filter((g) => g.visibility === "public" && g.status === "open")
-    .filter((g) => (!f.format || g.format === f.format) && (!f.level || g.level === f.level) && (!f.when || new Date(g.starts) - Date.now() < 7 * D));
+    .filter((g) => (!f.level || g.level === f.level) && (!f.when || new Date(g.starts) - Date.now() < 7 * D));
   const myGroups = S.groups.filter((g) => isMember(g, S.me));
   const st = playerStats(S.me);
   const opts = (o, v, all) => `<option value="">${all}</option>` + Object.entries(o).map(([k, l]) => `<option value="${k}" ${k === v ? "selected" : ""}>${l}</option>`).join("");
@@ -795,7 +807,7 @@ function home() {
   ${mine.length ? `<h2 style="margin:6px 0 0">Mina matcher</h2><div class="list">${mine.map(gameCard).join("")}</div>` : ""}
   ${myGroups.length ? `<h2 style="margin:6px 0 0">Mina grupper</h2><div class="g2">${myGroups.map((g) => `<a class="card" href="#grp-${g.code}" style="text-decoration:none;padding:14px"><b>${esc(g.name)}</b><div class="tiny">${g.members.length} medlemmar · ${S.games.filter((x) => x.group === g.id && !isPast(x) && x.status === "open").length} kommande</div></a>`).join("")}</div>` : ""}
   ${S.games.length ? `<h2 style="margin:6px 0 0">Hitta en match</h2>
-  <div class="filters"><select id="fFormat" aria-label="Format">${opts(FORMATS, f.format, "Alla format")}</select><select id="fLevel" aria-label="Nivå">${opts(LEVELS, f.level, "Alla nivåer")}</select><select id="fWhen" aria-label="När"><option value="">När som helst</option><option value="week" ${f.when ? "selected" : ""}>Inom en vecka</option></select></div>` : ""}
+  <div class="filters"><select id="fLevel" aria-label="Nivå">${opts(LEVELS, f.level, "Alla nivåer")}</select><select id="fWhen" aria-label="När"><option value="">När som helst</option><option value="week" ${f.when ? "selected" : ""}>Inom en vecka</option></select></div>` : ""}
   ${open.length ? `<div class="list">${open.map(gameCard).join("")}</div>` : (S.games.length ? `<p class="card sub" style="margin:0">Inga öppna matcher som matchar.</p>` : `<section class="card"><h2>Inga matcher ännu</h2><p class="sub" style="margin:0 0 12px">Skapa den första matchen och dela länken i forumet eller gruppchatten. Den som öppnar länken kan anmäla sig direkt.</p><a class="btn p" href="#new">Skapa en match</a></section>`)}`;
 }
 
@@ -867,7 +879,7 @@ function gameView(g) {
       const msg = swishMsg(g, me().name);
       const qr = isPhone() ? "" : qrSvg(`C${g.swish};${due};${msg.replace(/;/g, " ")};0`);
       pay = `<section class="card"><div class="pay"><div><h2 style="margin:0">Betala med Swish</h2><div class="amt">${due} kr</div>
-        <div class="sub">Till ${esc(phoneFmt(g.swish))} (${esc(org.name)})</div><div class="sub">Meddelande: ${esc(msg)}</div>${myLate ? `<div class="chip wn" style="margin-top:6px">Sen avbokning</div>` : ""}</div>
+        <div class="sub">Till ${esc(phoneFmt(g.swish))} (${esc(org.name)})</div><div class="sub">Meddelande: ${esc(msg)}</div>${g.split && g.pitchCost && Date.now() < lockAt(g) ? `<div class="tiny" style="margin-top:4px">Priset kan sjunka om fler anmäler sig. Det låses ${esc(kickoff(new Date(lockAt(g)).toISOString()))}, vänta gärna med att betala tills dess.</div>` : ""}${myLate ? `<div class="chip wn" style="margin-top:6px">Sen avbokning</div>` : ""}</div>
         ${qr ? `<div style="text-align:center"><div class="qr">${qr}</div><div class="tiny">Skanna med Swish-appen</div></div>` : ""}</div>
         <a class="btn sw w big" style="margin-top:12px" href="${swishLink(g.swish, due, msg)}">Öppna Swish</a>
         <p class="tiny" style="margin:10px 0 0">Arrangören bockar av när pengarna kommit. I demon kan du byta till ${esc(org.name)} och göra det.</p></section>`;
@@ -909,8 +921,8 @@ function gameView(g) {
     ${lateCancels.length ? `<h3>Sena avbokningar som ska betala</h3><ul class="due">${lateCancels.map((b) => `<li>${esc(nameOf(b))}<button class="pill ${b.pay === "paid" ? "on" : ""}" data-a="pay" data-id="${b.id}">${b.pay === "paid" ? ic("check", 14) + "Betald" : "Ej betald"}</button></li>`).join("")}</ul>` : ""}
     ${refunds.length ? `<h3>Ska få pengarna tillbaka</h3><ul class="due">${refunds.map((b) => `<li style="background:var(--soft)">${esc(nameOf(b))} · ${priceOf(g)} kr<button class="pill" data-a="refund" data-id="${b.id}">Återbetald</button></li>`).join("")}</ul>` : ""}
     ${cancelled ? "" : `<form class="inline" data-f="pin" style="margin-top:14px"><input id="pinBody" maxlength="200" placeholder="Viktigt till alla, t.ex. Vi är på plan 3"><button class="btn">Skicka</button></form>
-      <label for="cap" style="display:block;font-weight:700;font-size:14px;margin:14px 0 6px">Antal platser</label>
-      <div class="inline"><input id="cap" type="number" min="2" max="40" value="${g.capacity}" style="flex:0 0 96px;width:96px"><button class="btn" data-a="cap">Spara</button></div>`}
+      <label for="cap" style="display:block;font-weight:700;font-size:14px;margin:14px 0 6px">Max antal spelare</label>
+      <div class="inline"><input id="cap" type="number" min="2" max="40" value="${g.noMax ? "" : g.capacity}" placeholder="Inget" style="flex:0 0 96px;width:96px"><button class="btn" data-a="cap">Spara</button></div>`}
   </section>`;
 
   let after = "";
@@ -946,14 +958,14 @@ function gameView(g) {
   const hacts = !mItems.length ? "" : `<div class="hacts"><button class="ibtn" data-a="gmenu" aria-label="Fler val" aria-expanded="${!!ui.gmenu}">${ic("more", 20)}</button><div class="menu ${ui.gmenu ? "open" : ""}">${mItems.join("")}</div></div>`;
   return `<a class="back" href="${grp ? "#grp-" + grp.code : "#"}">${ic("left")} ${grp ? esc(grp.name) : "Alla matcher"}</a>
   <section class="card top"><div class="head ${hacts ? "acts" : ""}">${hacts}
-    <div class="meta">${esc(FORMATS[g.format])} · ${esc(SURFACES[g.surface])} · ${esc(LEVELS[g.level])} · ${g.duration} min${g.series ? " · Varje vecka" : ""}${g.visibility !== "public" ? " · Privat, bara via länk" : ""}</div>
+    <div class="meta">${esc(SURFACES[g.surface])} · ${esc(LEVELS[g.level])} · ${g.duration} min${g.series ? " · Varje vecka" : ""}${g.visibility !== "public" ? " · Privat, bara via länk" : ""}</div>
     <h1 style="margin-top:4px">${esc(g.title)}</h1>
     <p>${esc(kickoff(g.starts))}–${esc(time(end))}</p>
     <p>${esc(g.venue)}${g.address ? ", " + esc(g.address) : ""} · <a href="${maps}" target="_blank" rel="noreferrer">Karta</a></p></div>
-    <div class="stats"><div><b>${priceOf(g) ? `${priceOf(g)} kr` : "Gratis"}</b><span class="tiny">${priceOf(g) ? "per spelare" : ""}${g.pitchCost ? `<br>Plan ${g.pitchCost} kr` : ""}</span></div>
-      <div><b class="${left ? "ok" : "wn"}">${conf.length}/${g.capacity}</b><span class="tiny">${past ? "spelade" : left ? spotsText(left) : "Fullt"}${wait.length && !past ? `<br>${wait.length} väntar` : ""}</span></div>
+    <div class="stats"><div><b>${priceOf(g) ? `${priceOf(g)} kr` : "Gratis"}</b><span class="tiny">${priceOf(g) ? priceNote(g) : ""}${g.pitchCost ? `<br>Plan ${g.pitchCost} kr` : ""}</span></div>
+      <div><b class="${conf.length >= Math.max(g.minPlayers || 0, 2) ? "ok" : "wn"}">${conf.length}${g.noMax ? "" : "/" + g.capacity}</b><span class="tiny">${past ? "spelade" : esc(sizeLabel(g))}<br>${past ? "" : g.noMax ? "inget max" : left ? spotsText(left) : "Fullt"}${wait.length && !past ? `<br>${wait.length} väntar` : ""}</span></div>
       <div><b>${g.gkSlots ? `${confirmedOf(g.id, "gk").length}/${g.gkSlots}` : "–"}</b><span class="tiny">målvakter${g.gkSlots && priceOf(g) ? "<br>spelar gratis" : ""}</span></div></div>
-    <div class="fill"><i style="width:${Math.min(100, (conf.length / g.capacity) * 100)}%"></i></div>
+    <div class="fill"><i style="width:${Math.min(100, (conf.length / (g.noMax ? Math.max(g.minPlayers || 2, conf.length) : g.capacity)) * 100)}%"></i></div>
     <div class="body"><div class="status" style="gap:8px;flex-wrap:wrap">${avatar(org.name, "s")}<span class="sub">Arrangör:</span><b>${plink(org.id, org.name)}</b>${grp ? `<span class="sub">i</span><a href="#grp-${grp.code}" style="font-weight:700">${esc(grp.name)}</a>` : ""}${org.email && !isOrg ? `<a class="sub" href="mailto:${esc(org.email)}" style="text-decoration:underline">${esc(org.email)}</a>` : ""}</div>
       ${g.notes ? `<p style="margin:0;white-space:pre-line">${esc(g.notes)}</p>` : ""}${banners.join("")}</div></section>
   ${joinHtml}${pay}${after}${teams}
@@ -1019,15 +1031,15 @@ function newView(g = null) {
   const adminGroups = S.groups.filter((g) => isAdmin(g, S.me));
   return `<a class="back" href="${g ? "#g-" + g.code : "#"}">${ic("left")} Tillbaka</a><section class="card"><h1 style="font-size:26px">${g ? "Redigera match" : "Ny match"}</h1>
   <form data-f="${g ? "edit" : "new"}" class="stack" style="margin-top:14px">
-    <label class="f">Rubrik<input id="nTitle" required maxlength="80" value="${v("title", "")}" placeholder="Tisdagsfotboll 7 mot 7"></label>
+    <label class="f">Rubrik<input id="nTitle" required maxlength="80" value="${v("title", "")}" placeholder="Tisdagsfotboll"></label>
     <div class="f">Vem kan se matchen?<div class="radio"><label><input type="radio" name="vis" id="nPublic" value="public" ${!g || g.visibility === "public" ? "checked" : ""}><span><b>Publik</b><br><span class="tiny">Syns under Hitta en match för alla</span></span></label><label><input type="radio" name="vis" id="nUnlisted" value="unlisted" ${g && g.visibility !== "public" ? "checked" : ""}><span><b>Privat</b><br><span class="tiny">Bara de som har länken kan se och gå med</span></span></label></div></div>
     <div class="grid"><label class="f">Plan<input id="nVenue" required maxlength="120" value="${v("venue", "")}" placeholder="Heden konstgräs"></label><label class="f">Adress (valfritt)<input id="nAddr" maxlength="200" value="${v("address", "")}"></label></div>
     <div class="grid"><label class="f">Datum<input id="nDate" type="date" required value="${d}"></label><label class="f">Avspark<input id="nTime" type="time" required value="${hm}"></label><label class="f">Längd (min)<input id="nDur" type="number" min="15" max="300" step="15" value="${v("duration", 60)}"></label></div>
     ${g ? "" : `<label class="check"><input type="checkbox" id="nRepeat">Upprepa varje vecka (skapar fyra veckor framåt)</label>`}
-    <div class="grid"><label class="f">Format<select id="nFormat">${opts(FORMATS, g ? g.format : "7v7")}</select></label><label class="f">Underlag<select id="nSurface">${opts(SURFACES, g ? g.surface : "turf")}</select></label><label class="f">Nivå<select id="nLevel">${opts(LEVELS, g ? g.level : "mixed")}</select></label></div>
-    <div class="grid"><label class="f">Antal platser<input id="nCap" type="number" min="2" max="40" value="${g ? g.capacity : FORMAT_SPOTS["7v7"]}" required><span class="tiny">Fylls i efter formatet</span></label><label class="f">Varav målvakter<input id="nGk" type="number" min="0" max="4" value="${g ? g.gkSlots || 0 : 2}" ${g && !DEMO ? "disabled title=\"Kan inte ändras efter att matchen skapats\"" : ""}></label><label class="f">Minst antal spelare<input id="nMin" type="number" min="0" max="40" value="10"></label></div>
-    <div class="grid"><label class="f">Planhyra totalt (kr)<input id="nCost" type="number" min="0" value="${v("pitchCost", 1200)}"></label><label class="f">Pris per spelare (kr)<input id="nPrice" type="number" min="0" value="${v("price", 100)}"></label></div>
-    <p class="tiny" style="margin:-4px 0 0">Målvakter spelar gratis, så priset räknas på utespelarna: planhyran delat på antal utespelare, avrundat uppåt.</p>
+    <div class="grid"><label class="f">Underlag<select id="nSurface">${opts(SURFACES, g ? g.surface : "turf")}</select></label><label class="f">Nivå<select id="nLevel">${opts(LEVELS, g ? g.level : "mixed")}</select></label></div>
+    <div class="grid"><label class="f">Minst antal spelare<input id="nMin" type="number" min="2" max="40" value="${g ? g.minPlayers || 2 : 10}" required><span class="tiny">Matchen blir av när så många anmält sig</span></label><label class="f">Max antal spelare<input id="nCap" type="number" min="2" max="40" value="${g && !g.noMax ? g.capacity : ""}" placeholder="Inget max"><span class="tiny">Tomt = inget max (upp till 40)</span></label><label class="f">Varav målvaktsplatser<input id="nGk" type="number" min="0" max="4" value="${g ? g.gkSlots || 0 : 0}" ${g && !DEMO ? "disabled title=\"Kan inte ändras efter att matchen skapats\"" : ""}></label></div>
+    <label class="f">Planhyra totalt (kr)<input id="nCost" type="number" min="0" max="20000" value="${v("pitchCost", 1200)}"></label>
+    <p class="tiny" id="nPriceInfo" style="margin:-4px 0 0">${priceInfo(+(g ? g.pitchCost : 1200) || 0, g ? g.minPlayers || 2 : 10, g && !g.noMax ? g.capacity : 0, g ? g.gkSlots || 0 : 0)}</p>
     <div class="grid"><label class="f">Ditt Swish-nummer<input id="nSwish" inputmode="tel" value="${g ? v("swish", "") : esc(me().swish)}" placeholder="070 123 45 67"></label><label class="f">Gratis avbokning till (timmar före)<input id="nFree" type="number" min="0" max="168" value="${v("freeCancel", 24)}"></label></div>
     <label class="f">Återbetalning<select id="nRefund">${[["replaced", "Tillbaka om någon tar platsen"], ["full", "Alltid tillbaka vid avbokning i tid"], ["none", "Ingen återbetalning vid sen avbokning"]].map(([k, l]) => `<option value="${k}" ${(g ? g.refund : "replaced") === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
     ${!g && adminGroups.length ? `<label class="f">Grupp<select id="nGroup"><option value="">Ingen grupp</option>${adminGroups.map((g) => `<option value="${g.id}" ${ui.newGroup === g.id ? "selected" : ""}>${esc(g.name)}</option>`).join("")}</select></label>` : ""}
@@ -1114,7 +1126,7 @@ function adminView() {
       const c = confirmedOf(g.id).length, w = waitOf(g.id).length, payers = confirmedOf(g.id).filter((b) => b.role !== "gk" && b.user !== g.organiser && priceOf(g));
       const st = g.status === "cancelled" ? `<span class="chip rd">Inställd</span>` : isPast(g) ? `<span class="chip bl">${g.recorded ? "Spelad" : "Ej rapporterad"}</span>` : `<span class="chip">Öppen</span>`;
       const act = g.status === "open" && !isPast(g) ? (ui.admCancel === g.id ? `<button class="btn sm dd" data-a="admCancelGo" data-id="${g.id}">Ställ in?</button>` : `<button class="btn sm" data-a="admCancel" data-id="${g.id}">Ställ in</button>`) : "";
-      return `<tr><td><a href="#g-${g.code}"><b>${esc(g.title)}</b></a><br><span class="tiny">${esc(kickoff(g.starts))} · ${esc(g.venue)} · ${FORMATS[g.format]}</span></td><td>${pName(g.organiser)}</td><td class="n">${c}/${g.capacity}${w ? `<br><span class="tiny">+${w} väntar</span>` : ""}</td><td class="n">${priceOf(g) ? `${payers.filter((b) => b.pay === "paid").length}/${payers.filter((b) => b.pay !== "waived").length}` : "Gratis"}</td><td>${st}</td><td><div class="acts">${act}</div></td></tr>`;
+      return `<tr><td><a href="#g-${g.code}"><b>${esc(g.title)}</b></a><br><span class="tiny">${esc(kickoff(g.starts))} · ${esc(g.venue)} · ${esc(sizeLabel(g))}</span></td><td>${pName(g.organiser)}</td><td class="n">${c}/${g.capacity}${w ? `<br><span class="tiny">+${w} väntar</span>` : ""}</td><td class="n">${priceOf(g) ? `${payers.filter((b) => b.pay === "paid").length}/${payers.filter((b) => b.pay !== "waived").length}` : "Gratis"}</td><td>${st}</td><td><div class="acts">${act}</div></td></tr>`;
     }))}</section>`;
   } else if (tab === "payments") {
     const rows = paidRows.filter((b) => (b.status === "confirmed" || b.owes || b.pay !== "unpaid") && b.pay !== "waived").sort((a, b) => (a.pay === "unpaid" ? 0 : 1) - (b.pay === "unpaid" ? 0 : 1) || new Date(game(a.game).starts) - new Date(game(b.game).starts));
@@ -1188,7 +1200,7 @@ function header() {
   if (!S.me) return `<a class="nav" href="#login">Logga in</a>`;
   const p = me();
   const on = (c) => (c ? "on" : "");
-  return `<a class="nav t ${on(!h || h.startsWith("g-"))}" href="#">Matcher</a><a class="nav t ${on(h === "venues")}" href="#venues">Planer</a><a class="nav t ${on(h.startsWith("gr"))}" href="#groups">Grupper</a><a class="nav t ${on(h === "new")}" href="#new">Ny match</a>${isSiteAdmin() ? `<a class="nav t ${on(h === "admin")}" href="#admin">Admin</a>` : ""}
+  return `<a class="nav t ${on(!h || h.startsWith("g-"))}" href="#">Matcher</a><a class="nav t ${on(h === "venues")}" href="#venues">Planer</a><a class="nav t ${on(h.startsWith("gr"))}" href="#groups">Grupper</a><a class="nav t ${on(h === "new")}" href="#new">Ny match</a>
     <a class="nav bell" href="#notifs" aria-label="Aviseringar">${ic("bell", 21)}${unread ? `<b>${unread}</b>` : ""}</a>
     <div class="acct"><button type="button" data-a="menu" aria-expanded="${ui.menu}" aria-label="${esc(p.name)}">${avatar(p.name, "s")}<span class="who">${esc(p.name.split(" ")[0])}</span></button>
       <div class="menu ${ui.menu ? "open" : ""}"><a href="#p-${p.id}">${ic("user", 18)} Min profil</a><a href="#settings">${ic("settings", 18)} Inställningar</a>${isSiteAdmin() ? `<a href="#admin">${ic("shield", 18)} Admin</a>` : ""}${DEMO ? `<hr><div class="lbl">Byt spelare (demo)</div>
@@ -1206,7 +1218,7 @@ function render() {
   if (!S.me && h !== "login") { if (h) ui.after = "#" + h; location.replace("#login"); return; }
   $("#headNav").innerHTML = header();
   $("#headNav").style.cssText = "display:flex;align-items:center;gap:2px";
-  $("#tabs").innerHTML = S.me ? [["#", ic("calendar", 22), "Matcher", !h || h.startsWith("g-")], ["#groups", ic("users", 22), "Grupper", h.startsWith("gr")], ["#new", ic("plus", 22), "Ny match", h === "new"], ["#venues", ic("field", 22), "Planer", h === "venues"], ...(isSiteAdmin() ? [["#admin", ic("shield", 22), "Admin", h === "admin"]] : [])].map(([href, i, l, on]) => `<a href="${href}" class="${on ? "on" : ""}"><span>${i}</span>${l}</a>`).join("") : "";
+  $("#tabs").innerHTML = S.me ? [["#", ic("calendar", 22), "Matcher", !h || h.startsWith("g-")], ["#groups", ic("users", 22), "Grupper", h.startsWith("gr")], ["#new", ic("plus", 22), "Ny match", h === "new"], ["#venues", ic("field", 22), "Planer", h === "venues"]].map(([href, i, l, on]) => `<a href="${href}" class="${on ? "on" : ""}"><span>${i}</span>${l}</a>`).join("") : "";
   let html;
   if (h === "login") html = loginView();
   else if (h === "new") html = !DEMO && isGuest() ? `<a class="back" href="#">${ic("left")} Tillbaka</a><section class="card"><h2>Gäster kan inte skapa matcher</h2><p class="sub">Logga in med Google, så kan du skapa och arrangera matcher.</p><button class="btn p" data-a="linkGoogle">Logga in med Google</button></section>` : newView();
@@ -1325,7 +1337,7 @@ document.body.addEventListener("click", async (e) => {
   if (a === "remind") return act(() => { confirmedOf(g.id).filter((x) => x.pay === "unpaid" && x.user !== g.organiser && x.role !== "gk").forEach((x) => notify(x.user, `Påminnelse: betala ${priceOf(g)} kr för ${g.title}`, "#g-" + g.code)); }, "Påminnelse skickad");
   if (a === "askRemove") { ui.confirmRemove = id; return render(); }
   if (a === "remove") { ui.confirmRemove = null; return act(() => removePlayer(id), "Spelaren är borttagen"); }
-  if (a === "cap") return act(() => setCapacity(g.id, Math.max(2, Math.min(40, +$("#cap").value))), "Antal platser sparat");
+  if (a === "cap") { const v = +$("#cap").value || 0; return act(async () => { g.noMax = !v; save(); await setCapacity(g.id, v ? Math.max(2, Math.min(40, v)) : 40); }, v ? "Max antal sparat" : "Inget max"); }
   if (a === "askCancel") { ui.confirmCancel = true; ui.gmenu = true; return render(); }
   if (a === "noCancel") { ui.confirmCancel = false; ui.gmenu = false; return render(); }
   if (a === "cancelGame") { ui.confirmCancel = false; ui.gmenu = false; return act(() => cancelGame(g), "Matchen är inställd. Alla har fått en avisering."); }
@@ -1335,7 +1347,7 @@ document.body.addEventListener("click", async (e) => {
   if (a === "ics") { download(`${g.title}.ics`, icsFor(g), "text/calendar"); return toast("Kalenderfil nedladdad"); }
   if (a === "copyLink" || a === "copyPost") {
     const left = Math.max(g.capacity - confirmedOf(g.id).length, 0), link = location.href.split("#")[0] + "#g-" + g.code;
-    return copy(a === "copyLink" ? link : `${g.title}\n${kickoff(g.starts)}, ${g.venue}\n${FORMATS[g.format]} · ${priceOf(g) ? priceOf(g) + " kr" : "Gratis"} · ${left ? spotsText(left) : "Fullt"}\n${link}`);
+    return copy(a === "copyLink" ? link : `${g.title}\n${kickoff(g.starts)}, ${g.venue}\n${sizeLabel(g)} · ${priceOf(g) ? priceOf(g) + " kr" : "Gratis"} · ${g.noMax ? "inget max" : left ? spotsText(left) : "Fullt"}\n${link}`);
   }
   if (a === "invite") return copy(location.href.split("#")[0] + "#grp-" + currentGroup().code, "Inbjudningslänk kopierad");
   if (a === "joinGroup") return act(() => { guardBan(); const grp = group(id); grp.members.push({ user: S.me, role: "member" }); grp.members.filter((m) => m.role === "admin").forEach((m) => notify(m.user, `${me().name} gick med i ${grp.name}`, "#grp-" + grp.code)); }, "Du är med i gruppen!");
@@ -1396,10 +1408,7 @@ document.body.addEventListener("change", async (e) => {
 });
 $("#app").addEventListener("input", (e) => {
   if (e.target.id === "vSearch") { const q = e.target.value.trim().toLowerCase(); for (const r of document.querySelectorAll(".vrow")) r.style.display = !q || r.dataset.q.includes(q) ? "" : "none"; return; }
-  if (e.target.id === "nFormat" && FORMAT_SPOTS[e.target.value]) { $("#nCap").value = FORMAT_SPOTS[e.target.value]; $("#nMin").value = Math.max(2, FORMAT_SPOTS[e.target.value] - 2); }
-  if (!["nCap", "nCost", "nGk", "nFormat"].includes(e.target.id)) return;
-  const field = +$("#nCap").value - +$("#nGk").value, cost = +$("#nCost").value;
-  if (field > 0) $("#nPrice").value = Math.ceil(cost / field);
+  if (["nCap", "nCost", "nGk", "nMin"].includes(e.target.id) && $("#nPriceInfo")) $("#nPriceInfo").textContent = priceInfo(+$("#nCost").value || 0, +$("#nMin").value || 2, +$("#nCap").value || 0, +$("#nGk").value || 0);
 });
 $("#app").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -1480,12 +1489,13 @@ $("#app").addEventListener("submit", async (e) => {
     if (new Date(starts) < new Date()) return toast("Avspark måste vara i framtiden.");
     const sw = $("#nSwish").value.replace(/\D/g, "");
     if (sw && !/^07\d{8}$/.test(sw)) return toast("Ange ett giltigt Swish-nummer, t.ex. 070 123 45 67.");
-    const cap = Math.max(2, Math.min(40, +$("#nCap").value || eg.capacity));
+    const sz = sizeFromForm(eg.gkSlots || 0), cap = sz.capacity;
     const moved = starts !== new Date(eg.starts).toISOString() || $("#nVenue").value.trim() !== eg.venue;
     return act(async () => {
+      delete eg.format;
       Object.assign(eg, { title: $("#nTitle").value.trim(), venue: $("#nVenue").value.trim(), address: $("#nAddr").value.trim(), starts, duration: +$("#nDur").value || 60,
-        format: $("#nFormat").value, surface: $("#nSurface").value, level: $("#nLevel").value, minPlayers: Math.min(+$("#nMin").value || 0, cap),
-        pitchCost: +$("#nCost").value || 0, price: +$("#nPrice").value || 0, swish: sw, freeCancel: +$("#nFree").value || 0, refund: $("#nRefund").value,
+        surface: $("#nSurface").value, level: $("#nLevel").value, minPlayers: sz.minPlayers, noMax: sz.noMax, split: true,
+        pitchCost: sz.pitchCost, price: sz.price, swish: sw, freeCancel: +$("#nFree").value || 0, refund: $("#nRefund").value,
         notes: $("#nNotes").value.trim(), visibility: $("#nPublic").checked ? "public" : "unlisted" });
       if (DEMO) eg.gkSlots = Math.min(+$("#nGk").value || 0, cap - 1);
       if (moved) bookingsOf(eg.id).filter((b) => active(b) && !b.guest && b.user !== S.me).forEach((b) => notify(b.user, `Ändrat: ${eg.title} är nu ${kickoff(eg.starts)}, ${eg.venue}`, "#g-" + eg.code));
@@ -1500,13 +1510,14 @@ $("#app").addEventListener("submit", async (e) => {
     if (new Date(first) < new Date()) return toast("Avspark måste vara i framtiden.");
     const sw = $("#nSwish").value.replace(/\D/g, "");
     if (sw && !/^07\d{8}$/.test(sw)) return toast("Ange ett giltigt Swish-nummer, t.ex. 070 123 45 67.");
-    const cap = Math.max(2, Math.min(40, +$("#nCap").value || 14));
+    const gk = Math.max(0, Math.min(4, +$("#nGk").value || 0)), sz = sizeFromForm(gk), cap = sz.capacity;
+    if (gk >= sz.minPlayers) return toast("Det behövs fler spelare än målvaktsplatser.");
     const repeat = $("#nRepeat").checked, series = repeat ? uid() : null;
     let firstGame;
     for (let w = 0; w < (repeat ? 4 : 1); w++) {
       const ng = { id: uid(), code: uid().slice(0, 6), status: "open", organiser: S.me, title: $("#nTitle").value.trim(), venue: $("#nVenue").value.trim(), address: $("#nAddr").value.trim(),
-        starts: new Date(new Date(first).getTime() + w * 7 * D).toISOString(), duration: +$("#nDur").value || 60, format: $("#nFormat").value, surface: $("#nSurface").value, level: $("#nLevel").value,
-        capacity: cap, gkSlots: Math.min(+$("#nGk").value || 0, cap - 1), minPlayers: Math.min(+$("#nMin").value || 0, cap), pitchCost: +$("#nCost").value || 0, price: +$("#nPrice").value || 0, swish: sw,
+        starts: new Date(new Date(first).getTime() + w * 7 * D).toISOString(), duration: +$("#nDur").value || 60, surface: $("#nSurface").value, level: $("#nLevel").value,
+        capacity: cap, gkSlots: Math.min(gk, cap - 1), minPlayers: sz.minPlayers, noMax: sz.noMax, split: true, pitchCost: sz.pitchCost, price: sz.price, swish: sw,
         freeCancel: +$("#nFree").value || 0, refund: $("#nRefund").value, group: $("#nGroup")?.value || null, notes: $("#nNotes").value.trim(), visibility: $("#nPublic").checked ? "public" : "unlisted", teams: null, result: null, recorded: false, series };
       S.games.push(ng); firstGame ||= ng;
       if ($("#nJoin").checked) S.bookings.push({ id: uid(), game: ng.id, user: S.me, guest: null, role: "field", status: "confirmed", pay: "waived", owes: false, attended: null, goals: 0, assists: 0, at: Date.now() });
