@@ -196,9 +196,10 @@ form.banf input{flex:1 1 180px}form.banf select{width:auto}
 <script>
 {
 // Bump on every change, together with version.json, so the update check finds it.
-const APP_VERSION = "1.4.2";
+const APP_VERSION = "1.5.0";
 const APP_BUILT = "2026-12-21";
 const CHANGELOG = [
+  ["1.5.0", "Spelarnivåer har namn i stället för siffror: Nybörjare, Motionär, Van spelare, Erfaren och Seriespelare."],
   ["1.4.2", "Arrangörsverktyg: fältet för antal platser har normal höjd, och betalningsrutan visar bara något när det finns någon som ska betala."],
   ["1.4.1", "Allt samlat under de tre prickarna i matchkortet, pennan är borttagen."],
   ["1.4.0", "Redigera, ställ in och avboka ligger nu i matchkortets övre högra hörn."],
@@ -528,7 +529,10 @@ function avatar(name, cls = "") {
   const [bg, fg] = AVC[[...name].reduce((h, c) => h + c.charCodeAt(0), 0) % AVC.length];
   return `<span class="av ${cls}" style="background:${bg};color:${fg}">${esc(initials(name))}</span>`;
 }
-const lvlDots = (v) => `<span class="lvl" title="Nivå ${v.toFixed(1)} av 5">${[1, 2, 3, 4, 5].map((i) => `<i class="${v >= i - 0.25 ? "on" : ""}"></i>`).join("")}</span>`;
+// Player levels: change the names here. The numbers 1-5 stay internal (team balancing averages them).
+const PLAYER_LEVELS = { 1: "Nybörjare", 2: "Motionär", 3: "Van spelare", 4: "Erfaren", 5: "Seriespelare" };
+const levelName = (v) => PLAYER_LEVELS[Math.min(5, Math.max(1, Math.round(v)))];
+const lvlDots = (v) => `<span class="lvl" title="${levelName(v)}">${[1, 2, 3, 4, 5].map((i) => `<i class="${v >= i - 0.25 ? "on" : ""}"></i>`).join("")}</span>`;
 function notify(user, text, link) { if (user) S.notifs.push({ id: uid(), user, text, link, at: Date.now(), read: false }); }
 
 function playerStats(pid) {
@@ -835,7 +839,7 @@ function gameView(g) {
   const t = g.teams && { light: g.teams.light.map((id) => all.find((b) => b.id === id)).filter((b) => b && b.status === "confirmed"), dark: g.teams.dark.map((id) => all.find((b) => b.id === id)).filter((b) => b && b.status === "confirmed") };
   const lv = (b) => (b.guest ? 2.5 : levelOf(player(b.user)));
   const avg = (a) => (a.length ? a.reduce((s, b) => s + lv(b), 0) / a.length : 0);
-  const teamBox = (arr, cls, label, score) => `<div class="team ${cls}"><h3><span>${label}</span><span>${score ?? `snitt ${avg(arr).toFixed(1)}`}</span></h3>${arr.map((b) => `<div class="pl">${avatar(nameOf(b), "s")}${esc(nameOf(b))}${b.role === "gk" ? ` <span class="chip bl">MV</span>` : ""}${past && b.goals ? ` <span style="opacity:.75">${b.goals} mål</span>` : ""}</div>`).join("")}</div>`;
+  const teamBox = (arr, cls, label, score) => `<div class="team ${cls}"><h3><span>${label}</span><span>${score ?? `snitt: ${levelName(avg(arr))}`}</span></h3>${arr.map((b) => `<div class="pl">${avatar(nameOf(b), "s")}${esc(nameOf(b))}${b.role === "gk" ? ` <span class="chip bl">MV</span>` : ""}${past && b.goals ? ` <span style="opacity:.75">${b.goals} mål</span>` : ""}</div>`).join("")}</div>`;
   if (!cancelled && (t || (isOrg && conf.length >= 4 && !past))) {
     teams = `<section class="card"><h2>Lag</h2>${t ? `<div class="teams">${teamBox(t.light, "l", "Ljus", g.result?.light)}${teamBox(t.dark, "dk", "Mörk", g.result?.dark)}</div>` : `<p class="sub" style="margin:0 0 10px">Inga lag än.</p>`}
       ${isOrg && !past ? `<div class="inline" style="margin-top:10px"><button class="btn ${t ? "" : "p"}" data-a="balance">${t ? "Dela upp igen" : "Dela upp lag efter nivå"}</button>${t ? `<button class="btn" data-a="shuffle">Blanda om</button>` : ""}</div><p class="tiny" style="margin:8px 0 0">Lagen balanseras efter spelarnas nivå, och målvakterna delas upp en per lag.</p>` : ""}</section>`;
@@ -884,7 +888,7 @@ function gameView(g) {
     const rated = (b) => player(b.user).ratings.find((r) => r.by === S.me && r.game === g.id);
     if (toRate.length) {
       after += `<section class="card"><h2>Betygsätt nivån</h2><p class="sub" style="margin:0 0 6px">Anonymt. Det håller nivåerna ärliga och lagen jämna.</p>
-        ${toRate.map((b) => { const r = rated(b); return `<div class="row"><span style="flex:1">${esc(nameOf(b))}</span><div class="rate">${[1, 2, 3, 4, 5].map((v) => `<button data-a="rate" data-id="${b.user}" data-v="${v}" class="${r?.value === v ? "on" : ""}" aria-label="${v} av 5">${v}</button>`).join("")}</div></div>`; }).join("")}</section>`;
+        ${toRate.map((b) => { const r = rated(b); return `<div class="row"><span style="flex:1">${esc(nameOf(b))}</span><select class="ratesel" data-rate="${b.user}" aria-label="Nivå för ${esc(nameOf(b))}" style="width:auto;flex:none"><option value="">Välj nivå</option>${Object.entries(PLAYER_LEVELS).map(([v, l]) => `<option value="${v}" ${r?.value === +v ? "selected" : ""}>${l}</option>`).join("")}</select></div>`; }).join("")}</section>`;
     }
   }
 
@@ -1001,7 +1005,7 @@ function profileView(pid) {
   const res = (b) => { const g = game(b.game); if (!b.attended) return `<span class="chip rd">No-show</span>`; if (!g.result || !g.teams) return ""; const side = g.teams.light.includes(b.id) ? "light" : "dark"; const us = g.result[side], th = g.result[side === "light" ? "dark" : "light"]; return `<span class="chip ${us > th ? "" : us === th ? "bl" : "wn"}">${us > th ? "V" : us === th ? "O" : "F"} ${us}–${th}</span>`; };
   return `<a class="back" href="#">${ic("left")} Tillbaka</a>
   <section class="card"><div class="status">${avatar(p.name, "l")}<div><h1 style="font-size:26px">${esc(p.name)}${guestChip(p)}</h1><div class="sub">${esc(POSITIONS[p.position] || "Ingen position")} · ${S.groups.filter((g) => isMember(g, pid)).map((g) => esc(g.name)).join(", ") || "Ingen grupp"}</div></div></div>
-    <div class="g2" style="margin-top:14px"><div><div class="tiny">Egen nivå</div>${p.level ? `${lvlDots(p.level)} <b>${p.level}</b>` : "–"}</div><div><div class="tiny">Andras betyg (${p.ratings.length})</div>${pl ? `${lvlDots(pl)} <b>${pl.toFixed(1)}</b>` : "<span class='tiny'>Inga betyg än</span>"}</div></div></section>
+    <div class="g2" style="margin-top:14px"><div><div class="tiny">Egen nivå</div>${p.level ? `${lvlDots(p.level)} <b>${levelName(p.level)}</b>` : "–"}</div><div><div class="tiny">Andras betyg (${p.ratings.length})</div>${pl ? `${lvlDots(pl)} <b>${levelName(pl)}</b>` : "<span class='tiny'>Inga betyg än</span>"}</div></div></section>
   ${isSiteAdmin() && !own ? adminCard(p) : ""}
   <div class="g3">${[[s.played, "Matcher"], [s.goals, "Mål"], [s.assists, "Assist"], ...(seesReliability(pid) ? [[`${s.reliability} %`, "Pålitlighet"], [s.noShows, "No-shows"], [s.late, "Sena avbokn."]] : [])].map(([v, l]) => `<div class="card kpi"><b>${v}</b><span class="tiny">${l}</span></div>`).join("")}</div>
   ${games ? `<section class="card"><h2>Resultat</h2><div class="bars">${[["Vinster", s.w], ["Oavgjort", s.d], ["Förluster", s.l]].map(([l, v]) => `<div class="b"><span>${l}</span><div class="t"><i style="width:${(v / games) * 100}%"></i></div><span class="tiny" style="text-align:right">${v}</span></div>`).join("")}</div>
@@ -1009,8 +1013,8 @@ function profileView(pid) {
   ${history.length ? `<section class="card"><h2>Senaste matcherna</h2>${history.map((b) => { const g = game(b.game); return `<a class="row" href="#g-${g.code}" style="text-decoration:none"><span style="flex:1"><b>${esc(g.title)}</b><br><span class="tiny">${esc(kickoff(g.starts))}${b.goals ? ` · ${b.goals} mål` : ""}</span></span>${res(b)}</a>`; }).join("")}</section>` : ""}
   ${own ? `<section class="card"><h2>Redigera profil</h2><form data-f="profile" class="stack">
     <label class="f">Namn<input id="pName" required maxlength="60" value="${esc(p.name)}"></label>
-    <div class="grid"><label class="f">Din nivå (1 till 5)<select id="pLevel">${opts({ 1: 1, 2: 2, 3: 3, 4: 4, 5: 5 }, p.level)}</select></label><label class="f">Position<select id="pPos">${opts(POSITIONS, p.position)}</select></label></div>
-    <p class="tiny" style="margin:-4px 0 0">1 = nybörjare, 3 = spelar regelbundet, 5 = har spelat i serie. Andras betyg väger tyngre när de finns.</p>
+    <div class="grid"><label class="f">Din nivå<select id="pLevel">${opts(PLAYER_LEVELS, p.level)}</select></label><label class="f">Position<select id="pPos">${opts(POSITIONS, p.position)}</select></label></div>
+    <p class="tiny" style="margin:-4px 0 0">Nybörjare = har knappt spelat, Van spelare = spelar regelbundet, Seriespelare = har spelat i serie. Andras betyg väger tyngre när de finns.</p>
     <label class="f">Swish-nummer (för matcher du arrangerar)<input id="pSwish" inputmode="tel" value="${esc(p.swish)}" placeholder="070 123 45 67"></label>
     <button class="btn p">Spara profil</button></form></section>` : ""}`;
 }
@@ -1285,6 +1289,10 @@ document.body.addEventListener("click", async (e) => {
 });
 
 document.body.addEventListener("change", async (e) => {
+  if (e.target.dataset.rate && e.target.value) {
+    const g = currentGame(), pid = e.target.dataset.rate, v = +e.target.value;
+    return act(() => { const p = player(pid); p.ratings = p.ratings.filter((x) => !(x.by === S.me && x.game === g.id)); p.ratings.push({ by: S.me, value: v, game: g.id }); }, "Sparat");
+  }
   if (e.target.id === "proofFile") {
     const file = e.target.files?.[0], g = currentGame(); if (!file || !g) return;
     if (!/^image\/|^application\/pdf$/.test(file.type)) return toast("Välj en bild eller en PDF.");
