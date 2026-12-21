@@ -141,6 +141,16 @@ input,select,textarea{background:var(--card);border:1px solid var(--field);box-s
 .due li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 12px;border-radius:10px;margin-top:6px;background:var(--warnbg);font-size:14px}
 .toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:#10261a;color:#fff;padding:11px 16px;border-radius:12px;font-weight:600;font-size:14px;box-shadow:0 6px 20px #0004;transition:opacity .2s;max-width:90vw;z-index:9;pointer-events:none}
 .back{background:none;border:0;color:var(--mute);font-weight:600;cursor:pointer;padding:6px 0;align-self:flex-start;min-height:40px;text-decoration:none;display:inline-flex;align-items:center}
+.ghero .cover{position:relative;height:150px;background:linear-gradient(140deg,#1f9a5f,#0f3d29) center/cover;border-radius:inherit;border-bottom-left-radius:0;border-bottom-right-radius:0;overflow:hidden}
+.ghero .cover>svg{position:absolute;inset:0;width:100%;height:100%}
+.ghero .coverbtn{position:absolute;right:12px;bottom:12px;display:flex;gap:6px;align-items:center;background:#0009;color:#fff;cursor:pointer;backdrop-filter:blur(4px);border-radius:99px;padding:7px 12px;font-size:13px;font-weight:700}
+.ghero .gbody{padding:0 20px 18px;display:grid;gap:12px}
+.ghero .glogo{width:72px;height:72px;margin-top:-36px;border-radius:20px;display:grid;place-items:center;font-weight:800;font-size:26px;color:#fff;background:linear-gradient(140deg,#24a866,#146442);border:4px solid var(--card);box-shadow:var(--sh1,0 2px 8px #0002);position:relative}
+.gstats{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.gstats div{display:grid;justify-items:center;padding:10px 4px}.gstats div+div{border-left:1px solid var(--line)}
+.gstats b{font-size:20px}.gstats span{font-size:12px;color:var(--muted,#6b7a70)}
+.avstack{display:flex;padding-left:6px}.avstack .av{margin-left:-6px;border:2px solid var(--card)}.avstack .more{background:var(--soft);color:var(--g2);font-size:11px}
+.ibtn.soft{background:var(--soft);color:var(--ink)}
 .popts{display:grid;gap:8px;margin-top:12px}
 .popt{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--line);border-radius:14px;padding:10px 12px}
 .popt.top{border-color:var(--g);box-shadow:0 0 0 1px var(--g) inset}
@@ -217,9 +227,10 @@ form.banf input{flex:1 1 180px}form.banf select{width:auto}
 {
 // Bump on every change, together with version.json, so the update check finds it.
 const PUSH_ON = false; // pushnotiser pausade tills vidare
-const APP_VERSION = "1.15.4";
+const APP_VERSION = "1.16.0";
 const APP_BUILT = "2026-12-21";
 const CHANGELOG = [
+  ["1.16.0", "Ny gruppsida: omslagsbild som admins kan byta, gruppmärke, statistik (medlemmar, spelade, kommande, mål), medlemmarnas avatarer och redigering av namn och beskrivning."],
   ["1.15.4", "Max antal spelare ändras bara under Redigera match, inte i arrangörsverktygen."],
   ["1.15.3", "Enklare regler på matchsidan: avbokning senast 24 timmar innan, och full återbetalning vid inställd match eller överenskommelse."],
   ["1.15.2", "Ny fotbollsskor i bakgrundsmönstret."],
@@ -282,6 +293,8 @@ const ICONS = {
   shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
   bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
   settings: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
+  camera: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3.5"/>',
+  trophy: '<path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v3M8 21h8M10 17h4l1 4H9z"/>',
   pencil: '<path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>',
   check: '<path d="M20 6 9 17l-5-5"/>',
   x: '<path d="M18 6 6 18M6 6l12 12"/>',
@@ -430,7 +443,7 @@ const msOf = (t) => (t ? new Date(t).getTime() : null), isoOf = (n) => new Date(
 const GAME_COLS = { id: "id", code: "code", organiser: "organiser", status: "status", starts: "starts", duration: "duration", capacity: "capacity", gkSlots: "gk_slots", price: "price", freeCancel: "free_cancel", refund: "refund", group: "group_id", minPlayers: "min_players", recorded: "recorded", proofVerified: "proof_verified" };
 const SPECS = [
   { t: "lk_players", pk: ["id"], ins: false, rows: () => S.players.map((p) => ({ id: p.id, name: p.name, level: p.level || null, position: p.position || "any", ...(schemaVer >= 4 ? {} : { swish: p.swish || "" }), role: p.role || null, ban: p.ban || null })) },
-  { t: "lk_groups", pk: ["id"], rows: () => S.groups.map((g) => ({ id: g.id, code: g.code, priority_hours: g.priorityHours ?? 48, data: { name: g.name, desc: g.desc } })) },
+  { t: "lk_groups", pk: ["id"], rows: () => S.groups.map((g) => ({ id: g.id, code: g.code, priority_hours: g.priorityHours ?? 48, data: { name: g.name, desc: g.desc, ...(g.image ? { image: g.image } : {}) } })) },
   { t: "lk_group_members", pk: ["group_id", "user_id"], del: true, rows: () => S.groups.flatMap((g) => [...g.members.map((m) => ({ group_id: g.id, user_id: m.user, role: m.role })), ...(g.pending || []).map((u) => ({ group_id: g.id, user_id: u, role: "pending" }))]) },
   { t: "lk_games", pk: ["id"], rows: () => S.games.map((g) => { const row = { data: {} }; for (const [k, v] of Object.entries(g)) GAME_COLS[k] ? (row[GAME_COLS[k]] = v) : (row.data[k] = v); return row; }) },
   { t: "lk_bookings", pk: ["id"], rows: () => S.bookings.map((b) => ({ id: b.id, game_id: b.game, user_id: b.user, guest: b.guest, role: b.role, status: b.status, pay: b.pay, owes: !!b.owes, at: isoOf(b.at), data: { attended: b.attended ?? null, goals: b.goals || 0, assists: b.assists || 0, ok: b.ok || 0 } })) },
@@ -501,7 +514,7 @@ async function pull() {
   S = { ...S,
     players: players.map((p) => ({ id: p.id, name: p.name, email: em[p.id] || "", level: p.level, position: p.position, swish: psw ? psw[p.id] || "" : p.swish, role: p.role, ban: p.ban, guest: !!p.guest, joined: msOf(p.joined),
       ratings: ratings.filter((x) => x.to_user === p.id).map((x) => ({ by: x.by_user, value: x.value, game: x.game_id })) })),
-    groups: groups.map((g) => ({ id: g.id, code: g.code, name: g.data?.name || "", desc: g.data?.desc || "", priorityHours: g.priority_hours, createdBy: g.created_by, members: members.filter((m) => m.group_id === g.id && m.role !== "pending").map((m) => ({ user: m.user_id, role: m.role })), pending: members.filter((m) => m.group_id === g.id && m.role === "pending").map((m) => m.user_id) })),
+    groups: groups.map((g) => ({ id: g.id, code: g.code, name: g.data?.name || "", desc: g.data?.desc || "", image: g.data?.image || "", priorityHours: g.priority_hours, createdBy: g.created_by, members: members.filter((m) => m.group_id === g.id && m.role !== "pending").map((m) => ({ user: m.user_id, role: m.role })), pending: members.filter((m) => m.group_id === g.id && m.role === "pending").map((m) => m.user_id) })),
     games: games.map((row) => { const g = { ...row.data }; for (const [k, c] of Object.entries(GAME_COLS)) g[k] = row[c]; if (gsw) { if (row.id in gsw) g.swish = gsw[row.id]; else delete g.swish; } return g; }),
     bookings: bookings.map((b) => ({ id: b.id, game: b.game_id, user: b.user_id, guest: b.guest, role: b.role, status: b.status, pay: b.pay, owes: b.owes, at: msOf(b.at), attended: b.data?.attended ?? null, goals: b.data?.goals || 0, assists: b.data?.assists || 0, ok: b.data?.ok || 0 })),
     messages: messages.reverse().map((m) => ({ id: m.id, game: m.game_id, group: m.group_id, user: m.user_id, body: m.body, pin: m.pin, at: msOf(m.at) })),
@@ -823,7 +836,7 @@ let toastT;
 function toast(msg) { const t = $("#toast"); t.textContent = msg; t.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => (t.style.opacity = 0), 2800); }
 const spotsText = (n) => (n === 1 ? "1 plats kvar" : `${n} platser kvar`);
 const ui = { confirmLeave: false, guestOpen: false, confirmCancel: false, confirmRemove: null, menu: false, filter: { inout: "", level: "", when: "" }, update: null, confirmReset: false };
-const resetUi = () => Object.assign(ui, { gmenu: false, proofView: null, banFor: null, admCancel: null, confirmLeave: false, guestOpen: false, confirmCancel: false, confirmRemove: null, menu: false, confirmReset: false, venueEdit: null, confirmDel: null, grpKick: null, pollForm: false, confirmPollDel: null, groupForm: false });
+const resetUi = () => Object.assign(ui, { gmenu: false, proofView: null, banFor: null, admCancel: null, confirmLeave: false, guestOpen: false, confirmCancel: false, confirmRemove: null, menu: false, confirmReset: false, venueEdit: null, confirmDel: null, grpKick: null, pollForm: false, confirmPollDel: null, groupForm: false, grpEdit: false });
 const plink = (pid, name) => `<a href="#p-${esc(pid)}">${esc(name)}</a>`;
 
 function gameCard(g) {
@@ -1101,7 +1114,7 @@ function chatBody(msgs, form) {
 
 function groupsView() {
   const mineG = S.groups.filter((g) => isMember(g, S.me)), others = S.groups.filter((g) => !isMember(g, S.me));
-  const card = (g) => `<a class="card gc" href="#grp-${g.code}"><div class="date" style="display:grid;place-items:center;font-weight:800;font-size:18px">${esc(initials(g.name))}</div><div class="mid"><h3>${esc(g.name)}</h3><div class="sub">${esc(g.desc)}</div><div class="tiny">${g.members.length} medlemmar</div></div>${isAdmin(g, S.me) ? `<span class="chip ${(g.pending || []).length ? "wn" : ""}">${(g.pending || []).length ? `${g.pending.length} vill gå med` : "Admin"}</span>` : (g.pending || []).includes(S.me) ? `<span class="chip wn">Förfrågan skickad</span>` : ""}</a>`;
+  const card = (g) => `<a class="card gc" href="#grp-${g.code}"><div class="date" style="display:grid;place-items:center;font-weight:800;font-size:18px;${g.image ? `background:url('${esc(g.image)}') center/cover;color:transparent` : ""}">${esc(initials(g.name))}</div><div class="mid"><h3>${esc(g.name)}</h3><div class="sub">${esc(g.desc)}</div><div class="tiny">${g.members.length} medlemmar</div></div>${isAdmin(g, S.me) ? `<span class="chip ${(g.pending || []).length ? "wn" : ""}">${(g.pending || []).length ? `${g.pending.length} vill gå med` : "Admin"}</span>` : (g.pending || []).includes(S.me) ? `<span class="chip wn">Förfrågan skickad</span>` : ""}</a>`;
   return `<h1>Grupper</h1><p class="sub" style="margin:-6px 0 0">Gänget du spelar med. Medlemmar får förtur till gruppens matcher och en egen chatt. Gruppens admins godkänner nya medlemmar.</p>
   ${!DEMO && isGuest() ? "" : ui.groupForm ? `<section class="card"><h2>Skapa en grupp</h2><form data-f="newGroup" class="stack"><input id="ngName" required maxlength="60" placeholder="Gruppens namn, t.ex. Onsdagsgänget"><input id="ngDesc" maxlength="200" placeholder="Kort beskrivning"><div class="inline"><button class="btn p">Skapa grupp</button><button type="button" class="btn" data-a="groupFormClose">Avbryt</button></div></form></section>`
     : `<button class="btn p w" data-a="groupFormOpen">${ic("plus", 18)} Skapa grupp</button>`}
@@ -1110,6 +1123,8 @@ function groupsView() {
   ${mineG.length || others.length ? "" : `<p class="card sub" style="margin:0">Inga grupper än.</p>`}`;
 }
 
+// A drawn pitch for groups without a cover photo.
+const coverArt = () => `<svg viewBox="0 0 400 160" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g fill="none" stroke="#fff" stroke-opacity=".22" stroke-width="2.5"><rect x="20" y="16" width="360" height="128" rx="6"/><line x1="200" y1="16" x2="200" y2="144"/><circle cx="200" cy="80" r="26"/><rect x="20" y="46" width="44" height="68"/><rect x="336" y="46" width="44" height="68"/><circle cx="200" cy="80" r="2.5" fill="#fff"/></g></svg>`;
 // ---------- date polls (1.15) ----------
 const ANS = { yes: "Kan", maybe: "Kanske", no: "Kan inte" };
 const pollScore = (p, i) => { const v = S.votes.filter((x) => x.poll === p.id && x.opt === i); return { yes: v.filter((x) => x.answer === "yes"), maybe: v.filter((x) => x.answer === "maybe"), no: v.filter((x) => x.answer === "no") }; };
@@ -1155,9 +1170,18 @@ function groupView(grp) {
   const polls = S.polls.filter((p) => p.group === grp.id && (p.closed ? Date.now() - p.at < 7 * D : p.options.some((o) => new Date(o) > Date.now() - D))).sort((a, b) => b.at - a.at);
   const members = [...grp.members].sort((a, b) => (a.role === "admin" ? -1 : 1) - (b.role === "admin" ? -1 : 1));
   return `<a class="back" href="#groups">${ic("left")} Grupper</a>
-  <section class="card top"><div class="head"><div class="meta">Grupp · ${grp.members.length} medlemmar</div><h1 style="margin-top:4px">${esc(grp.name)}</h1><p>${esc(grp.desc)}</p></div>
-    <div class="body"><div class="inline">${member ? `<span class="chip">${admin ? "Du är admin" : "Du är medlem"}</span><button class="btn sm" data-a="invite">Kopiera inbjudningslänk</button>${admin ? `<button class="btn sm p" data-a="newInGroup" data-id="${grp.id}">Ny gruppmatch</button>` : ""}<span style="flex:1"></span><button class="btn sm d" data-a="leaveGroup" data-id="${grp.id}">Lämna</button>` : (grp.pending || []).includes(S.me) ? `<span class="chip wn">Förfrågan skickad</span><button class="btn sm" data-a="unaskGroup" data-id="${grp.id}">Ångra</button>` : `<button class="btn p" data-a="joinGroup" data-id="${grp.id}">Be om att gå med</button>`}</div>
-    <p class="tiny" style="margin:0">Medlemmar kan anmäla sig ${grp.priorityHours} timmar innan matcherna öppnar för alla.</p></div></section>
+  <section class="card top ghero">
+    <div class="cover" ${grp.image ? `style="background-image:url('${esc(grp.image)}')"` : ""}>${grp.image ? "" : coverArt()}
+      ${admin || isSiteAdmin() ? `<label class="coverbtn">${ic("camera", 16)}${grp.image ? "Byt bild" : "Lägg till bild"}<input type="file" id="grpImg" accept="image/*" hidden></label>` : ""}</div>
+    <div class="gbody">
+      <div class="glogo">${esc(initials(grp.name))}</div>
+      ${ui.grpEdit ? `<form data-f="grpEdit" class="stack" style="margin-top:8px"><input id="geName" required maxlength="60" value="${esc(grp.name)}" aria-label="Gruppens namn"><textarea id="geDesc" rows="2" maxlength="200" aria-label="Beskrivning" placeholder="Kort beskrivning">${esc(grp.desc)}</textarea>
+        <div class="inline"><button class="btn p sm">Spara</button><button type="button" class="btn sm" data-a="grpEditClose">Avbryt</button>${grp.image ? `<button type="button" class="btn sm d" data-a="grpImgDel">Ta bort bilden</button>` : ""}</div></form>`
+      : `<div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1;min-width:0"><h1 style="margin:0">${esc(grp.name)}</h1>${grp.desc ? `<p class="sub" style="margin:4px 0 0">${esc(grp.desc)}</p>` : ""}</div>${admin || isSiteAdmin() ? `<button class="ibtn soft" data-a="grpEditOpen" aria-label="Redigera gruppen">${ic("pencil", 16)}</button>` : ""}</div>`}
+      <div class="gstats"><div><b>${grp.members.length}</b><span>${grp.members.length === 1 ? "medlem" : "medlemmar"}</span></div><div><b>${played.length}</b><span>spelade</span></div><div><b>${upcoming.length}</b><span>kommande</span></div><div><b>${Object.values(tally).reduce((n, t) => n + t.goals, 0)}</b><span>mål</span></div></div>
+      <div class="avstack">${grp.members.slice(0, 7).map((m) => avatar(player(m.user)?.name || "?", "s")).join("")}${grp.members.length > 7 ? `<span class="av s more">+${grp.members.length - 7}</span>` : ""}</div>
+      <div class="inline">${member ? `<span class="chip">${admin ? "Du är admin" : "Du är medlem"}</span><button class="btn sm" data-a="invite">Kopiera inbjudningslänk</button>${admin ? `<button class="btn sm p" data-a="newInGroup" data-id="${grp.id}">Ny gruppmatch</button>` : ""}<span style="flex:1"></span><button class="btn sm d" data-a="leaveGroup" data-id="${grp.id}">Lämna</button>` : (grp.pending || []).includes(S.me) ? `<span class="chip wn">Förfrågan skickad</span><button class="btn sm" data-a="unaskGroup" data-id="${grp.id}">Ångra</button>` : `<button class="btn p" data-a="joinGroup" data-id="${grp.id}">Be om att gå med</button>`}</div>
+      <p class="tiny" style="margin:0">Medlemmar kan anmäla sig ${grp.priorityHours} timmar innan matcherna öppnar för alla.</p></div></section>
   ${member ? `${polls.map((p) => pollCard(p, grp, member, admin)).join("")}${ui.pollForm ? pollForm() : `<button class="btn w" data-a="pollFormOpen">${ic("calendar", 18)} Hitta en dag som passar alla</button>`}` : ""}
   <h2 style="margin:6px 0 0">Kommande matcher</h2>
   ${upcoming.length ? `<div class="list">${upcoming.map(gameCard).join("")}</div>` : `<p class="card sub" style="margin:0">Inga matcher planerade.</p>`}
@@ -1527,6 +1551,9 @@ document.body.addEventListener("click", async (e) => {
   if (a === "reload") return location.reload();
   if (a === "askReset") { ui.confirmReset = true; return render(); }
   if (a === "doReset") return resetDemo();
+  if (a === "grpEditOpen") { ui.grpEdit = true; return render(); }
+  if (a === "grpEditClose") { ui.grpEdit = false; return render(); }
+  if (a === "grpImgDel") { const grp = currentGroup(); if (!grp) return; return act(() => { grp.image = ""; ui.grpEdit = false; }, "Bilden är borttagen"); }
   if (a === "groupFormOpen") { ui.groupForm = true; render(); return $("#ngName")?.focus(); }
   if (a === "groupFormClose") { ui.groupForm = false; return render(); }
   if (a === "pollFormOpen") { ui.pollForm = true; render(); return $("#plTitle")?.focus(); }
@@ -1648,6 +1675,19 @@ document.body.addEventListener("change", async (e) => {
       S.messages.push({ id: uid(), game: g.id, user: S.me, body: "Bokningsbekräftelse för planen är uppladdad. Du ser den högst upp på matchsidan.", pin: true, at: Date.now() });
     }, "Bekräftelsen är uppladdad");
   }
+  if (e.target.id === "grpImg") {
+    // Cover photo: cropped to 5:2 and shrunk in the browser, stored with the group.
+    const file = e.target.files?.[0], grp = currentGroup(); if (!file || !grp) return;
+    if (!file.type.startsWith("image/")) return toast("Välj en bild.");
+    try {
+      const img = await createImageBitmap(file);
+      const W = 960, Hh = 384, r = Math.max(W / img.width, Hh / img.height), w = img.width * r, h = img.height * r;
+      const c = document.createElement("canvas"); c.width = W; c.height = Hh;
+      c.getContext("2d").drawImage(img, (W - w) / 2, (Hh - h) / 2, w, h);
+      const url = c.toDataURL("image/jpeg", 0.72);
+      return act(() => { grp.image = url; }, "Omslagsbilden är bytt");
+    } catch { return toast("Kunde inte läsa bilden."); }
+  }
   if (e.target.id === "vAreaSel") { ui.venueArea = e.target.value; return render(); }
   if (e.target.id === "vKindSel") { ui.venueKind = e.target.value; return render(); }
   const map = { fInout: "inout", fLevel: "level", fWhen: "when" };
@@ -1727,6 +1767,10 @@ $("#app").addEventListener("submit", async (e) => {
     // Games you organise that haven't been played yet use the new number.
     S.games.filter((g) => g.organiser === p.id && !isPast(g) && g.status === "open" && g.swish !== sw).forEach((g) => (g.swish = sw));
     save(); render(); return toast("Sparat!");
+  }
+  if (f === "grpEdit") {
+    const grp = currentGroup(); if (!grp || !(isAdmin(grp, S.me) || isSiteAdmin())) return;
+    return act(() => { grp.name = $("#geName").value.trim() || grp.name; grp.desc = $("#geDesc").value.trim(); ui.grpEdit = false; }, "Sparat");
   }
   if (f === "poll") {
     const grp = currentGroup(); if (!grp || !isMember(grp, S.me)) return;
