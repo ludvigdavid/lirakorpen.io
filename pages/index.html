@@ -250,9 +250,10 @@ form.banf input{flex:1 1 180px}form.banf select{width:auto}
 {
 // Bump on every change, together with version.json, so the update check finds it.
 const PUSH_ON = false; // pushnotiser pausade tills vidare
-const APP_VERSION = "1.25.2";
+const APP_VERSION = "1.25.3";
 const APP_BUILT = "2026-12-21";
 const CHANGELOG = [
+  ["1.25.3", "I betaläget syns ingen Mock-tagg, allt ser ut som för en vanlig spelare."],
   ["1.25.2", "Sektionen Arrangör är borttagen från Inställningar. Swish-numret ändrar du i din profil."],
   ["1.25.1", "Integritetspolicy och användarvillkor ligger under varandra i Inställningar. Den lila betalägesraden syns inte längre när betaläget är av."],
   ["1.25.0", "Knappen Anmäl mig som målvakt är borttagen. Mockmatcher och mockgrupper fungerar på riktigt för admin (anmälan, avbokning, chatt, omröstningar, gå med), sparat bara på enheten och går att återställa. Nytt betaläge: använd appen som en vanlig spelare med påhittad profil."],
@@ -1091,7 +1092,7 @@ function endBeta() {
   saveMock(); beta = false; S.me = realMe; realMe = null; S.settings.beta = false; saveSettings(); resetUi(); go("#settings"); enqueue(pull);
 }
 const saveSettings = () => { try { localStorage.setItem("lk.settings", JSON.stringify(S.settings)); } catch {} };
-const mockChip = (x) => (isMock(x) ? ` <span class="chip mock">Mock</span>` : "");
+const mockChip = (x) => (isMock(x) && !beta ? ` <span class="chip mock">Mock</span>` : "");
 // Signed out: games and groups are only teasers. Tapping one asks you to sign in, then brings you back here.
 function teaserGame(t) {
   const d = new Date(t.day + "T12:00"), left = Math.max(t.capacity - t.signed, 0);
