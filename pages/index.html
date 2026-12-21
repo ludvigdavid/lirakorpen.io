@@ -76,7 +76,7 @@ h3{font-size:15px;margin:14px 0 4px}
 .chip.rd{background:var(--redbg);color:var(--red);border-color:light-dark(#f3c4bf,#5a2a25)}
 .top{padding:0;overflow:hidden}
 .top{overflow:visible}.top .head{background:linear-gradient(140deg,#1b8452,#0f3d29);color:#fff;padding:20px;position:relative;border-radius:inherit;border-bottom-left-radius:0;border-bottom-right-radius:0}
-.top .head.acts h1,.top .head.acts .meta{padding-right:96px}
+.top .head.acts h1,.top .head.acts .meta{padding-right:50px}
 .hacts{position:absolute;top:12px;right:12px;display:flex;gap:6px;z-index:3}
 .ibtn{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:#ffffff1f;color:#fff;border:0;cursor:pointer;text-decoration:none}
 .ibtn:hover,.ibtn[aria-expanded="true"]{background:#ffffff38}
@@ -196,9 +196,10 @@ form.banf input{flex:1 1 180px}form.banf select{width:auto}
 <script>
 {
 // Bump on every change, together with version.json, so the update check finds it.
-const APP_VERSION = "1.4.0";
+const APP_VERSION = "1.4.1";
 const APP_BUILT = "2026-12-21";
 const CHANGELOG = [
+  ["1.4.1", "Allt samlat under de tre prickarna i matchkortet, pennan är borttagen."],
   ["1.4.0", "Redigera, ställ in och avboka ligger nu i matchkortets övre högra hörn."],
   ["1.3.3", "Bannern om att appen är under uppbyggnad är borttagen, och demoversionen är nedtagen."],
   ["1.3.2", "Inställningar på mobil: knappar och text kan inte längre hamna ovanpå varandra."],
@@ -898,8 +899,7 @@ function gameView(g) {
     canLeave ? `<button data-a="leaveFromMenu">${ic("leave", 16)}Avboka min plats</button>` : "",
     canEdit ? (ui.confirmCancel ? `<button class="dg" data-a="cancelGame">${ic("cancel", 16)}Ja, ställ in matchen</button><button data-a="noCancel">Avbryt</button>` : `<button class="dg" data-a="askCancel">${ic("cancel", 16)}Ställ in matchen</button>`) : "",
   ].filter(Boolean);
-  const hacts = !mItems.length ? "" : `<div class="hacts">${canEdit ? `<a class="ibtn" href="#edit-${g.code}" aria-label="Redigera match" title="Redigera match">${ic("pencil", 18)}</a>` : ""}
-    <button class="ibtn" data-a="gmenu" aria-label="Fler val" aria-expanded="${!!ui.gmenu}">${ic("more", 20)}</button><div class="menu ${ui.gmenu ? "open" : ""}">${mItems.join("")}</div></div>`;
+  const hacts = !mItems.length ? "" : `<div class="hacts"><button class="ibtn" data-a="gmenu" aria-label="Fler val" aria-expanded="${!!ui.gmenu}">${ic("more", 20)}</button><div class="menu ${ui.gmenu ? "open" : ""}">${mItems.join("")}</div></div>`;
   return `<a class="back" href="${grp ? "#grp-" + grp.code : "#"}">${ic("left")} ${grp ? esc(grp.name) : "Alla matcher"}</a>
   <section class="card top"><div class="head ${hacts ? "acts" : ""}">${hacts}
     <div class="meta">${esc(FORMATS[g.format])} · ${esc(SURFACES[g.surface])} · ${esc(LEVELS[g.level])} · ${g.duration} min${g.series ? " · Varje vecka" : ""}${g.visibility !== "public" ? " · Privat, bara via länk" : ""}</div>
