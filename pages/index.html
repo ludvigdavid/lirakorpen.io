@@ -196,9 +196,10 @@ form.banf input{flex:1 1 180px}form.banf select{width:auto}
 <script>
 {
 // Bump on every change, together with version.json, so the update check finds it.
-const APP_VERSION = "1.5.0";
+const APP_VERSION = "1.5.1";
 const APP_BUILT = "2026-12-21";
 const CHANGELOG = [
+  ["1.5.1", "Nya nivånamn: Kass, Hyfsad, Duktig, Avancerad och Elitspelare."],
   ["1.5.0", "Spelarnivåer har namn i stället för siffror: Nybörjare, Motionär, Van spelare, Erfaren och Seriespelare."],
   ["1.4.2", "Arrangörsverktyg: fältet för antal platser har normal höjd, och betalningsrutan visar bara något när det finns någon som ska betala."],
   ["1.4.1", "Allt samlat under de tre prickarna i matchkortet, pennan är borttagen."],
@@ -530,7 +531,7 @@ function avatar(name, cls = "") {
   return `<span class="av ${cls}" style="background:${bg};color:${fg}">${esc(initials(name))}</span>`;
 }
 // Player levels: change the names here. The numbers 1-5 stay internal (team balancing averages them).
-const PLAYER_LEVELS = { 1: "Nybörjare", 2: "Motionär", 3: "Van spelare", 4: "Erfaren", 5: "Seriespelare" };
+const PLAYER_LEVELS = { 1: "Kass", 2: "Hyfsad", 3: "Duktig", 4: "Avancerad", 5: "Elitspelare" };
 const levelName = (v) => PLAYER_LEVELS[Math.min(5, Math.max(1, Math.round(v)))];
 const lvlDots = (v) => `<span class="lvl" title="${levelName(v)}">${[1, 2, 3, 4, 5].map((i) => `<i class="${v >= i - 0.25 ? "on" : ""}"></i>`).join("")}</span>`;
 function notify(user, text, link) { if (user) S.notifs.push({ id: uid(), user, text, link, at: Date.now(), read: false }); }
@@ -1014,7 +1015,7 @@ function profileView(pid) {
   ${own ? `<section class="card"><h2>Redigera profil</h2><form data-f="profile" class="stack">
     <label class="f">Namn<input id="pName" required maxlength="60" value="${esc(p.name)}"></label>
     <div class="grid"><label class="f">Din nivå<select id="pLevel">${opts(PLAYER_LEVELS, p.level)}</select></label><label class="f">Position<select id="pPos">${opts(POSITIONS, p.position)}</select></label></div>
-    <p class="tiny" style="margin:-4px 0 0">Nybörjare = har knappt spelat, Van spelare = spelar regelbundet, Seriespelare = har spelat i serie. Andras betyg väger tyngre när de finns.</p>
+    <p class="tiny" style="margin:-4px 0 0">Kass = har knappt spelat, Duktig = spelar regelbundet, Elitspelare = har spelat på hög nivå. Andras betyg väger tyngre när de finns.</p>
     <label class="f">Swish-nummer (för matcher du arrangerar)<input id="pSwish" inputmode="tel" value="${esc(p.swish)}" placeholder="070 123 45 67"></label>
     <button class="btn p">Spara profil</button></form></section>` : ""}`;
 }
