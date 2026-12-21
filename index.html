@@ -227,9 +227,10 @@ form.banf input{flex:1 1 180px}form.banf select{width:auto}
 {
 // Bump on every change, together with version.json, so the update check finds it.
 const PUSH_ON = false; // pushnotiser pausade tills vidare
-const APP_VERSION = "1.16.0";
+const APP_VERSION = "1.16.1";
 const APP_BUILT = "2026-12-21";
 const CHANGELOG = [
+  ["1.16.1", "Spelare betygsätter inte längre varandra. Nivån är den man själv anger i profilen."],
   ["1.16.0", "Ny gruppsida: omslagsbild som admins kan byta, gruppmärke, statistik (medlemmar, spelade, kommande, mål), medlemmarnas avatarer och redigering av namn och beskrivning."],
   ["1.15.4", "Max antal spelare ändras bara under Redigera match, inte i arrangörsverktygen."],
   ["1.15.3", "Enklare regler på matchsidan: avbokning senast 24 timmar innan, och full återbetalning vid inställd match eller överenskommelse."],
@@ -642,7 +643,8 @@ const banText = (b) => (b.until == null ? "tills vidare" : `till ${fmt({ day: "n
 function guardBan() { const b = banOf(S.me); if (b) throw new Rule(`Ditt konto är avstängt ${banText(b)}.${b.reason ? " Anledning: " + b.reason : ""}`); }
 // Reliability is only shown to the player, organisers they have played for, and admins.
 const seesReliability = (pid, g) => pid === S.me || isSiteAdmin() || (g ? g.organiser === S.me : S.bookings.some((b) => b.user === pid && game(b.game)?.organiser === S.me));
-const peerLevel = (p) => (p.ratings.length ? p.ratings.reduce((s, r) => s + r.value, 0) / p.ratings.length : null);
+// 1.16.1: players no longer rate each other; the level is the one each player sets.
+const peerLevel = () => null;
 const levelOf = (p) => { const pl = peerLevel(p); return pl ? (p.level ? (p.level + pl * 2) / 3 : pl) : p.level || 3; };
 const initials = (n) => n.split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("");
 function avatar(name, cls = "") {
@@ -1055,13 +1057,6 @@ function gameView(g) {
         ${conf.map((b) => `<div class="row"><span style="flex:1">${esc(nameOf(b))}</span><label class="check" style="font-size:14px"><input type="checkbox" id="att-${b.id}" checked>Kom</label><label class="inline tiny" style="gap:4px">Mål<input type="number" min="0" max="20" value="0" id="gl-${b.id}" style="width:64px;min-height:36px;padding:4px 8px"></label></div>`).join("")}
         <button class="btn p">Spara resultat</button></form></section>`;
     }
-    const myAtt = mine.find((b) => !b.guest && b.status === "confirmed" && b.attended) && g.recorded;
-    const toRate = myAtt ? conf.filter((b) => !b.guest && b.user !== S.me && b.attended) : [];
-    const rated = (b) => player(b.user).ratings.find((r) => r.by === S.me && r.game === g.id);
-    if (toRate.length) {
-      after += `<section class="card"><h2>Betygsätt nivån</h2><p class="sub" style="margin:0 0 6px">Anonymt. Det håller nivåerna ärliga och lagen jämna.</p>
-        ${toRate.map((b) => { const r = rated(b); return `<div class="row"><span style="flex:1">${esc(nameOf(b))}</span><select class="ratesel" data-rate="${b.user}" aria-label="Nivå för ${esc(nameOf(b))}" style="width:auto;flex:none"><option value="">Välj nivå</option>${Object.entries(PLAYER_LEVELS).map(([v, l]) => `<option value="${v}" ${r?.value === +v ? "selected" : ""}>${l}</option>`).join("")}</select></div>`; }).join("")}</section>`;
-    }
   }
 
   const msgs = S.messages.filter((m) => m.game === g.id).sort((a, b) => (b.pin - a.pin) || a.at - b.at);
@@ -1239,7 +1234,7 @@ function profileView(pid) {
   const res = (b) => { const g = game(b.game); if (!b.attended) return `<span class="chip rd">No-show</span>`; if (!g.result || !g.teams) return ""; const side = g.teams.light.includes(b.id) ? "light" : "dark"; const us = g.result[side], th = g.result[side === "light" ? "dark" : "light"]; return `<span class="chip ${us > th ? "" : us === th ? "bl" : "wn"}">${us > th ? "V" : us === th ? "O" : "F"} ${us}–${th}</span>`; };
   return `<a class="back" href="#">${ic("left")} Tillbaka</a>
   <section class="card"><div class="status">${avatar(p.name, "l")}<div><h1 style="font-size:26px">${esc(p.name)}${guestChip(p)}</h1><div class="sub">${esc(POSITIONS[p.position] || "Ingen position")} · ${S.groups.filter((g) => isMember(g, pid)).map((g) => esc(g.name)).join(", ") || "Ingen grupp"}</div></div></div>
-    <div class="g2" style="margin-top:14px"><div><div class="tiny">Egen nivå</div>${p.level ? `<b>${levelName(p.level)}</b>` : "–"}</div><div><div class="tiny">Andras betyg (${p.ratings.length})</div>${pl ? `<b>${levelName(pl)}</b>` : "<span class='tiny'>Inga betyg än</span>"}</div></div></section>
+    <div style="margin-top:14px"><div class="tiny">Nivå</div>${p.level ? `<b>${levelName(p.level)}</b>` : "–"}</div></section>
   ${isSiteAdmin() && !own ? adminCard(p) : ""}
   <div class="g3">${[[s.played, "Matcher"], [s.goals, "Mål"], [s.assists, "Assist"], ...(seesReliability(pid) ? [[`${s.reliability} %`, "Pålitlighet"], [s.noShows, "No-shows"], [s.late, "Sena avbokn."]] : [])].map(([v, l]) => `<div class="card kpi"><b>${v}</b><span class="tiny">${l}</span></div>`).join("")}</div>
   ${games ? `<section class="card"><h2>Resultat</h2><div class="bars">${[["Vinster", s.w], ["Oavgjort", s.d], ["Förluster", s.l]].map(([l, v]) => `<div class="b"><span>${l}</span><div class="t"><i style="width:${(v / games) * 100}%"></i></div><span class="tiny" style="text-align:right">${v}</span></div>`).join("")}</div>
@@ -1248,7 +1243,7 @@ function profileView(pid) {
   ${own ? `<section class="card"><h2>Redigera profil</h2><form data-f="profile" class="stack">
     <label class="f">Namn<input id="pName" required maxlength="60" value="${esc(p.name)}"></label>
     <div class="grid"><label class="f">Din nivå<select id="pLevel">${opts(PLAYER_LEVELS, p.level)}</select></label><label class="f">Position<select id="pPos">${opts(POSITIONS, p.position)}</select></label></div>
-    <p class="tiny" style="margin:-4px 0 0">Kass = har knappt spelat, Duktig = spelar regelbundet, Elitspelare = har spelat på hög nivå. Andras betyg väger tyngre när de finns.</p>
+    <p class="tiny" style="margin:-4px 0 0">Kass = har knappt spelat, Duktig = spelar regelbundet, Elitspelare = har spelat på hög nivå.</p>
     <label class="f">Swish-nummer (för matcher du arrangerar)<input id="pSwish" inputmode="tel" value="${esc(p.swish)}" placeholder="070 123 45 67"></label>
     <button class="btn p">Spara profil</button></form></section>
     <p class="tiny" style="text-align:center;margin:8px 0 0">${privacyLink("Integritetspolicy")} · ${termsLink()}</p>` : ""}`;
@@ -1749,7 +1744,7 @@ $("#app").addEventListener("submit", async (e) => {
       for (const b of confirmedOf(g.id)) { b.attended = $("#att-" + b.id).checked; b.goals = Math.max(0, +$("#gl-" + b.id).value || 0); }
       if (g.teams && $("#sL")) g.result = { light: +$("#sL").value || 0, dark: +$("#sD").value || 0 };
       g.recorded = true;
-      confirmedOf(g.id).forEach((b) => b.user !== S.me && notify(b.user, `Resultatet från ${g.title} är inlagt. Betygsätt dina medspelare!`, "#g-" + g.code));
+      confirmedOf(g.id).forEach((b) => b.user !== S.me && notify(b.user, `Resultatet från ${g.title} är inlagt.`, "#g-" + g.code));
     }, "Resultatet är sparat");
   }
   if (f === "venue") {
