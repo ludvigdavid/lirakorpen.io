@@ -69,6 +69,7 @@ h3{font-size:15px;margin:14px 0 4px}
 .hero{background:linear-gradient(140deg,#1b8452,#0f3d29);color:#fff;border-radius:22px;padding:24px 22px;position:relative;overflow:hidden}
 .hero p{color:#cdeedb;max-width:30em;margin:8px 0 16px}
 .hero svg.pitch{position:absolute;right:-30px;bottom:-30px;width:260px;opacity:.16}
+.homehd{display:flex;align-items:center;gap:10px;margin:2px 0 -2px}.homehd h1{margin:0;flex:1;font-size:26px}
 .list{display:flex;flex-direction:column;gap:10px}
 .gc{display:flex;gap:14px;align-items:center;text-decoration:none}@media(hover:hover){.gc:hover{border-color:#48b77f}}
 .date{width:58px;flex:none;text-align:center;background:var(--soft);border-radius:14px;padding:7px 0;color:var(--g2)}
@@ -324,9 +325,10 @@ form.banf input{flex:1 1 180px}form.banf select{width:auto}
 {
 // Bump on every change, together with version.json, so the update check finds it.
 const PUSH_ON = false; // pushnotiser pausade tills vidare
-const APP_VERSION = "1.35.3";
+const APP_VERSION = "1.36.0";
 const APP_BUILT = "2026-12-22";
 const CHANGELOG = [
+  ["1.36.0", "Startsidan är matchsidan: Mina matcher och Hitta en match direkt överst, utan den stora välkomstrutan. Mina grupper ligger längst ner."],
   ["1.35.3", "Ikoner för tid, plan, pris och spelare även på matchsidan och i gruppens Nästa match."],
   ["1.35.2", "Matcher utan maxantal visar \"N till behövs\" i orange tills minsta antalet är nått. Steget Ej bokad än heter Planerad: Planeras orange, Planerad blå, Bokad grön."],
   ["1.35.1", "Matcher visar minsta antal (\"Minst 6\") i stället för \"N mot N + avbytare\". Priset är planpriset delat på minsta antalet och sjunker när fler anmäler sig."],
@@ -1341,19 +1343,18 @@ function home() {
   const st = playerStats(S.me);
   const opts = (o, v, all) => `<option value="">${all}</option>` + Object.entries(o).map(([k, l]) => `<option value="${k}" ${k === v ? "selected" : ""}>${l}</option>`).join("");
   return `
-  <section class="hero"><svg class="pitch" viewBox="0 0 200 130" fill="none" stroke="#fff" stroke-width="3"><rect x="4" y="4" width="192" height="122" rx="4"/><line x1="100" y1="4" x2="100" y2="126"/><circle cx="100" cy="65" r="22"/><rect x="4" y="35" width="30" height="60"/><rect x="166" y="35" width="30" height="60"/></svg>
+  ${!S.me ? `<section class="hero"><svg class="pitch" viewBox="0 0 200 130" fill="none" stroke="#fff" stroke-width="3"><rect x="4" y="4" width="192" height="122" rx="4"/><line x1="100" y1="4" x2="100" y2="126"/><circle cx="100" cy="65" r="22"/><rect x="4" y="35" width="30" height="60"/><rect x="166" y="35" width="30" height="60"/></svg>
     ${!S.me ? `<h1>Hitta en match</h1><p>Spontanfotboll i Göteborg. Anmäl dig till en match, gå med i en grupp eller skapa en egen match och dela länken.</p>
-    <a class="btn" style="background:#fff;color:#0f3d29;border:0" href="#login" data-a="toLogin">Logga in</a></section>` : `<h1>Hej ${esc(me().name.split(" ")[0])}!</h1>
-    <p>${st.upcoming ? `Du har ${st.upcoming} ${st.upcoming === 1 ? "match" : "matcher"} på gång.` : "Inga matcher inbokade än."}${st.played ? ` ${st.played} spelade, ${st.reliability} % pålitlighet.` : ""}</p>
-    <a class="btn" style="background:#fff;color:#0f3d29;border:0" href="#new">Skapa en match</a></section>`}
+    <a class="btn" style="background:#fff;color:#0f3d29;border:0" href="#login" data-a="toLogin">Logga in</a></section>` : ""}` : ""}
+  ${S.me ? `<div class="homehd"><h1>Matcher</h1><a class="btn sm p" href="#new">${ic("plus", 16)} Ny match</a></div>` : ""}
   ${toRecord.map((g) => `<a class="banner wn" href="#g-${g.code}" style="text-decoration:none">${esc(g.title)} är spelad. Fyll i närvaro och resultat ${ic("right", 16)}</a>`).join("")}
   ${mine.length ? `<div style="display:flex;align-items:center;gap:8px;margin:6px 0 0"><h2 style="margin:0;flex:1">Mina matcher</h2><a class="btn sm" href="#cal">${ic("calendar", 16)} Kalender</a></div><div class="list">${mine.map(gameCard).join("")}</div>` : ""}
-  ${cancelledList.length ? `<h2 style="margin:6px 0 0">Inställda</h2><p class="tiny" style="margin:0">Försvinner härifrån 24 timmar efter att matchen ställdes in.</p><div class="list">${cancelledList.map(gameCard).join("")}</div>` : ""}
-  ${myGroups.length ? `<h2 style="margin:6px 0 0">Mina grupper</h2><div class="g2">${myGroups.map((g) => `<a class="card" href="#grp-${g.code}" style="text-decoration:none;padding:14px"><b>${esc(g.name)}</b><div class="tiny">${g.members.length} medlemmar · ${S.games.filter((x) => x.group === g.id && !isPast(x) && x.status === "open").length} kommande</div></a>`).join("")}</div>` : ""}
   ${!S.me && S.teaser ? `<h2 style="margin:6px 0 0">Kommande matcher</h2>${S.teaser.games.length + mockTeasers().games.length ? `<div class="list">${[...S.teaser.games, ...mockTeasers().games].sort((a, b) => (a.day || "9") < (b.day || "9") ? -1 : 1).map(teaserGame).join("")}</div>` : `<p class="card sub" style="margin:0">Inga öppna matcher just nu.</p>`}` :
   `${S.games.length ? `<h2 style="margin:6px 0 0">Hitta en match</h2>
   <div class="filters"><select id="fInout" aria-label="Inne eller ute">${opts(INOUT, f.inout, "Inne och ute")}</select><select id="fLevel" aria-label="Nivå">${opts(LEVELS, f.level, "Alla nivåer")}</select><select id="fWhen" aria-label="När"><option value="">När som helst</option><option value="week" ${f.when ? "selected" : ""}>Inom en vecka</option></select></div>` : ""}
-  ${open.length ? `<div class="list">${open.map(gameCard).join("")}</div>` : (S.games.length ? `<p class="card sub" style="margin:0">Inga öppna matcher som matchar.</p>` : `<section class="card"><h2>Inga matcher ännu</h2><p class="sub" style="margin:0 0 12px">Skapa den första matchen och dela länken i forumet eller gruppchatten. Den som öppnar länken kan anmäla sig direkt.</p><a class="btn p" href="#new">Skapa en match</a></section>`)}`}`;
+  ${open.length ? `<div class="list">${open.map(gameCard).join("")}</div>` : (S.games.length ? `<p class="card sub" style="margin:0">Inga öppna matcher som matchar.</p>` : `<section class="card"><h2>Inga matcher ännu</h2><p class="sub" style="margin:0 0 12px">Skapa den första matchen och dela länken i forumet eller gruppchatten. Den som öppnar länken kan anmäla sig direkt.</p><a class="btn p" href="#new">Skapa en match</a></section>`)}`}
+  ${cancelledList.length ? `<h2 style="margin:6px 0 0">Inställda</h2><p class="tiny" style="margin:0">Försvinner härifrån 24 timmar efter att matchen ställdes in.</p><div class="list">${cancelledList.map(gameCard).join("")}</div>` : ""}
+  ${myGroups.length ? `<h2 style="margin:6px 0 0">Mina grupper</h2><div class="g2">${myGroups.map((g) => `<a class="card" href="#grp-${g.code}" style="text-decoration:none;padding:14px"><b>${esc(g.name)}</b><div class="tiny">${g.members.length} medlemmar · ${S.games.filter((x) => x.group === g.id && !isPast(x) && x.status === "open").length} kommande</div></a>`).join("")}</div>` : ""}`;
 }
 
 function gameView(g) {
