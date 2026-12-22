@@ -325,9 +325,10 @@ form.banf input{flex:1 1 180px}form.banf select{width:auto}
 {
 // Bump on every change, together with version.json, so the update check finds it.
 const PUSH_ON = false; // pushnotiser pausade tills vidare
-const APP_VERSION = "1.36.0";
+const APP_VERSION = "1.36.1";
 const APP_BUILT = "2026-12-22";
 const CHANGELOG = [
+  ["1.36.1", "Appen öppnar alltid på Matcher när den startas, även om den senast stod på Inställningar."],
   ["1.36.0", "Startsidan är matchsidan: Mina matcher och Hitta en match direkt överst, utan den stora välkomstrutan. Mina grupper ligger längst ner."],
   ["1.35.3", "Ikoner för tid, plan, pris och spelare även på matchsidan och i gruppens Nästa match."],
   ["1.35.2", "Matcher utan maxantal visar \"N till behövs\" i orange tills minsta antalet är nått. Steget Ej bokad än heter Planerad: Planeras orange, Planerad blå, Bokad grön."],
@@ -2742,6 +2743,15 @@ $("#app").addEventListener("submit", async (e) => {
   }
 });
 
+// 1.36.1 (Ludvig): a fresh start of the app opens on Matcher, even if the Home Screen icon or a restored tab holds #settings or another
+// menu page. Links to a game, group, conversation or the admin inbox still open their own page. sessionStorage marks the run,
+// so the auto-update reload and in-app navigation keep the page.
+try {
+  if (!sessionStorage.getItem("lk.run")) {
+    sessionStorage.setItem("lk.run", "1");
+    if (/^#(settings|cal|new|notifs|login|venues|groups|edit-.*)$/.test(location.hash)) history.replaceState(null, "", location.pathname + location.search);
+  }
+} catch {}
 if (DEMO) render(); else bootLive();
 }
 </script>
