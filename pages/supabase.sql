@@ -1037,7 +1037,12 @@ create policy lk_messages_insert on public.lk_messages for insert to authenticat
 
 -- ---------- schema version ----------
 -- The page compares this with the version it expects and tells admins to rerun this file when it is behind.
-create or replace function public.lk_schema_version() returns int language sql immutable as $$ select 19 $$;
+-- Events such as "X gick med i gruppen" are shown as events, not as a chat message from whoever let the player in.
+alter table public.lk_messages add column if not exists sys boolean not null default false;
+alter table public.lk_messages drop constraint if exists lk_messages_sys_check;
+alter table public.lk_messages add constraint lk_messages_sys_check check (not sys or (group_id is not null and body like '% gick med i gruppen'));
+update public.lk_messages set sys = true where not sys and group_id is not null and body like '% gick med i gruppen';
+create or replace function public.lk_schema_version() returns int language sql immutable as $$ select 20 $$;
 grant execute on function public.lk_schema_version() to authenticated, anon;
 
 -- ---------- live updates ----------

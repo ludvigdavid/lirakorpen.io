@@ -86,7 +86,7 @@ h3{font-size:15px;margin:14px 0 4px}
 .right{text-align:right;font-weight:700;font-size:14px;flex:none}
 .ok{color:var(--g2)}.wn{color:var(--warn)}.rd{color:var(--red)}
 .chip{display:inline-block;font-size:12px;font-weight:700;padding:2px 9px;border-radius:99px;background:var(--soft);color:var(--g2);border:1px solid light-dark(#bfe6cf,#2f6247);vertical-align:middle;white-space:nowrap}
-#betabar{position:sticky;top:0;z-index:60;background:#6b21a8;color:#fff;display:flex;align-items:center;gap:10px;padding:8px 14px;font-size:14px;font-weight:600}#betabar[hidden]{display:none}#updbar{position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:90;background:#0f3d29;color:#fff;border-radius:14px;padding:10px 12px 10px 16px;display:flex;align-items:center;gap:10px;font-weight:600;font-size:14px;box-shadow:0 8px 24px #0004}#updbar span{flex:1}#updbar button{background:#fff;color:#0f3d29;border:0;border-radius:999px;padding:7px 14px;font:inherit;font-weight:700;cursor:pointer}#betabar span{flex:1}#betabar button{background:#fff;color:#6b21a8;border:0;border-radius:999px;padding:5px 12px;font-weight:700;font:inherit;cursor:pointer}
+#betabar{position:sticky;top:0;z-index:60;background:#6b21a8;color:#fff;display:flex;align-items:center;gap:10px;padding:8px 14px;font-size:14px;font-weight:600}#betabar[hidden]{display:none}.sysm{align-self:center;font-size:12px;color:var(--mute);background:var(--soft);border-radius:99px;padding:3px 12px;margin:2px 0;text-align:center}#updbar{position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:90;background:#0f3d29;color:#fff;border-radius:14px;padding:10px 12px 10px 16px;display:flex;align-items:center;gap:10px;font-weight:600;font-size:14px;box-shadow:0 8px 24px #0004}#updbar span{flex:1}#updbar button{background:#fff;color:#0f3d29;border:0;border-radius:999px;padding:7px 14px;font:inherit;font-weight:700;cursor:pointer}#betabar span{flex:1}#betabar button{background:#fff;color:#6b21a8;border:0;border-radius:999px;padding:5px 12px;font-weight:700;font:inherit;cursor:pointer}
 .chip.mock{background:light-dark(#f3e8ff,#3b2152);color:light-dark(#6b21a8,#e4ccff);border-color:light-dark(#e9d5ff,#5b3a7a)}.chip.wn{background:var(--warnbg);color:var(--warn);border-color:light-dark(#f5d3a8,#6a4a22)}
 .chip.bl{background:var(--bluebg);color:var(--blue);border-color:light-dark(#c6d7fb,#2c4370)}
 .chip.rd{background:var(--redbg);color:var(--red);border-color:light-dark(#f3c4bf,#5a2a25)}
@@ -253,9 +253,10 @@ form.banf input{flex:1 1 180px}form.banf select{width:auto}
 {
 // Bump on every change, together with version.json, so the update check finds it.
 const PUSH_ON = false; // pushnotiser pausade tills vidare
-const APP_VERSION = "1.27.0";
+const APP_VERSION = "1.27.1";
 const APP_BUILT = "2026-12-21";
 const CHANGELOG = [
+  ["1.27.1", "När någon går med i en grupp visas det som en händelse mitt i chatten, inte som ett meddelande från den som släppte in."],
   ["1.27.0", "Alla uppdateras automatiskt till senaste versionen (utan att det du skriver försvinner), och tekniska felmeddelanden från databasen visas inte längre."],
   ["1.26.1", "Limetemat är omgjort: vanliga gröna färger, och lime bara på huvudknappen, den valda fliken och platsmätaren. Ikonen har vit sko med limedetaljer på mörkgrön botten."],
   ["1.26.0", "Limetema att testa för admin: Inställningar > Admin > Limetema byter accentfärg, ikonen i sidhuvudet, laddningsskärmen och flikikonen."],
@@ -504,7 +505,7 @@ const save = () => {
 // pull and written to the lk_ tables; spot changes go through database functions.
 const SB_URL = "https://ewpphazmmvgoazbuzzho.supabase.co", SB_KEY = "sb_publishable_lWFKbW4At1jGYFqGjjnZlw_u6yk2G3r";
 const SB_LIB = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js";
-const SCHEMA_WANTED = 19; // bump together with lk_schema_version() in supabase.sql
+const SCHEMA_WANTED = 20; // bump together with lk_schema_version() in supabase.sql
 let schemaOld = false, noGuestCol = false, schemaVer = 0, mySwish = null;
 let sb = null, snap = null, dirty = false, pullT = null, queue = Promise.resolve();
 const msOf = (t) => (t ? new Date(t).getTime() : null), isoOf = (n) => new Date(n).toISOString();
@@ -516,7 +517,7 @@ const SPECS = [
   { t: "lk_join_notes", pk: ["group_id", "user_id"], del: true, rows: () => (schemaVer >= 18 ? S.groups.flatMap((g) => Object.entries(g.notes || {}).filter(([u]) => (g.pending || []).includes(u) || g.members.some((m) => m.user === u)).map(([u, note]) => ({ group_id: g.id, user_id: u, note }))) : []) },
   { t: "lk_games", pk: ["id"], rows: () => S.games.map((g) => { const row = { data: {} }; for (const [k, v] of Object.entries(g)) GAME_COLS[k] ? (row[GAME_COLS[k]] = v) : (row.data[k] = v); return row; }) },
   { t: "lk_bookings", pk: ["id"], rows: () => S.bookings.map((b) => ({ id: b.id, game_id: b.game, user_id: b.user, guest: b.guest, role: b.role, status: b.status, pay: b.pay, owes: !!b.owes, at: isoOf(b.at), data: { attended: b.attended ?? null, goals: b.goals || 0, assists: b.assists || 0, ok: b.ok || 0 } })) },
-  { t: "lk_messages", pk: ["id"], del: true, rows: () => S.messages.map((m) => ({ id: m.id, game_id: m.game || null, group_id: m.group || null, user_id: m.user, body: m.body, pin: !!m.pin, at: isoOf(m.at) })) },
+  { t: "lk_messages", pk: ["id"], del: true, rows: () => S.messages.map((m) => ({ id: m.id, game_id: m.game || null, group_id: m.group || null, user_id: m.user, body: m.body, pin: !!m.pin, ...(schemaVer >= 20 ? { sys: !!m.sys } : {}), at: isoOf(m.at) })) },
   { t: "lk_ratings", pk: ["by_user", "to_user", "game_id"], del: true, rows: () => S.players.flatMap((p) => p.ratings.map((x) => ({ by_user: x.by, to_user: p.id, game_id: x.game, value: x.value }))) },
   { t: "lk_notifs", pk: ["id"], rows: () => S.notifs.map((n) => ({ id: n.id, user_id: n.user, text: n.text, link: n.link || null, at: isoOf(n.at), read: !!n.read })) },
   { t: "lk_audit", pk: ["id"], rows: () => S.audit.map((a) => ({ id: a.id, by_user: a.by, text: a.text, at: isoOf(a.at) })) },
@@ -594,7 +595,7 @@ async function pull() {
     groups: groups.map((g) => ({ id: g.id, code: g.code, name: g.data?.name || "", desc: g.data?.desc || "", image: g.data?.image || "", priorityHours: g.priority_hours, createdBy: g.created_by, members: members.filter((m) => m.group_id === g.id && m.role !== "pending").map((m) => ({ user: m.user_id, role: m.role })), pending: members.filter((m) => m.group_id === g.id && m.role === "pending").map((m) => m.user_id) })),
     games: games.map((row) => { const g = { ...row.data }; for (const [k, c] of Object.entries(GAME_COLS)) g[k] = row[c]; if (gsw) { if (row.id in gsw) g.swish = gsw[row.id]; else delete g.swish; } return g; }),
     bookings: bookings.map((b) => ({ id: b.id, game: b.game_id, user: b.user_id, guest: b.guest, role: b.role, status: b.status, pay: b.pay, owes: b.owes, at: msOf(b.at), attended: b.data?.attended ?? null, goals: b.data?.goals || 0, assists: b.data?.assists || 0, ok: b.data?.ok || 0 })),
-    messages: messages.reverse().map((m) => ({ id: m.id, game: m.game_id, group: m.group_id, user: m.user_id, body: m.body, pin: m.pin, at: msOf(m.at) })),
+    messages: messages.reverse().map((m) => ({ id: m.id, game: m.game_id, group: m.group_id, user: m.user_id, body: m.body, pin: m.pin, sys: !!m.sys, at: msOf(m.at) })),
     notifs: notifs.map((n) => ({ id: n.id, user: n.user_id, text: n.text, link: n.link, at: msOf(n.at), read: n.read })),
     audit: audit.map((a) => ({ id: a.id, by: a.by_user, text: a.text, at: msOf(a.at) })), venues,
     polls: polls.map((p) => ({ id: p.id, group: p.group_id, by: p.created_by, title: p.data?.title || "", options: p.data?.options || [], gameId: p.data?.gameId || null, closed: p.closed, at: msOf(p.at) })),
@@ -1369,7 +1370,7 @@ function gameView(g) {
 }
 
 function chatBody(msgs, form) {
-  return `<div class="msgs" id="msgs">${msgs.length ? msgs.map((m) => `<div class="m ${m.pin ? "pin" : m.user === S.me ? "me" : ""}">${m.pin ? `<small>${ic("pin", 13)} ${esc(player(m.user)?.name ?? "?")}, arrangör</small>` : m.user === S.me ? "" : `<small>${esc(player(m.user)?.name ?? "?")}</small>`}${esc(m.body)}<time>${esc(ago(m.at))}</time></div>`).join("") : `<p class="sub" style="margin:0">Inga meddelanden än.</p>`}</div>
+  return `<div class="msgs" id="msgs">${msgs.length ? msgs.map((m) => m.sys ? `<div class="sysm">${esc(m.body)} · ${esc(ago(m.at))}</div>` : `<div class="m ${m.pin ? "pin" : m.user === S.me ? "me" : ""}">${m.pin ? `<small>${ic("pin", 13)} ${esc(player(m.user)?.name ?? "?")}, arrangör</small>` : m.user === S.me ? "" : `<small>${esc(player(m.user)?.name ?? "?")}</small>`}${esc(m.body)}<time>${esc(ago(m.at))}</time></div>`).join("") : `<p class="sub" style="margin:0">Inga meddelanden än.</p>`}</div>
     <form class="inline" data-f="${form}" style="margin-top:10px"><input id="chatBody" maxlength="1000" placeholder="Skriv ett meddelande…" autocomplete="off"><button class="btn p">Skicka</button></form>`;
 }
 
@@ -2109,7 +2110,7 @@ document.body.addEventListener("click", async (e) => {
       grp.pending = (grp.pending || []).filter((u) => u !== id);
       if (a === "grpLetIn") {
         grp.members.push({ user: id, role: "member" });
-        S.messages.push({ id: uid(), game: null, group: grp.id, user: S.me, body: `${player(id)?.name || "En ny spelare"} gick med i gruppen`, pin: false, at: Date.now() });
+        S.messages.push({ id: uid(), game: null, group: grp.id, user: S.me, body: `${player(id)?.name || "En ny spelare"} gick med i gruppen`, pin: false, sys: true, at: Date.now() });
         notify(id, `Du är med i ${grp.name}!`, "#grp-" + grp.code);
       } else notify(id, `Din förfrågan att gå med i ${grp.name} blev inte godkänd`, "#groups");
     }, a === "grpLetIn" ? `${player(id)?.name} är med i gruppen` : "Förfrågan nekad");
