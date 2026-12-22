@@ -160,6 +160,10 @@ input,select,textarea{background:var(--card);border:1px solid var(--field);box-s
 .msgs.peek{max-height:none;min-height:0;overflow:visible}.older{display:block;margin:0 auto 4px;color:var(--mute)}
 .chatfull .msgs{flex:1;max-height:none}.chatfull .msgs>:first-child{margin-top:auto}.chatfull .chathead{max-width:760px;width:100%;margin:0 auto 6px}.chatfull .msgs,.chatfull .chatin,.chatfull .pins{max-width:760px;width:100%;margin-left:auto;margin-right:auto}
 body.noscroll{overflow:hidden}
+/* iOS gives date and time fields a fixed minimum width that spills out of the grid */
+input[type=date],input[type=time],input[type=datetime-local]{-webkit-appearance:none;appearance:none;min-width:0;width:100%;max-width:100%;display:block;box-sizing:border-box;min-height:44px}
+input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and-time-value{text-align:left;margin:0}
+.grid>*,.grid label.f,label.f{min-width:0}
 .mdlg{position:fixed;inset:0;z-index:92;background:rgba(0,0,0,.5);display:grid;place-items:center;padding:20px}.mdlgc{max-width:400px;width:100%}.mdlgc h2{margin:0 0 8px}
 .mockban{margin-bottom:12px;display:flex;gap:8px;align-items:center}
 .gc{position:relative}.cbadge,.tbadge,.nbadge{background:#e5484d;color:#fff;border-radius:999px;font-size:11px;font-weight:800;min-width:19px;height:19px;display:inline-grid;place-items:center;padding:0 5px;line-height:1}
@@ -321,9 +325,10 @@ form.banf input{flex:1 1 180px}form.banf select{width:auto}
 {
 // Bump on every change, together with version.json, so the update check finds it.
 const PUSH_ON = false; // pushnotiser pausade tills vidare
-const APP_VERSION = "1.34.0";
+const APP_VERSION = "1.34.1";
 const APP_BUILT = "2026-12-22";
 const CHANGELOG = [
+  ["1.34.1", "Datum- och tidsfälten går inte längre utanför rutan på iPhone."],
   ["1.34.0", "Gruppchatten visar händelser: omröstning startad, match skapad, bekräftad, bokad eller inställd. Gruppbilden ligger bakom gruppnamnet högst upp. Omröstningen är kompaktare och alla medlemmar kan skapa match från den. Bild och medlemshantering ligger under Redigera."],
   ["1.33.0", "Alla medlemmar kan skapa matcher i gruppen. Gruppbilden syns i chatten. Medlemslistan är jämnare (nivå i stället för position, hantera via tre prickar). Lämna gruppen frågar först. Skapartaggen syns. Händelser för borttagna spelare döljs."],
   ["1.32.0", "Gruppsidan är nu chatten, som i en meddelandeapp. Högst upp syns gruppen och medlemmarna (tryck för medlemslistan och allt annat om gruppen), nästa match, omröstningar och knapparna Hitta en dag, Bjud in fler och Ny match. Resten av sidan är chatten."],
