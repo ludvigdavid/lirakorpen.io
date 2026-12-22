@@ -1070,7 +1070,10 @@ do $$ declare gr record; heir uuid; begin
     end if;
   end loop;
 end $$;
-create or replace function public.lk_schema_version() returns int language sql immutable as $$ select 23 $$;
+-- 1.34: event lines in a group chat (poll started, game created/confirmed/booked/cancelled). Only these shapes may be events.
+alter table public.lk_messages drop constraint if exists lk_messages_sys_check;
+alter table public.lk_messages add constraint lk_messages_sys_check check (not sys or (group_id is not null and char_length(body) <= 300 and body ~ '^.{1,80} (gick med i gruppen|startade en omröstning: .+|skapade matchen .+|bekräftade matchen .+|bokade planen för .+|ställde in matchen .+)$'));
+create or replace function public.lk_schema_version() returns int language sql immutable as $$ select 24 $$;
 grant execute on function public.lk_schema_version() to authenticated, anon;
 
 -- ---------- live updates ----------

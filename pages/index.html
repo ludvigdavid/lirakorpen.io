@@ -190,9 +190,13 @@ body.noscroll{overflow:hidden}
 .avstack{display:flex;padding-left:6px}.avstack .av{margin-left:-6px;border:2px solid var(--card)}.avstack .more{background:var(--soft);color:var(--g2);font-size:11px}
 .ibtn.soft{background:var(--soft);color:var(--ink)}
 .popts{display:grid;gap:8px;margin-top:12px}
-.popt{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.popt{display:grid;gap:2px;border:1px solid var(--line);border-radius:12px;padding:7px 10px}
+.prow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.prow .pday{display:block;min-width:0;flex:1}.prow .pday b{font-size:14px}.pcnt{font-size:13px;color:var(--mute);white-space:nowrap}.pcnt b{font-size:14px}
+.prow .vseg{margin:0}.prow .vseg button{padding:4px 9px;min-height:30px;font-size:12px}
+.prow2{display:flex;align-items:center;gap:8px;min-height:20px}.pwho{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.plink{background:none;border:0;padding:2px 0;font:inherit;font-size:12px;font-weight:700;color:var(--mute);cursor:pointer;display:inline-flex;align-items:center;gap:2px;white-space:nowrap}.plink.on{color:var(--gt)}
 .popt.top{border-color:var(--gt);box-shadow:0 0 0 1px var(--g) inset}
-.pday{display:grid;min-width:76px}.pday b{font-size:15px}.pmid{flex:1;min-width:0;display:grid;gap:4px}
+.pday{display:grid;min-width:76px}.popts{gap:6px!important}.pday b{font-size:15px}.pmid{flex:1;min-width:0;display:grid;gap:4px}
 .calhead{display:flex;align-items:center;gap:8px;margin-bottom:10px}.calhead b{flex:1;text-align:center;font-size:17px}
 .calgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
 .calgrid .wd{font-size:12px;font-weight:700;color:var(--muted,#6b7a70);text-align:center;padding:2px 0}
@@ -289,7 +293,10 @@ form.banf input{flex:1 1 180px}form.banf select{width:auto}
 .gsheet>section.card{box-shadow:none;border:0;border-radius:0;padding:12px 0 0;border-top:1px solid var(--line);background:none}
 .gsheet>section.card:first-of-type,.gsh+section.card{border-top:0;padding-top:0}
 .gsheethero{padding-top:34px}.gsheethero .cover{border-radius:14px!important;height:120px}.gsheethero .gbody{padding:0;gap:12px}
-.gban{max-width:760px;width:100%;margin:10px auto 0;flex:none}.gban .cover{height:92px;border-radius:16px}.gban .coverbtn{bottom:8px;right:8px;padding:5px 10px;font-size:12px}
+.ghd.gcov{position:relative;overflow:hidden;border-radius:16px;padding:14px 10px;border-bottom:0;background:linear-gradient(140deg,#1f9a5f,#0f3d29) center/cover;color:#fff}
+.ghd.gcov>svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.ghd.gcov>*:not(svg){position:relative}
+.ghd.gcov .gback,.ghd.gcov .gwho{color:#fff}.ghd.gcov .gname .tiny{color:#ffffffcc}.ghd.gcov .gwho:hover,.ghd.gcov .gmem:hover,.ghd.gcov .gback:hover{background:#ffffff22}.ghd.gcov .glogo{box-shadow:0 0 0 2px #ffffff55}
+.ghd.gcov .gback{margin-left:0}
 .gpage .ghd,.gpage .gpin{flex:none}.gpage .msgs{min-height:0}
 .mrow{flex-wrap:nowrap;min-height:60px;align-items:center}.mrow .nm{flex:1;min-width:0}.mrow .mn{display:flex;align-items:center;gap:6px;min-width:0}.mrow .mn a{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mrow .mn .chip{flex:none;font-size:11px;padding:1px 7px}
 .mrow.open{flex-wrap:wrap}.mtools{display:flex;gap:6px;flex-basis:100%;justify-content:flex-end;align-items:center}
@@ -314,9 +321,10 @@ form.banf input{flex:1 1 180px}form.banf select{width:auto}
 {
 // Bump on every change, together with version.json, so the update check finds it.
 const PUSH_ON = false; // pushnotiser pausade tills vidare
-const APP_VERSION = "1.33.0";
+const APP_VERSION = "1.34.0";
 const APP_BUILT = "2026-12-22";
 const CHANGELOG = [
+  ["1.34.0", "Gruppchatten visar händelser: omröstning startad, match skapad, bekräftad, bokad eller inställd. Gruppbilden ligger bakom gruppnamnet högst upp. Omröstningen är kompaktare och alla medlemmar kan skapa match från den. Bild och medlemshantering ligger under Redigera."],
   ["1.33.0", "Alla medlemmar kan skapa matcher i gruppen. Gruppbilden syns i chatten. Medlemslistan är jämnare (nivå i stället för position, hantera via tre prickar). Lämna gruppen frågar först. Skapartaggen syns. Händelser för borttagna spelare döljs."],
   ["1.32.0", "Gruppsidan är nu chatten, som i en meddelandeapp. Högst upp syns gruppen och medlemmarna (tryck för medlemslistan och allt annat om gruppen), nästa match, omröstningar och knapparna Hitta en dag, Bjud in fler och Ny match. Resten av sidan är chatten."],
   ["1.31.0", "Gruppmedlemmar har inte längre förtur. En match som är öppen för alla går att anmäla sig till direkt för alla. Matcher bara för gruppen finns kvar. Alla listor med personer (spelare, väntelista, intresserade, kan inte, inte svarat, medlemmar, förfrågningar, omröstningar) går att fälla ihop."],
@@ -581,7 +589,7 @@ const save = () => {
 // pull and written to the lk_ tables; spot changes go through database functions.
 const SB_URL = "https://ewpphazmmvgoazbuzzho.supabase.co", SB_KEY = "sb_publishable_lWFKbW4At1jGYFqGjjnZlw_u6yk2G3r";
 const SB_LIB = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js";
-const SCHEMA_WANTED = 23; // bump together with lk_schema_version() in supabase.sql
+const SCHEMA_WANTED = 24; // bump together with lk_schema_version() in supabase.sql
 let schemaOld = false, noGuestCol = false, schemaVer = 0, mySwish = null;
 let sb = null, snap = null, dirty = false, pullT = null, queue = Promise.resolve();
 const msOf = (t) => (t ? new Date(t).getTime() : null), isoOf = (n) => new Date(n).toISOString();
@@ -951,6 +959,12 @@ function setCapacity(gid, cap) {
   if (cap < confirmedOf(gid).length) throw new Rule("Det är fler anmälda än så.");
   g.capacity = cap; promote(gid);
 }
+// 1.34: what happens in a group shows as an event line in its chat ("Aneel startade en omröstning: ...").
+function announce(groupId, text) {
+  const grp = group(groupId); if (!grp || !S.me || !isMember(grp, S.me) && !isSiteAdmin()) return;
+  S.messages.push({ id: (isMock(grp) ? "mock-" : "") + uid(), game: null, group: grp.id, user: S.me, body: `${me()?.name || "Någon"} ${text}`.slice(0, 300), pin: false, sys: true, at: Date.now() });
+}
+const gameWhen = (g) => (g.dateTbd ? "" : " " + kickoff(g.starts));
 function cancelGame(g, reason) {
   if (!DEMO && !isMock(g.id)) return rpc("lk_cancel_game", { p_game: g.id, p_reason: reason || null });
   g.status = "cancelled"; g.cancelledAt = new Date().toISOString();
@@ -1537,7 +1551,7 @@ function chatBody(msgs, form, key, full = true) {
   for (const m of rest) {
     const d = dayKey(m.at);
     if (d !== lastDay) { html += `<div class="chatday"><span>${esc(chatDay(m.at))}</span></div>`; lastDay = d; prev = null; }
-    if (m.sys && !S.players.some((p) => m.body === `${p.name} gick med i gruppen`)) continue;
+    if (m.sys && / gick med i gruppen$/.test(m.body) && !S.players.some((p) => m.body === `${p.name} gick med i gruppen`)) continue;
     if (m.sys) { html += `<div class="sysm">${esc(m.body)} · ${esc(chatTime(m.at))}</div>`; prev = null; continue; }
     if (!newShown && m.user !== S.me && m.at > since) { html += `<div class="chatnew"><span>Nya meddelanden</span></div>`; newShown = true; prev = null; }
     const mine = m.user === S.me, cont = prev && prev.user === m.user && m.at - prev.at < 5 * 6e4;
@@ -1577,17 +1591,17 @@ function pollCard(p, grp, member, admin) {
   const opt = (iso, i) => {
     const c = scores[i], mine = S.votes.find((x) => x.poll === p.id && x.opt === i && x.user === S.me)?.answer;
     const who = [...c.yes.map((x) => player(x.user)?.name), ...c.maybe.map((x) => (player(x.user)?.name || "?") + " (kanske)")].filter(Boolean);
-    return `<div class="popt ${best > 0 && pts[i] === best ? "top" : ""}"><div class="pday"><b>${esc(fmt({ weekday: "short", day: "numeric", month: "short" }).format(new Date(iso)))}</b><span class="tiny">kl ${esc(time(iso))}</span></div>
-      <div class="pmid"><div><span class="ok">${c.yes.length} kan</span>${c.maybe.length ? ` · ${c.maybe.length} kanske` : ""}${c.no.length ? ` · <span class="tiny">${c.no.length} kan inte</span>` : ""}${best > 0 && pts[i] === best ? ` <span class="chip">Bäst</span>` : ""}</div>${who.length ? fold("pollwho", "Vilka", who.length, `<div class="tiny">${who.map(esc).join(", ")}</div>`, [], true) : ""}
-      ${member && !p.closed ? `<div class="vseg">${Object.entries(ANS).map(([k, l]) => `<button class="${mine === k ? "on " + k : ""}" data-a="vote" data-id="${p.id}" data-opt="${i}" data-ans="${k}" aria-pressed="${mine === k}">${l}</button>`).join("")}</div>` : ""}
-      ${admin && !p.closed ? `<button class="btn sm ${best > 0 && pts[i] === best ? "p" : ""}" data-a="pollGame" data-id="${p.id}" data-opt="${i}" style="margin-top:8px">Skapa match den här dagen</button>` : ""}</div></div>`;
+    const top = best > 0 && pts[i] === best;
+    return `<div class="popt ${top ? "top" : ""}"><div class="prow"><div class="pday"><b>${esc(fmt({ weekday: "short", day: "numeric", month: "short" }).format(new Date(iso)))}</b> <span class="tiny">${esc(time(iso))}</span></div>
+      <span class="pcnt"><b class="ok">${c.yes.length}</b> kan${c.maybe.length ? ` · ${c.maybe.length} kanske` : ""}</span>
+      ${member && !p.closed ? `<div class="vseg">${Object.entries(ANS).map(([k, l]) => `<button class="${mine === k ? "on " + k : ""}" data-a="vote" data-id="${p.id}" data-opt="${i}" data-ans="${k}" aria-pressed="${mine === k}">${l}</button>`).join("")}</div>` : ""}</div>
+      ${who.length || (member && !p.closed && !made) ? `<div class="prow2"><span class="tiny pwho" title="${esc(who.join(", "))}">${who.map(esc).join(", ")}</span>${member && !p.closed && !made ? `<button class="plink ${top ? "on" : ""}" data-a="pollGame" data-id="${p.id}" data-opt="${i}">Skapa match ${ic("right", 13)}</button>` : ""}</div>` : ""}</div>`;
   };
   return `<section class="card poll ${todo ? "todo" : ""}"><div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1"><h2 style="margin:0">${esc(p.title || "Vilken dag kan ni?")}${todo ? ` <span class="chip rd">Svara</span>` : ""}</h2>
     <div class="tiny">${esc(player(p.by)?.name || "?")} frågar · ${voters.size} av ${grp.members.length} har svarat${p.closed ? " · Avslutad" : ""}</div></div>
     ${canManage ? (ui.confirmPollDel === p.id ? `<button class="btn sm dd" data-a="pollDel" data-id="${p.id}">Ta bort?</button>` : `<button class="x" data-a="pollDelAsk" data-id="${p.id}" aria-label="Ta bort omröstningen">${ic("x", 16)}</button>`) : ""}</div>
     ${made ? `<a class="banner ok" href="#g-${made.code}" style="display:block;text-decoration:none;margin-top:10px">${ic("check", 16)} Det blev match: ${esc(made.title)} ${esc(kickoff(made.starts))} ${ic("right", 14)}</a>` : ""}
     <div class="popts">${p.options.map(opt).join("")}</div>
-    ${!admin && member && !p.closed ? `<p class="tiny" style="margin:8px 0 0">En gruppadmin skapar matchen när ni har hittat en dag.</p>` : ""}
     ${canManage && !p.closed && !made ? `<button class="btn sm" data-a="pollClose" data-id="${p.id}" style="margin-top:10px">Avsluta omröstningen</button>` : ""}</section>`;
 }
 function pollForm() {
@@ -1615,13 +1629,13 @@ function groupView(grp) {
     <p class="tiny" style="margin:8px 0 0">${played.length} spelade matcher i gruppen.</p></section>` : "";
   const requestsHtml = (admin || isSiteAdmin()) && (grp.pending || []).length ? `<section class="card" style="border:2px solid var(--g)">${fold("requests", "Vill gå med", grp.pending.length, `${grp.pending.map((u) => { const p = player(u); return `<div class="row" style="flex-wrap:wrap">${avatar(p?.name || "?")}<div class="nm"><div>${p ? plink(p.id, p.name) : "?"}</div><div class="tiny">${esc(posText(p))}</div></div>${p ? lvlDots(levelOf(p)) : ""}${grp.notes?.[u] ? `<div class="quote" style="flex-basis:100%">${esc(grp.notes[u])}</div>` : ""}<div class="inline" style="gap:6px;flex-basis:100%;justify-content:flex-end"><button class="btn sm p" data-a="grpLetIn" data-id="${u}">Släpp in</button><button class="btn sm d" data-a="grpSayNo" data-id="${u}">Neka</button></div></div>`; }).join("")}`, grp.pending.map((u) => player(u)?.name))}</section>` : "";
   const membersHtml = !S.me ? `<section class="card"><h2>Medlemmar</h2><p class="sub" style="margin:0"><a href="#login" data-a="toLogin">Logga in</a> för att se vilka som är med.</p></section>` : `<section class="card">${fold("members", "Medlemmar", members.length, `${members.map((m) => { const p = player(m.user); if (!p) return "";
-    const creator = m.user === grp.createdBy, canManage = (admin || isSiteAdmin()) && m.user !== S.me && (!creator || isSiteAdmin());
+    const creator = m.user === grp.createdBy, canManage = !!ui.grpEdit && (admin || isSiteAdmin()) && m.user !== S.me && (!creator || isSiteAdmin());
     const tools = !canManage ? "" : ui.grpKick === m.user ? `<button class="btn sm dd" data-a="grpKick" data-id="${m.user}">Ta bort?</button><button class="btn sm" data-a="grpKickNo">Avbryt</button>`
       : `<button class="btn sm" data-a="grpRole" data-id="${m.user}">${m.role === "admin" ? "Ta bort som admin" : "Gör till admin"}</button><button class="btn sm d" data-a="grpKickAsk" data-id="${m.user}">Ta bort</button>`;
     const role = creator ? `<span class="chip">Skapare</span>` : m.role === "admin" ? `<span class="chip">Admin</span>` : "";
     const open = tools && (ui.memMenu === m.user || ui.grpKick === m.user);
     return `<div class="row mrow ${open ? "open" : ""}">${avatar(p.name)}<div class="nm"><div class="mn">${plink(p.id, p.name)}${role}</div><div class="tiny">${esc(levelName(levelOf(p)))}</div></div>${tools ? (open ? `<div class="mtools">${tools}<button class="ibtn soft" data-a="memMenu" data-id="" aria-label="Stäng">${ic("x", 16)}</button></div>` : `<button class="ibtn soft" data-a="memMenu" data-id="${m.user}" aria-label="Hantera ${esc(p.name)}">${ic("more", 18)}</button>`) : ""}</div>`; }).join("")}
-    ${admin ? `<p class="tiny" style="margin:8px 0 0">Som admin kan du göra andra till admin och ta bort medlemmar. Den som skapade gruppen kan inte tas bort.</p>` : ""}`, members.map((m) => player(m.user)?.name))}</section>`;
+    ${admin && ui.grpEdit ? `<p class="tiny" style="margin:8px 0 0">Den som skapade gruppen kan inte tas bort.</p>` : ""}`, members.map((m) => player(m.user)?.name))}</section>`;
   if (member && S.me) return groupChatView(grp, { admin, upcoming, played, tally, polls, msgs, scorersHtml, requestsHtml, membersHtml });
   return `<a class="back" href="#groups">${ic("left")} Grupper</a>
   <section class="card top ghero">
@@ -1630,7 +1644,9 @@ function groupView(grp) {
     <div class="gbody">
       <div class="glogo">${esc(initials(grp.name))}</div>
       ${ui.grpEdit ? `<form data-f="grpEdit" class="stack" style="margin-top:8px"><input id="geName" required maxlength="60" value="${esc(grp.name)}" aria-label="Gruppens namn"><textarea id="geDesc" rows="2" maxlength="200" aria-label="Beskrivning" placeholder="Kort beskrivning">${esc(grp.desc)}</textarea>
-        <div class="inline"><button class="btn p sm">Spara</button><button type="button" class="btn sm" data-a="grpEditClose">Avbryt</button>${grp.image ? `<button type="button" class="btn sm d" data-a="grpImgDel">Ta bort bilden</button>` : ""}</div></form>`
+        <div class="inline"><button class="btn p sm">Spara</button><button type="button" class="btn sm" data-a="grpEditClose">Avbryt</button></div>
+        <div class="inline"><label class="btn sm">${ic("camera", 16)} ${grp.image ? "Byt bild" : "Lägg till bild"}<input type="file" id="grpImg" accept="image/*" hidden></label>${grp.image ? `<button type="button" class="btn sm d" data-a="grpImgDel">Ta bort bilden</button>` : ""}</div>
+        ${admin || isSiteAdmin() ? `<p class="tiny" style="margin:0">Hantera medlemmar med de tre prickarna i listan nedan.</p>` : ""}</form>`
       : `<div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1;min-width:0"><h1 style="margin:0">${esc(grp.name)}</h1>${tagRow(mockChip(grp))}${grp.desc ? `<p class="sub" style="margin:4px 0 0">${esc(grp.desc)}</p>` : ""}</div>${admin || isSiteAdmin() ? `<button class="ibtn soft" data-a="grpEditOpen" aria-label="Redigera gruppen">${ic("pencil", 16)}</button>` : ""}</div>`}
       <div class="gstats"><div><b>${grp.members.length}</b><span>${grp.members.length === 1 ? "medlem" : "medlemmar"}</span></div><div><b>${played.length}</b><span>spelade</span></div><div><b>${upcoming.length}</b><span>kommande</span></div><div><b>${Object.values(tally).reduce((n, t) => n + t.goals, 0)}</b><span>mål</span></div></div>
       ${!S.me ? "" : `<div class="avstack">${grp.members.slice(0, 7).map((m) => avatar(player(m.user)?.name || "?", "s")).join("")}${grp.members.length > 7 ? `<span class="av s more">+${grp.members.length - 7}</span>` : ""}</div>`}
@@ -1673,7 +1689,9 @@ function groupChatView(grp, { admin, upcoming, played, tally, polls, msgs, score
       const canDel = p.by === S.me || admin || isSiteAdmin();
       inner = head("Omröstning") + pollCard(p, grp, true, admin) + (canDel ? `<div class="gleave">${ui.confirmPollDel === p.id ? `<button class="btn sm dd" data-a="pollDel" data-id="${esc(p.id)}">Ta bort?</button><button class="btn sm" data-a="pollDelNo">Avbryt</button>` : `<button class="btn sm d" data-a="pollDelAsk" data-id="${esc(p.id)}">Ta bort omröstningen</button>`}</div>` : ""); }
     else inner = `<div class="ghero gsheethero"><div class="gbody">${ui.grpEdit ? `<form data-f="grpEdit" class="stack" style="margin-top:12px"><input id="geName" required maxlength="60" value="${esc(grp.name)}" aria-label="Gruppens namn"><textarea id="geDesc" rows="2" maxlength="200" aria-label="Beskrivning" placeholder="Kort beskrivning">${esc(grp.desc)}</textarea>
-        <div class="inline"><button class="btn p sm">Spara</button><button type="button" class="btn sm" data-a="grpEditClose">Avbryt</button>${grp.image ? `<button type="button" class="btn sm d" data-a="grpImgDel">Ta bort bilden</button>` : ""}</div></form>`
+        <div class="inline"><button class="btn p sm">Spara</button><button type="button" class="btn sm" data-a="grpEditClose">Avbryt</button></div>
+        <div class="inline"><label class="btn sm">${ic("camera", 16)} ${grp.image ? "Byt bild" : "Lägg till bild"}<input type="file" id="grpImg" accept="image/*" hidden></label>${grp.image ? `<button type="button" class="btn sm d" data-a="grpImgDel">Ta bort bilden</button>` : ""}</div>
+        ${admin || isSiteAdmin() ? `<p class="tiny" style="margin:0">Hantera medlemmar med de tre prickarna i listan nedan.</p>` : ""}</form>`
         : `<div style="display:flex;gap:8px;align-items:flex-start;margin-top:12px"><div style="flex:1;min-width:0"><h2 style="margin:0">${esc(grp.name)}</h2>${tagRow(mockChip(grp))}${grp.desc ? `<p class="sub" style="margin:4px 0 0">${esc(grp.desc)}</p>` : ""}</div>${admin || isSiteAdmin() ? `<button class="ibtn soft" data-a="grpEditOpen" aria-label="Redigera gruppen">${ic("pencil", 16)}</button>` : ""}</div>`}
         <div class="gstats"><div><b>${grp.members.length}</b><span>${grp.members.length === 1 ? "medlem" : "medlemmar"}</span></div><div><b>${played.length}</b><span>spelade</span></div><div><b>${upcoming.length}</b><span>kommande</span></div><div><b>${Object.values(tally).reduce((n, t) => n + t.goals, 0)}</b><span>mål</span></div></div></div></div>
       ${requestsHtml}${membersHtml}${scorersHtml}
@@ -1681,11 +1699,9 @@ function groupChatView(grp, { admin, upcoming, played, tally, polls, msgs, score
     return `<div class="gsheetw" data-a="grpSheetClose"><div class="card gsheet" role="dialog" aria-modal="true">${s === "games" || s.startsWith("poll:") ? "" : `<button class="x gshx" data-a="${s === "pollForm" ? "pollFormClose" : "grpSheetClose"}" aria-label="Stäng">${ic("x", 18)}</button>`}${inner}</div></div>`;
   })();
   return `<section class="card chatfull gpage" id="chatcard">
-    <div class="ghd"><a class="gback" href="#groups" aria-label="Tillbaka till grupper">${ic("left", 22)}</a>
+    <div class="ghd gcov" ${grp.image ? `style="background-image:linear-gradient(#0006,#0008),url('${esc(grp.image)}')"` : ""}>${grp.image ? "" : coverArt()}<a class="gback" href="#groups" aria-label="Tillbaka till grupper">${ic("left", 22)}</a>
       <button class="gwho" data-a="grpSheet" data-id="info" aria-label="Visa medlemmar och gruppinfo">${logo("sm")}<span class="gname"><b>${esc(grp.name)}</b><span class="tiny">${grp.members.length} ${grp.members.length === 1 ? "medlem" : "medlemmar"}</span></span></button>
       <button class="gmem" data-a="grpSheet" data-id="info" aria-label="Medlemmar">${pend ? `<b class="cbadge" title="Vill gå med">${pend}</b>` : ""}<span class="avstack">${shown.map((m) => avatar(player(m.user)?.name || "?", "s")).join("")}${grp.members.length > shown.length ? `<span class="av s more">+${grp.members.length - shown.length}</span>` : ""}</span></button></div>
-    <div class="ghero gban"><div class="cover" ${grp.image ? `style="background-image:url('${esc(grp.image)}')"` : ""}>${grp.image ? "" : coverArt()}
-      ${admin || isSiteAdmin() ? `<label class="coverbtn">${ic("camera", 16)}${grp.image ? "Byt bild" : "Lägg till bild"}<input type="file" id="grpImg" accept="image/*" hidden></label>` : ""}</div></div>
     <div class="gpin">${nextHtml}${upcoming.length > 1 ? `<button class="gmore" data-a="grpSheet" data-id="games">Visa alla kommande matcher (${upcoming.length})</button>` : ""}${pollRows}
       ${pend ? `<button class="gpoll todo" data-a="grpSheet" data-id="info">${ic("users", 16)}<span class="mid"><b>${pend === 1 ? "1 person vill gå med" : `${pend} personer vill gå med`}</b></span><span class="chip rd">Visa</span></button>` : ""}
       <div class="gacts" style="--n:${acts.length}">${acts.join("")}</div></div>
@@ -2341,7 +2357,7 @@ document.body.addEventListener("click", async (e) => {
   }, "Matchen är borttagen"); }
   if (a === "askCancel") { ui.confirmCancel = true; ui.gmenu = true; return render(); }
   if (a === "noCancel") { ui.confirmCancel = false; ui.gmenu = false; return render(); }
-  if (a === "cancelGame") { ui.confirmCancel = false; ui.gmenu = false; return act(() => cancelGame(g), "Matchen är inställd. Alla har fått en avisering."); }
+  if (a === "cancelGame") { ui.confirmCancel = false; ui.gmenu = false; return act(async () => { await cancelGame(g); if (g.group) announce(g.group, `ställde in matchen ${g.title}${gameWhen(g)}`); }, "Matchen är inställd. Alla har fått en avisering."); }
   if (a === "balance") return act(() => balance(g), "Lagen är uppdelade");
   if (a === "shuffle") return act(() => balance(g, true), "Nya lag");
   if (a === "rate") return act(() => { const p = player(id), v = +el.dataset.v; p.ratings = p.ratings.filter((r) => !(r.by === S.me && r.game === g.id)); p.ratings.push({ by: S.me, value: v, game: g.id }); });
@@ -2464,6 +2480,7 @@ document.body.addEventListener("change", async (e) => {
     }
     return act(() => {
       if (g.stage && !g.proof && priceOf(g)) confirmedOf(g.id).filter((b) => !b.guest && b.user !== g.organiser).forEach((b) => notify(b.user, `Planen är bokad för ${g.title}. Nu kan du swisha din del.`, "#g-" + g.code));
+      if (!g.proof && g.group) announce(g.group, `bokade planen för ${g.title}${gameWhen(g)}`);
       g.proof = meta; g.proofVerified = false; ui.proofView = null;
       S.messages.push({ id: uid(), game: g.id, user: S.me, body: "Bokningsbekräftelse för planen är uppladdad. Du ser den högst upp på matchsidan.", pin: true, at: Date.now() });
     }, "Bekräftelsen är uppladdad");
@@ -2608,6 +2625,7 @@ $("#app").addEventListener("submit", async (e) => {
     const p = { id: (isMock(grp) ? "mock-" : "") + uid(), group: grp.id, by: S.me, title: $("#plTitle").value.trim(), options: uniq, gameId: null, closed: false, at: Date.now() };
     return act(() => {
       S.polls.push(p); ui.pollForm = false;
+      announce(grp.id, `startade en omröstning: ${p.title || "Vilken dag kan ni?"}`);
       grp.members.forEach((m) => m.user !== S.me && notify(m.user, `${me().name} vill hitta en dag i ${grp.name}. Vilka dagar kan du?`, "#grp-" + grp.code));
     }, "Omröstningen är igång");
   }
@@ -2635,6 +2653,7 @@ $("#app").addEventListener("submit", async (e) => {
         inout: $("#nInout").value, surface: $("#nSurface").value, level: $("#nLevel").value, minPlayers: sz.minPlayers, noMax: sz.noMax, split: true,
         pitchCost: sz.pitchCost, price: sz.price, swish: sw, freeCancel: 24, refund: "replaced",
         notes: $("#nNotes").value.trim(), visibility: $("#nPublic").checked ? "public" : "unlisted" });
+      if (decided && eg.group) announce(eg.group, `bekräftade matchen ${eg.title}${gameWhen(eg)}`);
       const told = bookingsOf(eg.id).filter((b) => active(b) && !b.guest && b.user !== eg.organiser);
       if (askOk) {
         eg.terms = (eg.terms || 0) + 1;
@@ -2656,7 +2675,7 @@ $("#app").addEventListener("submit", async (e) => {
     const ng = { id: mk + uid(), code: mk + uid().slice(0, 6), status: "open", organiser: S.me, title: $("#nTitle").value.trim(), venue: "", address: "", starts, dateTbd: !pd, duration: 60, inout: "outdoor", surface: "turf", level: "mixed",
       capacity: 40, gkSlots: 0, minPlayers: 0, noMax: true, split: true, pitchCost: 0, price: 0, swish: me().swish || "", freeCancel: 24, refund: "replaced", group: grpId, membersOnly: !!(grpId && $("#nMembersOnly")?.checked),
       notes: $("#nNotes").value.trim(), visibility: $("#nPublic").checked ? "public" : "unlisted", teams: null, result: null, recorded: false, series: null, stage: "planning", terms: 0 };
-    S.games.push(ng);
+    S.games.push(ng); if (ng.group) announce(ng.group, `skapade matchen ${ng.title}, dag och plan bestäms i chatten`);
     if ($("#nJoin").checked) S.bookings.push({ id: uid(), game: ng.id, user: S.me, guest: null, role: "field", status: "confirmed", pay: "waived", owes: false, attended: null, goals: 0, assists: 0, ok: 0, at: Date.now() });
     if (grpId) group(grpId).members.forEach((x) => x.user !== S.me && notify(x.user, `${me().name} undrar vilka som vill spela: ${ng.title}`, "#g-" + ng.code));
     ui.newGroup = null; save(); go("#g-" + ng.code); return toast("Förfrågan är skapad. Dela länken!");
@@ -2677,7 +2696,7 @@ $("#app").addEventListener("submit", async (e) => {
         starts: new Date(new Date(first).getTime() + w * 7 * D).toISOString(), duration: +$("#nDur").value || 60, inout: $("#nInout").value, surface: $("#nSurface").value, level: $("#nLevel").value,
         capacity: cap, gkSlots: 0, minPlayers: sz.minPlayers, noMax: sz.noMax, split: true, pitchCost: sz.pitchCost, price: sz.price, swish: sw,
         freeCancel: 24, refund: "replaced", group: $("#nGroup")?.value || null, membersOnly: !!($("#nGroup")?.value && $("#nMembersOnly")?.checked), notes: $("#nNotes").value.trim(), visibility: $("#nPublic").checked ? "public" : "unlisted", teams: null, result: null, recorded: false, series, stage: "set", terms: 0 };
-      S.games.push(ng); firstGame ||= ng;
+      S.games.push(ng); if (!firstGame && ng.group) announce(ng.group, `skapade matchen ${ng.title}${gameWhen(ng)}${repeat ? " (varje vecka)" : ""}`); firstGame ||= ng;
       if ($("#nJoin").checked) S.bookings.push({ id: uid(), game: ng.id, user: S.me, guest: null, role: "field", status: "confirmed", pay: "waived", owes: false, attended: null, goals: 0, assists: 0, at: Date.now() });
       if (ng.group) group(ng.group).members.forEach((x) => x.user !== S.me && notify(x.user, `Ny match i ${group(ng.group).name}: ${ng.title} ${kickoff(ng.starts)}. Kan du?`, "#g-" + ng.code));
     }
