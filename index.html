@@ -316,9 +316,10 @@ form.banf input{flex:1 1 180px}form.banf select{width:auto}
 {
 // Bump on every change, together with version.json, so the update check finds it.
 const PUSH_ON = false; // pushnotiser pausade tills vidare
-const APP_VERSION = "1.34.2";
+const APP_VERSION = "1.34.3";
 const APP_BUILT = "2026-12-22";
 const CHANGELOG = [
+  ["1.34.3", "Väljer man något i en lista (som område på Planer) öppnas listan inte igen på iPhone."],
   ["1.34.2", "Knappar ser inte längre markerade ut efter ett tryck på mobilen."],
   ["1.34.1", "Datum- och tidsfälten går inte längre utanför rutan på iPhone."],
   ["1.34.0", "Gruppchatten visar händelser: omröstning startad, match skapad, bekräftad, bokad eller inställd. Gruppbilden ligger bakom gruppnamnet högst upp. Omröstningen är kompaktare och alla medlemmar kan skapa match från den. Bild och medlemshantering ligger under Redigera."],
@@ -2011,7 +2012,8 @@ function render() {
   const m = $("#msgs"); if (m) m.scrollTop = m.scrollHeight;
   if (!$("#chatcard") && ui.chatFull) { ui.chatFull = null; document.body.classList.remove("noscroll"); }
   document.body.classList.toggle("noscroll", !!$(".chatfull"));
-  if (keep && document.getElementById(keep)) document.getElementById(keep).focus();
+  // Give focus back to a text field after a re-render, but never to a select or date picker: on iPhone that opens the list again.
+  { const k = keep && document.getElementById(keep); if (k && !(k.tagName === "SELECT" || /^(date|time|checkbox|radio|file)$/.test(k.type))) k.focus({ preventScroll: true }); }
   save();
 }
 // ---------- English ----------
