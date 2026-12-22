@@ -1051,7 +1051,26 @@ insert into public.lk_config (key, value) values ('mock', 'true'::jsonb) on conf
 -- 1.31 (Ludvig): no member head start. The column stays for old clients but is always 0.
 alter table public.lk_groups alter column priority_hours set default 0;
 update public.lk_groups set priority_hours = 0 where priority_hours <> 0;
-create or replace function public.lk_schema_version() returns int language sql immutable as $$ select 22 $$;
+-- 1.33 (Ludvig): every group member may plan a game in the group, not only its admins.
+drop policy if exists lk_games_insert on public.lk_games;
+create policy lk_games_insert on public.lk_games for insert to authenticated with check (
+  organiser = auth.uid() and status = 'open' and not public.lk_is_banned() and not public.lk_is_guest()
+  and (group_id is null or exists (select 1 from public.lk_group_members m where m.group_id = lk_games.group_id and m.user_id = auth.uid() and m.role <> 'pending')));
+-- A group whose creator is gone, or that lost its last admin, gets a creator and admin again: the creator if still a member, else the longest-standing member.
+do $$ declare gr record; heir uuid; begin
+  for gr in select g.id, g.created_by from public.lk_groups g
+      where not exists (select 1 from public.lk_group_members m where m.group_id = g.id and m.user_id = g.created_by and m.role <> 'pending')
+         or not exists (select 1 from public.lk_group_members m where m.group_id = g.id and m.role = 'admin') loop
+    select m.user_id into heir from public.lk_group_members m where m.group_id = gr.id and m.role <> 'pending'
+      order by (m.user_id = gr.created_by) desc, (m.role = 'admin') desc, m.user_id limit 1;
+    if heir is not null then
+      update public.lk_groups set created_by = heir where id = gr.id and created_by is distinct from heir
+        and not exists (select 1 from public.lk_group_members m where m.group_id = gr.id and m.user_id = lk_groups.created_by and m.role <> 'pending');
+      update public.lk_group_members set role = 'admin' where group_id = gr.id and user_id = (select created_by from public.lk_groups where id = gr.id) and role <> 'pending';
+    end if;
+  end loop;
+end $$;
+create or replace function public.lk_schema_version() returns int language sql immutable as $$ select 23 $$;
 grant execute on function public.lk_schema_version() to authenticated, anon;
 
 -- ---------- live updates ----------
