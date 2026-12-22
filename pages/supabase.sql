@@ -496,11 +496,7 @@ begin
   if g.starts <= now() then raise exception 'Matchen har redan börjat.'; end if;
   if p_role not in ('field', 'gk') then raise exception 'Okänd roll.'; end if;
   if not lk_can_see_game(g) then raise exception 'Matchen är bara för gruppens medlemmar.'; end if;
-  if g.group_id is not null and not exists (select 1 from lk_group_members where group_id = g.group_id and user_id = me.id and role <> 'pending') then
-    select * into grp from lk_groups where id = g.group_id;
-    opens := g.starts - make_interval(hours => grp.priority_hours);
-    if now() < opens then raise exception 'Gruppens medlemmar har förtur. Öppnar för alla %.', to_char(opens at time zone 'Europe/Stockholm', 'DD/MM HH24:MI'); end if;
-  end if;
+  -- 1.31: group members no longer get a head start; a game open to all is open to all at once.
   select count(*) filter (where guest is null), count(*) filter (where guest is not null) into n_self, n_guests
     from lk_bookings where game_id = p_game and user_id = me.id and status in ('confirmed', 'waitlisted');
   if p_guest is not null then
@@ -1052,7 +1048,10 @@ create policy lk_config_read on public.lk_config for select to anon, authenticat
 drop policy if exists lk_config_write on public.lk_config;
 create policy lk_config_write on public.lk_config for all to authenticated using (public.lk_is_admin()) with check (public.lk_is_admin());
 insert into public.lk_config (key, value) values ('mock', 'true'::jsonb) on conflict (key) do nothing;
-create or replace function public.lk_schema_version() returns int language sql immutable as $$ select 21 $$;
+-- 1.31 (Ludvig): no member head start. The column stays for old clients but is always 0.
+alter table public.lk_groups alter column priority_hours set default 0;
+update public.lk_groups set priority_hours = 0 where priority_hours <> 0;
+create or replace function public.lk_schema_version() returns int language sql immutable as $$ select 22 $$;
 grant execute on function public.lk_schema_version() to authenticated, anon;
 
 -- ---------- live updates ----------
