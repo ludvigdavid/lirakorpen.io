@@ -1036,7 +1036,7 @@ create policy lk_messages_insert on public.lk_messages for insert to authenticat
 -- Events such as "X gick med i gruppen" are shown as events, not as a chat message from whoever let the player in.
 alter table public.lk_messages add column if not exists sys boolean not null default false;
 alter table public.lk_messages drop constraint if exists lk_messages_sys_check;
-alter table public.lk_messages add constraint lk_messages_sys_check check (not sys or (group_id is not null and body like '% gick med i gruppen'));
+-- (the check itself is set further down, in 1.34, so re-running this file never trips on newer event lines)
 update public.lk_messages set sys = true where not sys and group_id is not null and body like '% gick med i gruppen';
 -- App-wide switches set by the site admin, readable by everyone (signed-out visitors too). 'mock' = show example games and groups to all.
 create table if not exists public.lk_config (key text primary key, value jsonb not null, at timestamptz not null default now());
@@ -1073,6 +1073,47 @@ end $$;
 -- 1.34: event lines in a group chat (poll started, game created/confirmed/booked/cancelled). Only these shapes may be events.
 alter table public.lk_messages drop constraint if exists lk_messages_sys_check;
 alter table public.lk_messages add constraint lk_messages_sys_check check (not sys or (group_id is not null and char_length(body) <= 300 and body ~ '^.{1,80} (gick med i gruppen|startade en omröstning: .+|skapade matchen .+|bekräftade matchen .+|bokade planen för .+|ställde in matchen .+)$'));
+-- 1.34.5 (Ludvig): indoor halls in the Göteborg area. Added once by id; admins edit or remove them in the app.
+insert into public.lk_venues (id, area, data) values
+  ('gbg-lundbystrand', 'Göteborg', '{"name": "Lundbystrandshallen", "place": "Lundby", "kind": "indoor", "sizes": "Sporthall", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": "Används av Korpen för inomhusfotboll"}'::jsonb),
+  ('gbg-lundbyskolan', 'Göteborg', '{"name": "Lundbyskolans sporthallar", "place": "Lundby", "kind": "indoor", "sizes": "Sporthall", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": "Två fullstora hallar, öppnade 2024"}'::jsonb),
+  ('gbg-valhallahall', 'Göteborg', '{"name": "Valhalla sporthallar", "place": "Johanneberg", "kind": "indoor", "sizes": "Sporthall", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": ""}'::jsonb),
+  ('gbg-angeredarena', 'Göteborg', '{"name": "Angered Arena, idrottshallar", "place": "Angered", "kind": "indoor", "sizes": "Sporthall", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": ""}'::jsonb),
+  ('gbg-lillekarr', 'Göteborg', '{"name": "Lillekärrshallen", "place": "Lillekärr", "kind": "indoor", "sizes": "Sporthall", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": ""}'::jsonb),
+  ('gbg-karrahall', 'Göteborg', '{"name": "Kärra sporthall", "place": "Hisings Kärra", "kind": "indoor", "sizes": "Sporthall", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": ""}'::jsonb),
+  ('gbg-askimhall', 'Göteborg', '{"name": "Askims sporthall", "place": "Askim", "kind": "indoor", "sizes": "Sporthall", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": "Vid Askims simhall"}'::jsonb),
+  ('gbg-ranneberg', 'Göteborg', '{"name": "Rannebergens sporthall", "place": "Rannebergen", "kind": "indoor", "sizes": "Sporthall", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": ""}'::jsonb),
+  ('gbg-landala', 'Göteborg', '{"name": "Landala sporthall", "place": "Landala", "kind": "indoor", "sizes": "Sporthall", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": ""}'::jsonb),
+  ('gbg-katrinelund', 'Göteborg', '{"name": "Katrinelundsgymnasiets sporthall", "place": "Katrinelund", "kind": "indoor", "sizes": "Sporthall", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": ""}'::jsonb),
+  ('gbg-berghalla', 'Göteborg', '{"name": "Berghalla sporthall", "place": "Västra Frölunda", "kind": "indoor", "sizes": "Sporthall", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": ""}'::jsonb),
+  ('gbg-gshallen', 'Göteborg', '{"name": "GS-hallen", "place": "Gamlestaden", "kind": "indoor", "sizes": "Sporthall", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": ""}'::jsonb),
+  ('gbg-lundenhallen', 'Göteborg', '{"name": "Lundenhallen", "place": "Lunden", "kind": "indoor", "sizes": "Sporthall", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": ""}'::jsonb),
+  ('gbg-gamlestadshallen', 'Göteborg', '{"name": "Gamlestadshallen", "place": "Gamlestaden", "kind": "indoor", "sizes": "Sporthall", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": ""}'::jsonb),
+  ('mol-aktiviteten', 'Mölndal', '{"name": "Aktiviteten A och B", "place": "Mölndal, Frejagatan 1", "kind": "indoor", "sizes": "Fullstor (A)", "book": "https://molndal.rbok.se/", "info": "", "note": ""}'::jsonb),
+  ('mol-almas', 'Mölndal', '{"name": "Almåshallen A och B", "place": "Lindome, Sagbrovägen", "kind": "indoor", "sizes": "Fullstor (A)", "book": "https://molndal.rbok.se/", "info": "", "note": ""}'::jsonb),
+  ('mol-eken', 'Mölndal', '{"name": "Ekenhallen", "place": "Kållered, Ekenleden 11", "kind": "indoor", "sizes": "Fullstor", "book": "https://molndal.rbok.se/", "info": "", "note": ""}'::jsonb),
+  ('mol-skanhalla', 'Mölndal', '{"name": "Skånhälla sporthall", "place": "Lindome, Spårhagavägen 14", "kind": "indoor", "sizes": "Fullstor", "book": "https://molndal.rbok.se/", "info": "", "note": ""}'::jsonb),
+  ('mol-stretered', 'Mölndal', '{"name": "Streteredsskolans sporthall", "place": "Kållered, Ekgårdsvägen 6", "kind": "indoor", "sizes": "Fullstor", "book": "https://molndal.rbok.se/", "info": "", "note": ""}'::jsonb),
+  ('kba-kbasporthall', 'Kungsbacka', '{"name": "Kungsbacka sporthall A och B", "place": "Kungsbacka", "kind": "indoor", "sizes": "Idrottshall 20 × 40 m", "book": "https://rbok.kungsbacka.se/", "info": "", "note": ""}'::jsonb),
+  ('kba-forsglantan', 'Kungsbacka', '{"name": "Forsgläntans idrottshall", "place": "Kungsbacka", "kind": "indoor", "sizes": "Idrottshall 20 × 40 m", "book": "https://rbok.kungsbacka.se/", "info": "", "note": ""}'::jsonb),
+  ('kba-kolla', 'Kungsbacka', '{"name": "Kolla idrottshall", "place": "Kungsbacka", "kind": "indoor", "sizes": "Idrottshall 20 × 40 m", "book": "https://rbok.kungsbacka.se/", "info": "", "note": ""}'::jsonb),
+  ('kba-lindalv', 'Kungsbacka', '{"name": "Lindälvshallen", "place": "Kungsbacka", "kind": "indoor", "sizes": "Idrottshall 20 × 40 m", "book": "https://rbok.kungsbacka.se/", "info": "", "note": ""}'::jsonb),
+  ('kba-tingberg', 'Kungsbacka', '{"name": "Tingbergshallen", "place": "Kungsbacka", "kind": "indoor", "sizes": "Idrottshall 20 × 40 m", "book": "https://rbok.kungsbacka.se/", "info": "", "note": ""}'::jsonb),
+  ('kba-varla', 'Kungsbacka', '{"name": "Varlaskolans idrottshall", "place": "Kungsbacka", "kind": "indoor", "sizes": "Idrottshall 20 × 40 m", "book": "https://rbok.kungsbacka.se/", "info": "", "note": ""}'::jsonb),
+  ('kba-skarby', 'Kungsbacka', '{"name": "Skårbyskolans idrottshall", "place": "Kungsbacka", "kind": "indoor", "sizes": "Idrottshall 20 × 40 m", "book": "https://rbok.kungsbacka.se/", "info": "", "note": ""}'::jsonb),
+  ('kba-alvsaker', 'Kungsbacka', '{"name": "Älvsåkershallen", "place": "Älvsåker", "kind": "indoor", "sizes": "Idrottshall 20 × 40 m", "book": "https://rbok.kungsbacka.se/", "info": "", "note": ""}'::jsonb),
+  ('kba-kapare', 'Kungsbacka', '{"name": "Kaparehallen", "place": "Onsala", "kind": "indoor", "sizes": "Idrottshall 20 × 40 m", "book": "https://rbok.kungsbacka.se/", "info": "", "note": ""}'::jsonb),
+  ('kba-presse', 'Kungsbacka', '{"name": "Presse idrottshall", "place": "Onsala", "kind": "indoor", "sizes": "Idrottshall 20 × 40 m", "book": "https://rbok.kungsbacka.se/", "info": "", "note": ""}'::jsonb),
+  ('kba-rydet', 'Kungsbacka', '{"name": "Rydets idrottshall", "place": "Onsala", "kind": "indoor", "sizes": "Idrottshall 20 × 40 m", "book": "https://rbok.kungsbacka.se/", "info": "", "note": ""}'::jsonb),
+  ('kba-saro', 'Kungsbacka', '{"name": "Särö idrottshall A och B", "place": "Särö", "kind": "indoor", "sizes": "Idrottshall 20 × 40 m", "book": "https://rbok.kungsbacka.se/", "info": "", "note": ""}'::jsonb),
+  ('kba-vallda', 'Kungsbacka', '{"name": "Vallda idrottshall", "place": "Vallda", "kind": "indoor", "sizes": "Idrottshall 20 × 40 m", "book": "https://rbok.kungsbacka.se/", "info": "", "note": ""}'::jsonb),
+  ('kba-kullavik', 'Kungsbacka', '{"name": "Kullaviks idrottshall", "place": "Kullavik", "kind": "indoor", "sizes": "Idrottshall 20 × 40 m", "book": "https://rbok.kungsbacka.se/", "info": "", "note": ""}'::jsonb),
+  ('kba-fjaras', 'Kungsbacka', '{"name": "Fjärås idrottshall", "place": "Fjärås", "kind": "indoor", "sizes": "Idrottshall 20 × 40 m", "book": "https://rbok.kungsbacka.se/", "info": "", "note": ""}'::jsonb),
+  ('kba-asa', 'Kungsbacka', '{"name": "Åsa idrottshall", "place": "Åsa", "kind": "indoor", "sizes": "Idrottshall 20 × 40 m", "book": "https://rbok.kungsbacka.se/", "info": "", "note": ""}'::jsonb),
+  ('kba-frillesas', 'Kungsbacka', '{"name": "Frillesås idrottshall", "place": "Frillesås", "kind": "indoor", "sizes": "Idrottshall 20 × 40 m", "book": "https://rbok.kungsbacka.se/", "info": "", "note": ""}'::jsonb),
+  ('par-arena', 'Partille', '{"name": "Partille Arena", "place": "Gamla Kronvägen 2", "kind": "indoor", "sizes": "", "book": "https://www.partillearena.se/", "info": "", "note": "Bokas via arenan"}'::jsonb),
+  ('ler-flodanova', 'Lerum', '{"name": "Floda Nova, hall A och B", "place": "Floda", "kind": "indoor", "sizes": "", "book": "https://lerum.rbok.se/", "info": "", "note": ""}'::jsonb)
+on conflict (id) do nothing;
 create or replace function public.lk_schema_version() returns int language sql immutable as $$ select 24 $$;
 grant execute on function public.lk_schema_version() to authenticated, anon;
 
