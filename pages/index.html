@@ -121,7 +121,7 @@ h3{font-size:15px;margin:14px 0 4px}
 .status{display:flex;gap:12px;align-items:center}
 .tick{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-size:20px;font-weight:800;flex:none}
 .stack{display:flex;flex-direction:column;gap:10px}
-details.sx>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px}details.sx>summary::-webkit-details-marker{display:none}details.sx>summary h2{margin:0}details.sx>summary svg{transition:transform .2s;opacity:.7;flex:none}details.sx[open]>summary{margin-bottom:12px}details.sx>:last-child{margin-bottom:0;padding-bottom:0}details.sx>:last-child>:last-child{margin-bottom:0}details.sx[open]>summary svg{transform:rotate(180deg)}
+details.sx>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px}details.sx>summary::-webkit-details-marker{display:none}details.sx>summary h2{margin:0}details.sx>summary svg{transition:transform .2s;opacity:.7;flex:none}details.sx[open]>summary{margin-bottom:12px}details.mem>summary h2{flex:1}details.mem .avs{display:flex}details.mem .avs .av{margin-left:-6px;border:2px solid var(--card)}details.mem[open] .avs{display:none}details.sx>:last-child{margin-bottom:0;padding-bottom:0}details.sx>:last-child>:last-child{margin-bottom:0}details.sx[open]>summary svg{transform:rotate(180deg)}
 .loginbtn{background:#fff!important;color:#0f3d29!important;border:0!important;margin-left:6px;display:inline-flex;align-items:center;gap:6px;text-decoration:none}
 .selbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 14px;margin-bottom:10px;position:sticky;top:70px;z-index:5;border:2px solid var(--g)}.selbox{width:20px;height:20px;flex:none;margin:6px 4px 0 0;accent-color:var(--gt)}
 #cfBox{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:95}
@@ -275,9 +275,10 @@ form.banf input{flex:1 1 180px}form.banf select{width:auto}
 {
 // Bump on every change, together with version.json, so the update check finds it.
 const PUSH_ON = false; // pushnotiser pausade tills vidare
-const APP_VERSION = "1.30.3";
+const APP_VERSION = "1.30.4";
 const APP_BUILT = "2026-12-21";
 const CHANGELOG = [
+  ["1.30.4", "Medlemslistan i en grupp går att fälla ihop. Ihopfälld visar den antal och de första ansiktena."],
   ["1.30.3", "Betalägets lila rad sitter nu i sidhuvudet, så den täcker inte längre menyn eller sidhuvudets kant."],
   ["1.30.2", "Chatten på grupp- och matchsidan visar de senaste meddelandena utan egen scroll. Expandera hoppar direkt till senaste meddelandet."],
   ["1.30.1", "Steget Bekräftad heter nu Ej bokad än: dag, tid och pris är satta men planen är inte bokad."],
@@ -1590,12 +1591,12 @@ function groupView(grp) {
   ${top.length ? `<section class="card"><h2>Skytteliga</h2><div class="bars">${top.map(([u, t]) => `<div class="b"><a href="#p-${u}" style="text-decoration:none;font-weight:600">${esc(player(u).name)}</a><div class="t"><i style="width:${(t.goals / maxG) * 100}%"></i></div><span class="tiny" style="text-align:right">${t.goals} mål</span></div>`).join("")}</div>
     <p class="tiny" style="margin:8px 0 0">${played.length} spelade matcher i gruppen.</p></section>` : ""}
   ${(admin || isSiteAdmin()) && (grp.pending || []).length ? `<section class="card" style="border:2px solid var(--g)"><h2>Vill gå med <span class="tiny">(${grp.pending.length})</span></h2>${grp.pending.map((u) => { const p = player(u); return `<div class="row" style="flex-wrap:wrap">${avatar(p?.name || "?")}<div class="nm"><div>${p ? plink(p.id, p.name) : "?"}</div><div class="tiny">${esc(posText(p))}</div></div>${p ? lvlDots(levelOf(p)) : ""}${grp.notes?.[u] ? `<div class="quote" style="flex-basis:100%">${esc(grp.notes[u])}</div>` : ""}<div class="inline" style="gap:6px;flex-basis:100%;justify-content:flex-end"><button class="btn sm p" data-a="grpLetIn" data-id="${u}">Släpp in</button><button class="btn sm d" data-a="grpSayNo" data-id="${u}">Neka</button></div></div>`; }).join("")}</section>` : ""}
-  ${!S.me ? `<section class="card"><h2>Medlemmar</h2><p class="sub" style="margin:0"><a href="#login" data-a="toLogin">Logga in</a> för att se vilka som är med.</p></section>` : `<section class="card"><h2>Medlemmar</h2>${members.map((m) => { const p = player(m.user); if (!p) return "";
+  ${!S.me ? `<section class="card"><h2>Medlemmar</h2><p class="sub" style="margin:0"><a href="#login" data-a="toLogin">Logga in</a> för att se vilka som är med.</p></section>` : `<details class="card sx mem" data-mem="1"${memClosed() ? "" : " open"}><summary><h2>Medlemmar <span class="tiny">(${members.length})</span></h2><span class="avs">${members.slice(0, 5).map((m) => avatar(player(m.user)?.name || "?", "xs")).join("")}</span>${ic("down", 18)}</summary>${members.map((m) => { const p = player(m.user); if (!p) return "";
     const creator = m.user === grp.createdBy, canManage = (admin || isSiteAdmin()) && m.user !== S.me && (!creator || isSiteAdmin());
     const tools = !canManage ? "" : ui.grpKick === m.user ? `<button class="btn sm dd" data-a="grpKick" data-id="${m.user}">Ta bort?</button><button class="btn sm" data-a="grpKickNo">Avbryt</button>`
       : `<button class="btn sm" data-a="grpRole" data-id="${m.user}">${m.role === "admin" ? "Ta bort som admin" : "Gör till admin"}</button><button class="btn sm d" data-a="grpKickAsk" data-id="${m.user}">Ta bort</button>`;
     return `<div class="row" style="flex-wrap:wrap">${avatar(p.name)}<div class="nm"><div>${plink(p.id, p.name)} ${m.role === "admin" ? `<span class="chip">${creator ? "Skapare" : "Admin"}</span>` : ""}</div><div class="tiny">${esc(posText(p))}</div></div>${lvlDots(levelOf(p))}${tools ? `<div class="inline" style="gap:6px;flex-basis:100%;justify-content:flex-end">${tools}</div>` : ""}</div>`; }).join("")}
-    ${admin ? `<p class="tiny" style="margin:8px 0 0">Som admin kan du göra andra till admin och ta bort medlemmar. Den som skapade gruppen kan inte tas bort.</p>` : ""}</section>`}
+    ${admin ? `<p class="tiny" style="margin:8px 0 0">Som admin kan du göra andra till admin och ta bort medlemmar. Den som skapade gruppen kan inte tas bort.</p>` : ""}</details>`}
   ${chatCard("Gruppchatt", member, msgs, "gchat", "Gå med i gruppen för att se chatten.", "grp:" + grp.id)}`;
 }
 
@@ -1927,6 +1928,9 @@ function translateDom(root) {
 }
 // Players you can report from the contact form: people from your games (organiser and sign-ups) and your groups.
 // Settings sections fold up; which ones are open survives re-renders.
+// The member list on a group page folds away; the choice is kept on this device.
+const memClosed = () => localStorage.getItem("lk.memClosed") === "1";
+document.addEventListener("toggle", (e) => { if (e.target.dataset?.mem) try { localStorage.setItem("lk.memClosed", e.target.open ? "0" : "1"); } catch {} }, true);
 const sxOpen = (k) => ((ui.sx ||= new Set()).has(k) ? " open" : "");
 document.addEventListener("toggle", (e) => { const k = e.target.dataset?.sx; if (!k) return; (ui.sx ||= new Set())[e.target.open ? "add" : "delete"](k); }, true);
 // ---------- conversations ----------
