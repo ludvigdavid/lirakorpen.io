@@ -1121,7 +1121,18 @@ create policy lk_members_insert on public.lk_group_members for insert to authent
   or (user_id = auth.uid() and not public.lk_is_banned() and (role = 'pending'
       or exists (select 1 from public.lk_groups g where g.id = group_id and g.created_by = auth.uid())
       or (role = 'member' and exists (select 1 from public.lk_groups g where g.id = group_id and coalesce((g.data->>'open')::boolean, false))))));
-create or replace function public.lk_schema_version() returns int language sql immutable as $$ select 25 $$;
+-- 1.36.2 (Ludvig): the organiser can move a game into a group afterwards, but only into a group they belong to.
+create or replace function public.lk_game_group_guard() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if new.group_id is distinct from old.group_id and new.group_id is not null and not lk_is_admin()
+     and not exists (select 1 from lk_group_members m where m.group_id = new.group_id and m.user_id = auth.uid() and m.role <> 'pending') then
+    raise exception 'Du kan bara flytta matchen till en grupp du är med i.';
+  end if;
+  return new;
+end $$;
+drop trigger if exists lk_game_group_guard on public.lk_games;
+create trigger lk_game_group_guard before update on public.lk_games for each row execute function public.lk_game_group_guard();
+create or replace function public.lk_schema_version() returns int language sql immutable as $$ select 26 $$;
 grant execute on function public.lk_schema_version() to authenticated, anon;
 
 -- ---------- live updates ----------
