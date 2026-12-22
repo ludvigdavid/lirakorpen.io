@@ -316,9 +316,10 @@ form.banf input{flex:1 1 180px}form.banf select{width:auto}
 {
 // Bump on every change, together with version.json, so the update check finds it.
 const PUSH_ON = false; // pushnotiser pausade tills vidare
-const APP_VERSION = "1.34.5";
+const APP_VERSION = "1.34.6";
 const APP_BUILT = "2026-12-22";
 const CHANGELOG = [
+  ["1.34.6", "\"Position: valfri\" heter nu \"Alla positioner\"."],
   ["1.34.5", "Inomhushallar i Göteborg, Mölndal, Kungsbacka, Partille och Lerum under Planer. Inställningen Utseende heter Utseende och språk."],
   ["1.34.4", "Adminreglagen (limetema, mockdata, betaläge) ligger nu på Admin-sidan i en egen meny i stället för under Inställningar."],
   ["1.34.3", "Väljer man något i en lista (som område på Planer) öppnas listan inte igen på iPhone."],
@@ -453,8 +454,8 @@ const SURFACES = { turf: "Konstgräs", grass: "Gräs", indoor: "Hallgolv", grave
 const INOUT = { indoor: "Inomhus", outdoor: "Utomhus" };
 const inoutOf = (g) => g.inout || (g.surface === "indoor" ? "indoor" : "outdoor");
 const LEVELS = { beginner: "Nybörjare", casual: "Motion", mixed: "Blandad", competitive: "Seriös" };
-// Shown next to names: "Position: mittfält", "Position: valfri".
-const posText = (p) => `Position: ${p?.position && p.position !== "any" && POSITIONS[p.position] ? POSITIONS[p.position].toLowerCase() : "valfri"}`;
+// Shown next to names: "Position: mittfält", or "Alla positioner".
+const posText = (p) => p?.position && p.position !== "any" && POSITIONS[p.position] ? `Position: ${POSITIONS[p.position].toLowerCase()}` : POSITIONS.any;
 const POSITIONS = { any: "Alla positioner", goalkeeper: "Målvakt", defender: "Försvar", midfielder: "Mittfält", forward: "Anfall" };
 const PAY = { unpaid: "Ej betald", paid: "Betald", refunded: "Återbetald", waived: "Betald av arrangören" };
 const REFUND = {
