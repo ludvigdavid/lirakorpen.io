@@ -1114,7 +1114,14 @@ insert into public.lk_venues (id, area, data) values
   ('par-arena', 'Partille', '{"name": "Partille Arena", "place": "Gamla Kronvägen 2", "kind": "indoor", "sizes": "", "book": "https://www.partillearena.se/", "info": "", "note": "Bokas via arenan"}'::jsonb),
   ('ler-flodanova', 'Lerum', '{"name": "Floda Nova, hall A och B", "place": "Floda", "kind": "indoor", "sizes": "", "book": "https://lerum.rbok.se/", "info": "", "note": ""}'::jsonb)
 on conflict (id) do nothing;
-create or replace function public.lk_schema_version() returns int language sql immutable as $$ select 24 $$;
+-- 1.35 (Ludvig): a group is either open (anyone joins straight away) or by request (admins let people in). lk_groups.data.open = true means open.
+drop policy if exists lk_members_insert on public.lk_group_members;
+create policy lk_members_insert on public.lk_group_members for insert to authenticated with check (
+  public.lk_is_admin() or public.lk_group_admin(group_id)
+  or (user_id = auth.uid() and not public.lk_is_banned() and (role = 'pending'
+      or exists (select 1 from public.lk_groups g where g.id = group_id and g.created_by = auth.uid())
+      or (role = 'member' and exists (select 1 from public.lk_groups g where g.id = group_id and coalesce((g.data->>'open')::boolean, false))))));
+create or replace function public.lk_schema_version() returns int language sql immutable as $$ select 25 $$;
 grant execute on function public.lk_schema_version() to authenticated, anon;
 
 -- ---------- live updates ----------
