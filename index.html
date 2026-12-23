@@ -60,7 +60,7 @@ h3{font-size:15px;margin:14px 0 4px}
 .p{background:var(--g);color:var(--on-g);border-color:var(--gt)}@media(hover:hover){.p:hover{background:#146442}}
 .d{color:var(--red);border-color:light-dark(#f3c4bf,#5a2a25)}
 .dd{background:#c62828;color:#fff;border-color:#c62828}@media(hover:hover){.dd:hover{background:#a51f1f}}
-.sw{background:#1f1f1f;color:#fff;border-color:#1f1f1f}@media(hover:hover){.sw:hover{background:#000}}
+.sw{background:light-dark(#1f1f1f,#f4f4f4);color:light-dark(#fff,#111);border-color:light-dark(#1f1f1f,#f4f4f4)}.sw .ic{color:inherit}@media(hover:hover){.sw:hover{background:light-dark(#000,#fff)}}
 .sm{min-height:36px;padding:6px 11px;font-size:13px;border-radius:10px}
 .w{width:100%}.big{font-size:17px;padding:13px}
 .hero{background:linear-gradient(140deg,#1b8452,#0f3d29);color:#fff;border-radius:22px;padding:24px 22px;position:relative;overflow:hidden}
@@ -329,9 +329,10 @@ form.banf input{flex:1 1 180px}form.banf select{width:auto}
 {
 // Bump on every change, together with version.json, so the update check finds it.
 const PUSH_ON = false; // pushnotiser pausade tills vidare
-const APP_VERSION = "1.44.1";
+const APP_VERSION = "1.44.2";
 const APP_BUILT = "2026-12-22";
 const CHANGELOG = [
+  ["1.44.2", "Swish-knapparna syns tydligt i mörkt läge."],
   ["1.44.1", "Supporta Lirakorpen ligger längst ner i Inställningar."],
   ["1.44.0", "Tillbaka-knappen går till sidan du kom från, och visar dess namn."],
   ["1.43.0", "Admin kan göra vilken medlem som helst till ägare av en grupp. Skapare heter nu Ägare."],
