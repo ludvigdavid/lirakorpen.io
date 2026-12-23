@@ -1295,7 +1295,45 @@ end $$;
 drop trigger if exists lk_groups_owner_guard on public.lk_groups;
 create trigger lk_groups_owner_guard before update on public.lk_groups for each row execute function public.lk_groups_owner_guard();
 
-create or replace function public.lk_schema_version() returns int language sql immutable as $$ select 31 $$;
+-- 1.47 (Ludvig): in groups you join by request, only members (and site admins) see who the members are.
+-- Others see the number through lk_member_counts(). Your own row (also a pending request) is always visible.
+create or replace function public.lk_sees_members(g text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select public.lk_is_admin()
+    or exists (select 1 from lk_groups where id = g and coalesce((data ->> 'open')::boolean, false))
+    or exists (select 1 from lk_group_members where group_id = g and user_id = auth.uid() and role <> 'pending')
+$$;
+drop policy if exists lk_members_read on public.lk_group_members;
+create policy lk_members_read on public.lk_group_members for select to authenticated using (user_id = auth.uid() or public.lk_sees_members(group_id));
+-- Polls and votes name members too.
+drop policy if exists lk_polls_read on public.lk_polls;
+create policy lk_polls_read on public.lk_polls for select to authenticated using (public.lk_sees_members(group_id));
+drop policy if exists lk_votes_read on public.lk_poll_votes;
+create policy lk_votes_read on public.lk_poll_votes for select to authenticated using (user_id = auth.uid()
+  or exists (select 1 from lk_polls p where p.id = poll_id and public.lk_sees_members(p.group_id)));
+-- Whoever asks to join can no longer see the group's admins, so the database tells them.
+create or replace function public.lk_join_request_notify() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare gr lk_groups; who text;
+begin
+  if new.role <> 'pending' then return new; end if;
+  select * into gr from lk_groups where id = new.group_id;
+  select lk_short_name(name) into who from lk_players where id = new.user_id;
+  perform lk_notify(m.user_id, coalesce(who, 'Någon') || ' vill gå med i ' || coalesce(gr.data ->> 'name', 'gruppen'), '#grp-' || gr.code)
+    from lk_group_members m where m.group_id = new.group_id and m.role = 'admin';
+  return new;
+end $$;
+drop trigger if exists lk_join_request_notify on public.lk_group_members;
+create trigger lk_join_request_notify after insert on public.lk_group_members for each row execute function public.lk_join_request_notify();
+create or replace function public.lk_member_counts() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_object_agg(group_id, n), '{}') from (
+    select group_id, count(*) n from lk_group_members where role <> 'pending' and auth.uid() is not null group by group_id) x
+$$;
+revoke execute on function public.lk_sees_members(text), public.lk_member_counts() from public, anon;
+grant execute on function public.lk_sees_members(text), public.lk_member_counts() to authenticated;
+
+create or replace function public.lk_schema_version() returns int language sql immutable as $$ select 32 $$;
 grant execute on function public.lk_schema_version() to authenticated, anon;
 
 -- ---------- live updates ----------
