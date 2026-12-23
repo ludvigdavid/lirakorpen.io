@@ -1215,7 +1215,34 @@ language sql stable security definer set search_path = public as $$
   where auth.uid() is not null
 $$;
 
-create or replace function public.lk_schema_version() returns int language sql immutable as $$ select 28 $$;
+-- 1.40 (Ludvig): once the pitch is booked, players mark their own payment (and their friends') as paid or not.
+-- The organiser sees it in the player list and can change it there; refunded or waived payments stay with the organiser.
+create or replace function public.lk_self_pay(p_booking text) returns text
+language plpgsql security definer set search_path = public as $$
+declare b lk_bookings; g lk_games; nm text; np text;
+begin
+  if auth.uid() is null then raise exception 'Logga in först.'; end if;
+  select * into b from lk_bookings where id = p_booking for update;
+  if not found or b.user_id <> auth.uid() then raise exception 'Anmälan finns inte.'; end if;
+  select * into g from lk_games where id = b.game_id;
+  if g.status = 'cancelled' then raise exception 'Matchen är inställd.'; end if;
+  if g.price = 0 and coalesce((g.data ->> 'pitchCost')::int, 0) = 0 then raise exception 'Matchen är gratis.'; end if;
+  if g.data ? 'stage' and not g.data ? 'proof' then raise exception 'Du betalar när planen är bokad.'; end if;
+  if g.organiser = auth.uid() and b.guest is null then raise exception 'Din del är redan betald.'; end if;
+  if not (b.status = 'confirmed' or (b.status = 'cancelled' and b.owes)) then raise exception 'Du har inget att betala här.'; end if;
+  if b.pay not in ('unpaid', 'paid') then raise exception 'Arrangören har redan hanterat betalningen.'; end if;
+  np := case when b.pay = 'paid' then 'unpaid' else 'paid' end;
+  update lk_bookings set pay = np where id = b.id;
+  if np = 'paid' then
+    select name into nm from lk_players where id = auth.uid();
+    perform lk_notify(g.organiser, coalesce(b.guest || ' (' || nm || 's kompis)', nm) || ' har markerat sig som betald för ' || coalesce(g.data ->> 'title', 'matchen'), '#g-' || g.code);
+  end if;
+  return np;
+end $$;
+revoke execute on function public.lk_self_pay(text) from public, anon;
+grant execute on function public.lk_self_pay(text) to authenticated;
+
+create or replace function public.lk_schema_version() returns int language sql immutable as $$ select 29 $$;
 grant execute on function public.lk_schema_version() to authenticated, anon;
 
 -- ---------- live updates ----------
