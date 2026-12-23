@@ -1265,7 +1265,37 @@ do $$ declare p record; begin
   end loop;
 end $$;
 
-create or replace function public.lk_schema_version() returns int language sql immutable as $$ select 30 $$;
+-- 1.43 (Ludvig): a site admin can make any member a group's owner. The old owner stays as a group admin.
+create or replace function public.lk_set_owner(p_group text, p_user uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare gr lk_groups;
+begin
+  if not lk_is_admin() then raise exception 'Bara administratörer kan göra det.'; end if;
+  select * into gr from lk_groups where id = p_group for update;
+  if not found then raise exception 'Gruppen finns inte.'; end if;
+  if not exists (select 1 from lk_group_members where group_id = p_group and user_id = p_user and role <> 'pending') then
+    raise exception 'Den nya ägaren måste vara medlem i gruppen.'; end if;
+  if gr.created_by = p_user then return; end if;
+  update lk_groups set created_by = p_user where id = p_group;
+  update lk_group_members set role = 'admin' where group_id = p_group and user_id in (p_user, gr.created_by) and role <> 'pending';
+  perform lk_notify(p_user, 'Du är nu ägare av gruppen ' || coalesce(gr.data ->> 'name', ''), '#grp-' || gr.code);
+end $$;
+revoke execute on function public.lk_set_owner(text, uuid) from public, anon;
+grant execute on function public.lk_set_owner(text, uuid) to authenticated;
+
+-- The owner can only change through lk_set_owner, an account removal or the owner leaving (heir rules above).
+create or replace function public.lk_groups_owner_guard() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.created_by is distinct from old.created_by and auth.uid() is not null and not lk_is_admin() and old.created_by <> auth.uid() then
+    new.created_by := old.created_by;
+  end if;
+  return new;
+end $$;
+drop trigger if exists lk_groups_owner_guard on public.lk_groups;
+create trigger lk_groups_owner_guard before update on public.lk_groups for each row execute function public.lk_groups_owner_guard();
+
+create or replace function public.lk_schema_version() returns int language sql immutable as $$ select 31 $$;
 grant execute on function public.lk_schema_version() to authenticated, anon;
 
 -- ---------- live updates ----------
