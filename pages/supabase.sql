@@ -529,8 +529,9 @@ begin
     update lk_bookings set status = 'cancelled' where game_id = g.id and user_id = b.user_id and guest is not null and status in ('confirmed', 'waitlisted');
   end if;
   -- 1.15: the late-cancel rule starts once the pitch is booked (proof uploaded) and only for players who accepted the terms.
-  late := g.status = 'open' and now() > g.starts - make_interval(hours => g.free_cancel)
-    and (not (g.data ? 'stage') or g.data ? 'proof') and coalesce((b.data ->> 'ok')::int, 0) >= coalesce((g.data ->> 'terms')::int, 0);
+  -- 1.37.4: a game set up less than 24 hours before kick-off (free_cancel 0) is free to leave until the pitch is booked.
+  late := g.status = 'open' and (case when g.free_cancel = 0 then g.data ? 'proof' else now() > g.starts - make_interval(hours => g.free_cancel)
+    and (not (g.data ? 'stage') or g.data ? 'proof') end) and coalesce((b.data ->> 'ok')::int, 0) >= coalesce((g.data ->> 'terms')::int, 0);
   update lk_bookings set status = 'cancelled' where id = b.id;
   perform lk_promote(g.id);
   refilled := (select count(*) from lk_bookings where game_id = g.id and status = 'confirmed') >= g.capacity;
@@ -1147,7 +1148,7 @@ insert into public.lk_venues (id, area, data) values
   ('gbg-rosendal', 'Göteborg', '{"name": "Rosendalshallarna", "place": "Gamlestaden", "kind": "indoor", "sizes": "Sporthall", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": ""}'::jsonb),
   ('gbg-kvibergspark', 'Göteborg', '{"name": "Kvibergs Parks sporthall", "place": "Kviberg", "kind": "indoor", "sizes": "Sporthall", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": ""}'::jsonb)
 on conflict (id) do nothing;
-create or replace function public.lk_schema_version() returns int language sql immutable as $$ select 26 $$;
+create or replace function public.lk_schema_version() returns int language sql immutable as $$ select 27 $$;
 grant execute on function public.lk_schema_version() to authenticated, anon;
 
 -- ---------- live updates ----------
