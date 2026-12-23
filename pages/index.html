@@ -329,9 +329,10 @@ form.banf input{flex:1 1 180px}form.banf select{width:auto}
 {
 // Bump on every change, together with version.json, so the update check finds it.
 const PUSH_ON = false; // pushnotiser pausade tills vidare
-const APP_VERSION = "1.44.3";
+const APP_VERSION = "1.44.4";
 const APP_BUILT = "2026-12-22";
 const CHANGELOG = [
+  ["1.44.4", "Ny text i Supporta Lirakorpen."],
   ["1.44.3", "Supporta med Swish öppnar Swish utan formatfel, och du väljer beloppet själv."],
   ["1.44.2", "Swish-knapparna syns tydligt i mörkt läge."],
   ["1.44.1", "Supporta Lirakorpen ligger längst ner i Inställningar."],
@@ -806,7 +807,7 @@ function supportCard() {
   const raised = Math.max(0, +sp.raised || 0), goal = Math.max(1, +sp.goal || 1000), pct = Math.min(100, Math.round((raised / goal) * 100)), done = raised >= goal;
   const link = swishLink(sp.swish, null, "Stöd Lirakorpen", true);
   return `<section class="card"><h2>Supporta Lirakorpen</h2>
-    <p class="sub" style="margin:0 0 12px">${done ? "Hostingkostnaderna är täckta. Tack till alla som swishat!" : "Lirakorpen är gratis och utan reklam, men hostingen kostar pengar och är inte täckt än. Vill du hjälpa till går det bra att swisha valfritt belopp."}</p>
+    <p class="sub" style="margin:0 0 12px">${done ? "Hostingkostnaderna är täckta. Tack till alla som swishat!" : "Tycker du om Lirakorpen? Swisha gärna en slant, så hjälper du till att täcka kostnaderna."}</p>
     <div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:20px">${raised} / ${goal} kr</b><span class="tiny">${pct} %</span></div>
     <div class="prog"><i style="width:${pct}%"></i></div>
     <a class="btn sw w big" style="margin-top:12px" href="${link}">${ic("coin", 18)}Supporta med Swish</a>
