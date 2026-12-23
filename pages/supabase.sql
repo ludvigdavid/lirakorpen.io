@@ -373,13 +373,21 @@ do $$ declare t text; p record; begin
   end loop;
 end $$;
 
+-- 1.42 (Ludvig): other players see only first name + first letter of the surname ("Anders M").
+create or replace function public.lk_short_name(n text) returns text language sql immutable as $$
+  select case when coalesce(array_length(p, 1), 0) > 1 then p[1] || ' ' || upper(left(p[array_length(p, 1)], 1)) else btrim(n) end
+  from (select regexp_split_to_array(btrim(n), '\s+') p) x
+$$;
+alter table public.lk_players add column if not exists short_name text generated always as (public.lk_short_name(name)) stored;
+
 -- Nothing is readable without signing in.
 revoke all on public.lk_players, public.lk_groups, public.lk_group_members, public.lk_games, public.lk_bookings,
   public.lk_messages, public.lk_notifs, public.lk_ratings, public.lk_audit, public.lk_venues, public.lk_polls, public.lk_poll_votes, public.lk_reports from anon;
 
 -- E-mail addresses are hidden from other players: only admins see them, through lk_emails().
 revoke select on public.lk_players from authenticated;
-grant select (id, name, level, position, swish, role, ban, joined, guest) on public.lk_players to authenticated;
+-- Full names only through lk_full_names() (yourself, and everyone for admins).
+grant select (id, short_name, level, position, swish, role, ban, joined, guest) on public.lk_players to authenticated;
 create policy lk_players_read on public.lk_players for select to authenticated using (true);
 create policy lk_players_insert on public.lk_players for insert to authenticated with check (id = auth.uid());
 create policy lk_players_update on public.lk_players for update to authenticated using (id = auth.uid() or public.lk_is_admin());
@@ -519,7 +527,7 @@ begin
   insert into lk_bookings (game_id, user_id, guest, role, status, pay, data)
     values (p_game, me.id, p_guest, p_role, st, 'unpaid', jsonb_build_object('ok', coalesce((g.data ->> 'terms')::int, 0))); -- 1.9.1: goalkeepers pay like everyone else
   if g.organiser <> me.id then
-    perform lk_notify(g.organiser, coalesce(p_guest, me.name) || case when st = 'confirmed' then ' anmälde sig till ' else ' ställde sig på väntelistan till ' end || (g.data ->> 'title'), '#g-' || g.code);
+    perform lk_notify(g.organiser, lk_short_name(coalesce(p_guest, me.name)) || case when st = 'confirmed' then ' anmälde sig till ' else ' ställde sig på väntelistan till ' end || (g.data ->> 'title'), '#g-' || g.code);
   end if;
   return st;
 end $$;
@@ -545,7 +553,7 @@ begin
   refilled := (select count(*) from lk_bookings where game_id = g.id and status = 'confirmed') >= g.capacity;
   update lk_bookings set owes = (late and g.price > 0 and b.pay <> 'waived' and (g.refund = 'none' or not refilled)) where id = b.id;
   if g.organiser <> auth.uid() then
-    perform lk_notify(g.organiser, coalesce(b.guest, (select name from lk_players where id = b.user_id)) || ' avbokade ' || (g.data ->> 'title') || case when late then ' (sent)' else '' end, '#g-' || g.code);
+    perform lk_notify(g.organiser, lk_short_name(coalesce(b.guest, (select name from lk_players where id = b.user_id))) || ' avbokade ' || (g.data ->> 'title') || case when late then ' (sent)' else '' end, '#g-' || g.code);
   end if;
 end $$;
 
@@ -659,7 +667,7 @@ begin
       where bk.user_id = p_user and bk.status in ('confirmed', 'waitlisted') and g.status = 'open' and g.starts > now() loop
     update lk_bookings set status = 'removed' where id = b.id;
     n := n + 1;
-    if b.guest is null then perform lk_notify(b.organiser, p.name || ' är avstängd och togs bort från ' || b.title, '#g-' || b.code); end if;
+    if b.guest is null then perform lk_notify(b.organiser, p.short_name || ' är avstängd och togs bort från ' || b.title, '#g-' || b.code); end if;
     perform lk_promote(b.game_id);
   end loop;
   txt := case when until_ms is null then 'tills vidare' else 'till ' || to_char((now() + make_interval(days => p_days)) at time zone 'Europe/Stockholm', 'DD/MM') end;
@@ -815,7 +823,7 @@ language sql stable security definer set search_path = public as $$
     'games', coalesce((select jsonb_agg(to_jsonb(gs) - 'created_at') from gs), '[]'),
     'bookings', coalesce((select jsonb_agg(jsonb_build_object('id', b.id, 'game_id', b.game_id, 'role', b.role, 'status', b.status, 'guest', b.guest is not null, 'at', b.at, 'ok', b.data -> 'ok'))
       from lk_bookings b join gs on gs.id = b.game_id where b.status in ('confirmed', 'waitlisted')), '[]'),
-    'players', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name)) from lk_players p where p.id in (select organiser from gs)), '[]'),
+    'players', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.short_name)) from lk_players p where p.id in (select organiser from gs)), '[]'),
     'groups', coalesce((select jsonb_agg(jsonb_build_object('id', gr.id, 'code', gr.code, 'data', gr.data, 'priority_hours', gr.priority_hours,
       'members', (select count(*) from lk_group_members m where m.group_id = gr.id and m.role <> 'pending'))) from lk_groups gr where gr.code = p_code), '[]'));
 $$;
@@ -913,7 +921,7 @@ create or replace function public.lk_dm_notify() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare nm text; a uuid; other uuid;
 begin
-  select name into nm from lk_players where id = new.sender;
+  select short_name into nm from lk_players where id = new.sender;
   if new.thread like 'support:%' then
     other := substr(new.thread, 9)::uuid;
     if new.sender = other then
@@ -1234,15 +1242,30 @@ begin
   np := case when b.pay = 'paid' then 'unpaid' else 'paid' end;
   update lk_bookings set pay = np where id = b.id;
   if np = 'paid' then
-    select name into nm from lk_players where id = auth.uid();
-    perform lk_notify(g.organiser, coalesce(b.guest || ' (' || nm || 's kompis)', nm) || ' har markerat sig som betald för ' || coalesce(g.data ->> 'title', 'matchen'), '#g-' || g.code);
+    select short_name into nm from lk_players where id = auth.uid();
+    perform lk_notify(g.organiser, coalesce(lk_short_name(b.guest) || ' (' || nm || 's kompis)', nm) || ' har markerat sig som betald för ' || coalesce(g.data ->> 'title', 'matchen'), '#g-' || g.code);
   end if;
   return np;
 end $$;
 revoke execute on function public.lk_self_pay(text) from public, anon;
 grant execute on function public.lk_self_pay(text) to authenticated;
 
-create or replace function public.lk_schema_version() returns int language sql immutable as $$ select 29 $$;
+create or replace function public.lk_full_names() returns table (id uuid, name text)
+language sql stable security definer set search_path = public as $$
+  select id, name from lk_players where id = auth.uid() or lk_is_admin()
+$$;
+revoke execute on function public.lk_full_names() from public, anon;
+grant execute on function public.lk_full_names() to authenticated;
+
+-- Texts already stored with a full name get the short one (runs each time, a no-op once done).
+do $$ declare p record; begin
+  for p in select name, short_name from public.lk_players where name <> short_name loop
+    update public.lk_notifs set text = replace(text, p.name, p.short_name) where position(p.name in text) > 0;
+    update public.lk_messages set body = replace(body, p.name, p.short_name) where sys and position(p.name in body) > 0;
+  end loop;
+end $$;
+
+create or replace function public.lk_schema_version() returns int language sql immutable as $$ select 30 $$;
 grant execute on function public.lk_schema_version() to authenticated, anon;
 
 -- ---------- live updates ----------
