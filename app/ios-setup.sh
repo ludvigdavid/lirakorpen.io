@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Runs on macOS: creates the iOS project (if missing), copies the web app in and sets icon, URL scheme and versions.
+set -euo pipefail
+cd "$(dirname "$0")"
+[ -d ios ] || npx cap add ios
+npx cap sync ios
+PLIST=ios/App/App/Info.plist
+pb() { /usr/libexec/PlistBuddy -c "$1" "$PLIST" 2>/dev/null || true; }
+# Sign-in with Google comes back to the app through this URL scheme.
+pb "Delete :CFBundleURLTypes"
+pb "Add :CFBundleURLTypes array"
+pb "Add :CFBundleURLTypes:0 dict"
+pb "Add :CFBundleURLTypes:0:CFBundleURLName string se.lirakorpen.app"
+pb "Add :CFBundleURLTypes:0:CFBundleURLSchemes array"
+pb "Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string se.lirakorpen.app"
+pb "Delete :CFBundleDisplayName"; pb "Add :CFBundleDisplayName string Lirakorpen"
+pb "Delete :ITSAppUsesNonExemptEncryption"; pb "Add :ITSAppUsesNonExemptEncryption bool false"
+pb "Delete :UIStatusBarStyle"; pb "Add :UIStatusBarStyle string UIStatusBarStyleLightContent"
+pb "Delete :UIViewControllerBasedStatusBarAppearance"; pb "Add :UIViewControllerBasedStatusBarAppearance bool false"
+pb "Delete :UIRequiresFullScreen"; pb "Add :UIRequiresFullScreen bool true"
+# App icon: one 1024 px image, no transparency.
+ICONSET=ios/App/App/Assets.xcassets/AppIcon.appiconset
+for f in "$ICONSET"/*.png; do cp resources/icon.png "$f"; done
+# Version = the web app's version, build number = the CI run number.
+VERSION=$(sed -E 's/.*"version" *: *"([^"]+)".*/\1/' www/version.json)
+BUILD=${BUILD_NUMBER:-1}
+PBX=ios/App/App.xcodeproj/project.pbxproj
+sed -i '' -E "s/MARKETING_VERSION = [^;]+;/MARKETING_VERSION = $VERSION;/g; s/CURRENT_PROJECT_VERSION = [^;]+;/CURRENT_PROJECT_VERSION = $BUILD;/g" "$PBX"
+sed -i '' -E "s/IPHONEOS_DEPLOYMENT_TARGET = [^;]+;/IPHONEOS_DEPLOYMENT_TARGET = 16.0;/g; s/TARGETED_DEVICE_FAMILY = [^;]+;/TARGETED_DEVICE_FAMILY = 1;/g" "$PBX"
+echo "iOS project ready: $VERSION ($BUILD)"

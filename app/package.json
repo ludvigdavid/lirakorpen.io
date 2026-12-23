@@ -1,0 +1,18 @@
+{
+  "name": "lirakorpen-app",
+  "private": true,
+  "description": "Lirakorpen as an iPhone app (Capacitor). The web app in ../pages is copied into www/ at build time.",
+  "scripts": {
+    "www": "bash prepare-www.sh",
+    "ios": "bash prepare-www.sh && bash ios-setup.sh"
+  },
+  "dependencies": {
+    "@capacitor/app": "^9.0.3",
+    "@capacitor/browser": "^9.0.3",
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/ios": "^9.2.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.1"
+  }
+}
