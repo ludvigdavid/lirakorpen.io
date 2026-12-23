@@ -1335,11 +1335,12 @@ grant execute on function public.lk_sees_members(text), public.lk_member_counts(
 
 -- 1.50 (beta): username accounts need "Confirm email" off, which covers the whole Supabase project (shared with other apps).
 -- So password sign-ups are only allowed for Lirakorpen usernames; nobody can claim a real e-mail address with a password.
+-- Usernames live at the reserved .invalid domain, which nobody can register, so reset mails can never reach anyone.
 create or replace function public.lk_password_signup_guard() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
   if coalesce(new.encrypted_password, '') <> '' and coalesce(new.is_anonymous, false) = false
-     and lower(coalesce(new.email, '')) not like '%@users.lirakorpen.app' then
+     and lower(coalesce(new.email, '')) not like '%@lirakorpen.invalid' then
     raise exception 'Konto med lösenord går bara att skapa med användarnamn.';
   end if;
   return new;
