@@ -330,9 +330,10 @@ form.banf input{flex:1 1 180px}form.banf select{width:auto}
 {
 // Bump on every change, together with version.json, so the update check finds it.
 const PUSH_ON = false; // pushnotiser pausade tills vidare
-const APP_VERSION = "1.45.0";
+const APP_VERSION = "1.45.1";
 const APP_BUILT = "2026-12-22";
 const CHANGELOG = [
+  ["1.45.1", "Kartan i Planer är hopfälld från början. Tryck på Karta för att öppna den."],
   ["1.45.0", "En förfrågan kan lämna det mesta öppet: dag, tid, längd, plan, nivå, underlag, minsta antal och kostnad kan vara tomma. Datum och tid har en Rensa-knapp."],
   ["1.44.5", "Supporta Lirakorpen utan mätare, med ny text och lite gladare utseende."],
   ["1.44.4", "Ny text i Supporta Lirakorpen."],
@@ -2215,7 +2216,8 @@ function translateDom(root) {
 let folds = (() => { try { return JSON.parse(localStorage.getItem("lk.folds")) || {}; } catch { return {}; } })();
 if (localStorage.getItem("lk.memClosed") === "1") folds.members = true;
 const fold = (kind, title, n, inner, names = [], small = false) => `<details class="fold ${small ? "sm" : ""}" data-fold="${kind}"${folds[kind] ? "" : " open"}><summary>${small ? `<b class="ft">${title} <span class="tiny">(${n})</span></b>` : `<h2>${title} <span class="tiny">(${n})</span></h2>`}<span class="avs">${names.slice(0, 5).map((nm) => avatar(nm || "?", "xs")).join("")}</span>${ic("down", 18)}</summary><div class="foldb">${inner}</div></details>`;
-document.addEventListener("toggle", (e) => { const k = e.target.dataset?.fold; if (!k) return; folds[k] = !e.target.open; try { localStorage.setItem("lk.folds", JSON.stringify(folds)); } catch {} }, true);
+document.addEventListener("toggle", (e) => { const k = e.target.dataset?.fold; if (!k) return; folds[k] = !e.target.open; try { localStorage.setItem("lk.folds", JSON.stringify(folds)); } catch {}
+  if (k === "vmap" && e.target.open) { vfitKey = ""; mountMap(); } }, true);
 const sxOpen = (k) => ((ui.sx ||= new Set()).has(k) ? " open" : "");
 document.addEventListener("toggle", (e) => { const k = e.target.dataset?.sx; if (!k) return; (ui.sx ||= new Set())[e.target.open ? "add" : "delete"](k); }, true);
 // ---------- conversations ----------
@@ -2462,8 +2464,9 @@ function venuesView() {
   return `<section class="card"><h2>Planer och hallar</h2><p class="sub">Planer och hallar som går att boka. Boka planen där, och skapa sedan en match här så att andra kan anmäla sig.</p>
     <div class="grid"><label class="f">Område<select id="vAreaSel">${areas.map((a) => `<option ${a === area ? "selected" : ""}>${esc(a)}</option>`).join("")}</select></label>
     <label class="f">Typ<select id="vKindSel"><option value="">Alla</option>${Object.entries(KINDS).map(([a, l]) => `<option value="${a}" ${a === kind ? "selected" : ""}>${l}</option>`).join("")}</select></label></div>
+    <details class="fold sm" data-fold="vmap" style="margin-top:10px"${folds.vmap === false || ui.venuePick ? " open" : ""}><summary><b class="ft">${ic("mappin", 16)} Karta <span class="tiny">(${list.length - missing.length} av ${list.length})</span></b>${ic("down", 18)}</summary><div class="foldb">
     <div id="vmapSlot" class="vmap"></div>
-    <p class="tiny" style="margin:6px 0 0">${list.length - missing.length} av ${list.length} på kartan.${missing.length && missing.length <= 12 ? ` Saknar position: ${missing.map((x) => esc(x.name)).join(", ")}.` : ""}${admin && allMissing.length ? ` <button class="linkbtn" data-a="geoVenues" ${ui.geoBusy ? "disabled" : ""}>${ui.geoBusy ? "Letar positioner…" : `Hitta positioner för ${allMissing.length} planer`}</button>` : ""}</p>
+    <p class="tiny" style="margin:6px 0 0">${list.length - missing.length} av ${list.length} på kartan.${missing.length && missing.length <= 12 ? ` Saknar position: ${missing.map((x) => esc(x.name)).join(", ")}.` : ""}${admin && allMissing.length ? ` <button class="linkbtn" data-a="geoVenues" ${ui.geoBusy ? "disabled" : ""}>${ui.geoBusy ? "Letar positioner…" : `Hitta positioner för ${allMissing.length} planer`}</button>` : ""}</p></div></details>
     <label class="f" style="margin-top:10px">Sök<input id="vSearch" type="search" placeholder="Namn eller stadsdel" autocomplete="off"></label>
     ${admin ? (ui.venueEdit === "new" ? venueForm(null) : `<button class="btn sm" data-a="venueNew" style="margin-top:10px">${ic("plus", 14)} Lägg till plan</button>`) : ""}
     <div style="margin-top:10px">${list.map(row).join("") || `<p class="sub">Inga planer här än.</p>`}</div>
