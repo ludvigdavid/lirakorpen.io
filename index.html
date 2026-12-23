@@ -330,9 +330,10 @@ form.banf input{flex:1 1 180px}form.banf select{width:auto}
 {
 // Bump on every change, together with version.json, so the update check finds it.
 const PUSH_ON = false; // pushnotiser pausade tills vidare
-const APP_VERSION = "1.45.6";
+const APP_VERSION = "1.45.7";
 const APP_BUILT = "2026-12-22";
 const CHANGELOG = [
+  ["1.45.7", "Supporta-rutan har bara text och knapp."],
   ["1.45.6", "Kortare text under Supporta-knappen. Swish-testlänkarna är borttagna."],
   ["1.45.5", "Swish-länkarna följer Swish format (nummer med 46, belopp med decimal). Matchsidan har kopieringsknappar för nummer, belopp och meddelande."],
   ["1.45.4", "Kartan i Planer är ett eget kort."],
@@ -825,8 +826,7 @@ function supportCard() {
   if (!sp?.swish) return isSiteAdmin() ? `<section class="card"><h2>Supporta Lirakorpen</h2><p class="sub" style="margin:0">Syns för alla när du har fyllt i ett Swish-nummer under Admin, Inställningar för admin.</p></section>` : "";
   return `<section class="card supp"><div class="supph"><span class="suppi">${ic("ball", 26)}</span><div><h2 style="margin:0">Supporta Lirakorpen</h2>
     <p style="margin:4px 0 0">Gillar du Lirakorpen? Släng en slant i lagkassan, så håller vi bollen i rullning!</p></div></div>
-    <a class="btn sw w big" style="margin-top:14px" href="${swishWeb(sp.swish, null, "Stöd Lirakorpen", "amt,msg")}">${ic("coin", 18)}Supporta med Swish</a>
-    <p class="tiny" style="margin:8px 0 0;text-align:center">Swish till ${esc(phoneFmt(sp.swish))} · <button class="linkbtn tiny" data-a="copySwish" data-id="${esc(sp.swish)}">Kopiera nummer</button></p></section>`;
+    <a class="btn sw w big" style="margin-top:14px" href="${swishWeb(sp.swish, null, "Stöd Lirakorpen", "amt,msg")}">${ic("coin", 18)}Supporta med Swish</a></section>`;
 }
 async function pullPublic() {
   await pullConfig();
