@@ -1132,6 +1132,21 @@ begin
 end $$;
 drop trigger if exists lk_game_group_guard on public.lk_games;
 create trigger lk_game_group_guard before update on public.lk_games for each row execute function public.lk_game_group_guard();
+-- 1.37.1 (Ludvig): more Göteborg halls, school halls included (Frölundaskolan was missing). Added once by id.
+insert into public.lk_venues (id, area, data) values
+  ('gbg-frolundaskolan', 'Göteborg', '{"name": "Frölundaskolans idrottshall", "place": "Västra Frölunda", "kind": "indoor", "sizes": "Sporthall", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": "Skolhall, bokas kvällar och helger"}'::jsonb),
+  ('gbg-onnered', 'Göteborg', '{"name": "Önneredsskolans idrottshall", "place": "Önnered", "kind": "indoor", "sizes": "Sporthall", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": "Skolhall"}'::jsonb),
+  ('gbg-vattnedal', 'Göteborg', '{"name": "Vättnedalsskolans idrottshall", "place": "Tynnered", "kind": "indoor", "sizes": "Sporthall", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": "Skolhall"}'::jsonb),
+  ('gbg-hovas', 'Göteborg', '{"name": "Hovåsskolans idrottshall", "place": "Hovås", "kind": "indoor", "sizes": "Sporthall", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": "Skolhall"}'::jsonb),
+  ('gbg-pavelund', 'Göteborg', '{"name": "Påvelundsskolans idrottshall", "place": "Västra Frölunda", "kind": "indoor", "sizes": "Sporthall", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": "Skolhall"}'::jsonb),
+  ('gbg-fiskeback', 'Göteborg', '{"name": "Fiskebäcksskolans idrottshall", "place": "Fiskebäck", "kind": "indoor", "sizes": "Sporthall", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": "Skolhall"}'::jsonb),
+  ('gbg-nygard', 'Göteborg', '{"name": "Nygårdsskolans idrottshall", "place": "Västra Frölunda", "kind": "indoor", "sizes": "Sporthall", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": "Skolhall"}'::jsonb),
+  ('gbg-bjorlanda', 'Göteborg', '{"name": "Björlanda idrottshall", "place": "Björlanda", "kind": "indoor", "sizes": "Sporthall", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": ""}'::jsonb),
+  ('gbg-sandeklev', 'Göteborg', '{"name": "Sandeklevshallen", "place": "Hammarkullen", "kind": "indoor", "sizes": "Sporthall", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": ""}'::jsonb),
+  ('gbg-lindas', 'Göteborg', '{"name": "Lindåshallen", "place": "Västra Frölunda", "kind": "indoor", "sizes": "Sporthall", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": ""}'::jsonb),
+  ('gbg-rosendal', 'Göteborg', '{"name": "Rosendalshallarna", "place": "Gamlestaden", "kind": "indoor", "sizes": "Sporthall", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": ""}'::jsonb),
+  ('gbg-kvibergspark', 'Göteborg', '{"name": "Kvibergs Parks sporthall", "place": "Kviberg", "kind": "indoor", "sizes": "Sporthall", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": ""}'::jsonb)
+on conflict (id) do nothing;
 create or replace function public.lk_schema_version() returns int language sql immutable as $$ select 26 $$;
 grant execute on function public.lk_schema_version() to authenticated, anon;
 
