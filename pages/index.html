@@ -311,6 +311,7 @@ form.banf input{flex:1 1 180px}form.banf select{width:auto}
 .mrow{flex-wrap:nowrap;min-height:60px;align-items:center}.mrow .nm{flex:1;min-width:0}.mrow .mn{display:flex;align-items:center;gap:6px;min-width:0}.mrow .mn a{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mrow .mn .chip{flex:none;font-size:11px;padding:1px 7px}
 .mrow.open{flex-wrap:wrap}.mtools{display:flex;gap:6px;flex-basis:100%;justify-content:flex-end;align-items:center}
 .gleave{display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid var(--line);padding-top:12px}
+.g2>*{min-width:0;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -331,9 +332,10 @@ form.banf input{flex:1 1 180px}form.banf select{width:auto}
 {
 // Bump on every change, together with version.json, so the update check finds it.
 const PUSH_ON = false; // pushnotiser pausade tills vidare
-const APP_VERSION = "1.46.0";
+const APP_VERSION = "1.46.1";
 const APP_BUILT = "2026-12-22";
 const CHANGELOG = [
+  ["1.46.1", "Långa e-postadresser i adminkortet håller sig inom skärmen."],
   ["1.46.0", "Grupper har en förkortning på tre bokstäver (som IFK) som går att ändra."],
   ["1.45.8", "Gruppkorten visar antal medlemmar uppe till höger."],
   ["1.45.7", "Supporta-rutan har bara text och knapp."],
@@ -1945,7 +1947,7 @@ function adminCard(p) {
   const b = banOf(p.id), s = playerStats(p.id), debt = debtOf(p.id);
   return `<section class="card" style="border-color:var(--red)"><h2>Admin</h2>
     ${b ? `<div class="ad">Avstängd ${esc(banText(b))}${b.reason ? `: ${esc(b.reason)}` : ""}<br><span class="tiny">Av ${esc(player(b.by)?.name ?? "?")}, ${esc(ago(b.at))}</span></div>` : ""}
-    <div class="g2" style="margin:10px 0"><div><div class="tiny">Fullständigt namn</div>${esc(p.full || p.name)}</div><div><div class="tiny">E-post</div>${esc(p.email)}</div><div><div class="tiny">Swish</div>${p.swish ? esc(phoneFmt(p.swish)) : "–"}</div>
+    <div class="g2" style="margin:10px 0"><div style="grid-column:1/-1"><div class="tiny">Fullständigt namn</div>${esc(p.full || p.name)}</div><div style="grid-column:1/-1"><div class="tiny">E-post</div>${esc(p.email)}</div><div><div class="tiny">Swish</div>${p.swish ? esc(phoneFmt(p.swish)) : "–"}</div>
       <div><div class="tiny">Roll</div>${p.role === "admin" ? "Administratör" : "Spelare"}</div><div><div class="tiny">Skuld till arrangörer</div>${debt ? `<b class="wn">${debt} kr</b>` : "0 kr"}</div>
       <div><div class="tiny">Bokningar totalt</div>${S.bookings.filter((x) => x.user === p.id && !x.guest).length}</div><div><div class="tiny">Arrangerat</div>${S.games.filter((g) => g.organiser === p.id).length} matcher</div></div>
     ${ui.banFor === p.id ? banForm(p.id) : `<div class="inline">${banButtons(p)}<button class="btn sm" data-a="toggleAdmin" data-id="${p.id}">${p.role === "admin" ? "Ta bort som admin" : "Gör till admin"}</button>${delButton(p)}</div>`}${ui.delFor === p.id ? delBox(p) : ""}
