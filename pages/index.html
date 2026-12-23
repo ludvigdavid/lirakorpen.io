@@ -67,6 +67,7 @@ h3{font-size:15px;margin:14px 0 4px}
 .hero p{color:#cdeedb;max-width:30em;margin:8px 0 16px}
 .hero svg.pitch{position:absolute;right:-30px;bottom:-30px;width:260px;opacity:.16}
 .supp{border:2px solid var(--g);background:linear-gradient(135deg,light-dark(#eefaf2,#12261b),var(--card) 70%)}.supph{display:flex;gap:12px;align-items:flex-start}.suppi{flex:none;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:var(--g);color:var(--on-g);transform:rotate(-12deg)}
+.gc.hasc{position:relative}.gc.hasc h3{padding-right:46px}.gcount{position:absolute;top:11px;right:14px;display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:700;color:var(--sub)}.gcount.sh{right:30px}.gcount .ic{opacity:.75}
 .gfacts{display:inline-flex;flex-wrap:wrap;gap:2px 12px}.gfacts>span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}.gfacts .ic{opacity:.7;flex:none}.gdesc{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:14px}
 .mine>.card{border:1.5px solid light-dark(#48b77f,#3fa06c);box-shadow:inset 0 -4px 0 light-dark(#1b8452,#5fd08f),0 1px 2px var(--sh1),0 6px 18px -6px var(--sh2)}
 .hi-max{font-size:.55em;font-weight:700;opacity:.75}
@@ -330,9 +331,10 @@ form.banf input{flex:1 1 180px}form.banf select{width:auto}
 {
 // Bump on every change, together with version.json, so the update check finds it.
 const PUSH_ON = false; // pushnotiser pausade tills vidare
-const APP_VERSION = "1.45.7";
+const APP_VERSION = "1.45.8";
 const APP_BUILT = "2026-12-22";
 const CHANGELOG = [
+  ["1.45.8", "Gruppkorten visar antal medlemmar uppe till höger."],
   ["1.45.7", "Supporta-rutan har bara text och knapp."],
   ["1.45.6", "Kortare text under Supporta-knappen. Swish-testlänkarna är borttagna."],
   ["1.45.5", "Swish-länkarna följer Swish format (nummer med 46, belopp med decimal). Matchsidan har kopieringsknappar för nummer, belopp och meddelande."],
@@ -526,7 +528,9 @@ const LEVELS = { beginner: "Nybörjare", casual: "Motion", mixed: "Blandad", com
 // 1.37 (Ludvig): a group's expected level, from "Alla välkomna" upwards, and its area (Göteborg, or narrower such as Hisingen).
 const GROUP_LEVELS = { all: "Alla nivåer", casual: "Motion", mixed: "Blandad", competitive: "Seriös" };
 const AREAS = ["Göteborg", "Centrum", "Hisingen", "Majorna", "Örgryte", "Angered", "Västra Göteborg", "Mölndal", "Partille", "Kungsbacka", "Lerum", "Kungälv", "Härryda", "Ale"];
-const grpFacts = (g, sz = 13) => `<span class="gfacts"><span>${ic("users", sz)}${g.members.length} ${g.members.length === 1 ? "medlem" : "medlemmar"}</span><span>${ic("bars", sz)}${esc(GROUP_LEVELS[g.level] || GROUP_LEVELS.all)}</span><span>${ic(g.open ? "unlock" : "lock", sz)}${g.open ? "Öppen för alla" : "Via förfrågan"}</span>${g.area ? `<span>${ic("mappin", sz)}${esc(g.area)}</span>` : ""}</span>`;
+// 1.45.8 (Ludvig): on group cards the member count sits in the top right corner as icon + number.
+const grpCount = (g, shift) => `<span class="gcount ${shift ? "sh" : ""}" title="${g.members.length} ${g.members.length === 1 ? "medlem" : "medlemmar"}">${ic("users", 14)}${g.members.length}</span>`;
+const grpFacts = (g, sz = 13, noCount = false) => `<span class="gfacts">${noCount ? "" : `<span>${ic("users", sz)}${g.members.length} ${g.members.length === 1 ? "medlem" : "medlemmar"}</span>`}<span>${ic("bars", sz)}${esc(GROUP_LEVELS[g.level] || GROUP_LEVELS.all)}</span><span>${ic(g.open ? "unlock" : "lock", sz)}${g.open ? "Öppen för alla" : "Via förfrågan"}</span>${g.area ? `<span>${ic("mappin", sz)}${esc(g.area)}</span>` : ""}</span>`;
 const grpFields = (g) => `<div class="grid"><label class="f">Förväntad nivå<select id="gxLevel">${Object.entries(GROUP_LEVELS).map(([k, l]) => `<option value="${k}" ${(g?.level || "all") === k ? "selected" : ""}>${l}</option>`).join("")}</select></label><label class="f">Område<input id="gxArea" maxlength="40" list="gxAreas" value="${esc(g ? g.area || "" : "Göteborg")}" placeholder="Göteborg"><datalist id="gxAreas">${AREAS.map((a) => `<option value="${a}">`).join("")}</datalist></label></div>`;
 const grpFieldVals = () => ({ level: $("#gxLevel")?.value || "all", area: ($("#gxArea")?.value || "").trim().slice(0, 40) });
 // Shown next to names: "Position: mittfält", or "Alla positioner".
@@ -1715,7 +1719,7 @@ function groupsView() {
   <a class="btn p w" href="#login" data-a="toLogin">Logga in</a>
   ${S.teaser.groups.length + mockTeasers().groups.length ? `<div class="list">${[...S.teaser.groups, ...mockTeasers().groups].map(teaserGroup).join("")}</div>` : `<p class="card sub" style="margin:0">Inga grupper än.</p>`}`;
   const mineG = S.groups.filter((g) => isMember(g, S.me)), others = S.groups.filter((g) => !isMember(g, S.me));
-  const card = (g) => `<a class="card gc" href="#grp-${g.code}">${(({ n, req }) => cbadge(n, req ? "Någon vill gå med" : "Något nytt i gruppen"))(groupNeeds(g))}<div class="date" style="display:grid;place-items:center;font-weight:800;font-size:18px;${g.image ? `background:url('${esc(g.image)}') center/cover;color:transparent` : ""}">${esc(initials(g.name))}</div><div class="mid"><h3>${esc(g.name)}</h3>${tagRow(mockChip(g))}${g.desc ? `<div class="sub gdesc">${esc(g.desc)}</div>` : ""}<div class="tiny">${grpFacts(g)}</div></div>${isAdmin(g, S.me) ? `<span class="chip ${(g.pending || []).length ? "wn" : ""}">${(g.pending || []).length ? `${g.pending.length} vill gå med` : "Admin"}</span>` : (g.pending || []).includes(S.me) ? `<span class="chip wn">Förfrågan skickad</span>` : ""}</a>`;
+  const card = (g) => { const nd = groupNeeds(g); return `<a class="card gc hasc" href="#grp-${g.code}">${cbadge(nd.n, nd.req ? "Någon vill gå med" : "Något nytt i gruppen")}${grpCount(g, nd.n)}<div class="date" style="display:grid;place-items:center;font-weight:800;font-size:18px;${g.image ? `background:url('${esc(g.image)}') center/cover;color:transparent` : ""}">${esc(initials(g.name))}</div><div class="mid"><h3>${esc(g.name)}</h3>${tagRow(mockChip(g))}${g.desc ? `<div class="sub gdesc">${esc(g.desc)}</div>` : ""}<div class="tiny">${grpFacts(g, 13, true)}</div></div>${isAdmin(g, S.me) ? `<span class="chip ${(g.pending || []).length ? "wn" : ""}">${(g.pending || []).length ? `${g.pending.length} vill gå med` : "Admin"}</span>` : (g.pending || []).includes(S.me) ? `<span class="chip wn">Förfrågan skickad</span>` : ""}</a>` };
   return `<h1>Grupper</h1><p class="sub" style="margin:-6px 0 0">Gänget du spelar med, med egen chatt och egna matcher.</p>
   ${!DEMO && isGuest() ? "" : ui.groupForm ? `<section class="card"><h2>Skapa en grupp</h2><form data-f="newGroup" class="stack"><input id="ngName" required maxlength="60" placeholder="Gruppens namn, t.ex. Onsdagsgänget"><input id="ngDesc" maxlength="200" placeholder="Kort beskrivning"><label class="f">Vem får gå med?<select id="ngOpen"><option value="0"${false ? "" : " selected"}>Via förfrågan, admins släpper in</option><option value="1"${false ? " selected" : ""}>Öppen för alla</option></select></label>${grpFields(null)}<div class="inline"><button class="btn p">Skapa grupp</button><button type="button" class="btn" data-a="groupFormClose">Avbryt</button></div></form></section>`
     : `<button class="btn p w" data-a="groupFormOpen">${ic("plus", 18)} Skapa grupp</button>`}
@@ -1892,7 +1896,7 @@ function newView(g = null) {
 }
 
 // 1.45.2 (Ludvig): the profile lists groups as cards, with the player's role.
-const profileGroupCard = (g, pid) => `<a class="card gc" href="#grp-${g.code}"><div class="date" style="display:grid;place-items:center;font-weight:800;font-size:18px;${g.image ? `background:url('${esc(g.image)}') center/cover;color:transparent` : ""}">${esc(initials(g.name))}</div><div class="mid"><h3>${esc(g.name)}</h3>${tagRow(mockChip(g))}<div class="tiny">${grpFacts(g)}</div></div>${g.createdBy === pid ? `<span class="chip">Ägare</span>` : isAdmin(g, pid) ? `<span class="chip">Admin</span>` : ""}</a>`;
+const profileGroupCard = (g, pid) => `<a class="card gc hasc" href="#grp-${g.code}">${grpCount(g)}<div class="date" style="display:grid;place-items:center;font-weight:800;font-size:18px;${g.image ? `background:url('${esc(g.image)}') center/cover;color:transparent` : ""}">${esc(initials(g.name))}</div><div class="mid"><h3>${esc(g.name)}</h3>${tagRow(mockChip(g))}<div class="tiny">${grpFacts(g, 13, true)}</div></div>${g.createdBy === pid ? `<span class="chip">Ägare</span>` : isAdmin(g, pid) ? `<span class="chip">Admin</span>` : ""}</a>`;
 function profileView(pid) {
   const p = player(pid); if (!p) return `<p class="card">Spelaren finns inte.</p>`;
   const own = pid === S.me, s = playerStats(pid), pl = peerLevel(p);
