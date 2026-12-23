@@ -325,9 +325,10 @@ form.banf input{flex:1 1 180px}form.banf select{width:auto}
 {
 // Bump on every change, together with version.json, so the update check finds it.
 const PUSH_ON = false; // pushnotiser pausade tills vidare
-const APP_VERSION = "1.37.6";
+const APP_VERSION = "1.37.7";
 const APP_BUILT = "2026-12-22";
 const CHANGELOG = [
+  ["1.37.7", "Priset visas utan \"högst\": det är vad det kostar med minsta antalet, och blir det fler blir det billigare."],
   ["1.37.6", "Delat pris visas som \"högst X kr\" tills matchen är full eller priset låst, eftersom det bara kan bli billigare."],
   ["1.37.5", "Mina grupper visas inte längre på Matcher."],
   ["1.37.4", "Mina matcher och Mina grupper har grön kant. Ny planikon: stående plan med straffområden. Matcher som skapas mindre än 24 timmar före avspark: ställs inte in automatiskt, priset sjunker fram till avspark och avbokning är gratis tills planen är bokad."],
@@ -879,7 +880,7 @@ function priceInfo(cost, min, max) {
 // the split price keeps dropping until kick-off, and leaving is free until the pitch is booked (proof uploaded).
 // 1.37.6 (Ludvig): a split price is the most anyone pays, so it reads "högst X kr" until the game is full or the price is locked.
 const priceDrops = (g) => !!(g.split && g.pitchCost && Date.now() < lockAt(g) && (g.noMax || confirmedOf(g.id).length < g.capacity));
-const priceLabel = (g) => (!priceOf(g) ? "Gratis" : `${priceDrops(g) ? "högst " : ""}${priceOf(g)} kr`);
+const priceLabel = (g) => (!priceOf(g) ? "Gratis" : `${priceOf(g)} kr`); // 1.37.7: no "högst" (Ludvig): the price shown is what it costs at the minimum
 const lateGame = (g) => g.freeCancel === 0;
 const lateFor = (starts) => (new Date(starts).getTime() - Date.now() < 24 * H ? 0 : 24);
 const priceNote = (g) => (!g.split || !g.pitchCost ? "per spelare" : Date.now() < lockAt(g) ? "per spelare just nu, blir billigare ju fler som kommer" : "per spelare, låst");
@@ -1554,7 +1555,7 @@ function gameView(g) {
     ${plan ? `<p class="hi">${ic("clock", 16)}<span>${g.dateTbd ? "Dag ej bestämd" : "Förslag: " + esc(kickoff(g.starts))}</span></p><p class="hi">${ic("mappin", 16)}<span>${g.venue ? esc(g.venue) : "Plan ej bestämd"}</span></p></div>
     <div class="stats s2"><div><b>${conf.length}</b><span class="tiny si">${ic("users", 13)}${conf.length === 1 ? "intresserad" : "intresserade"}</span></div><div><b>?</b><span class="tiny si">${ic("coin", 13)}pris bestäms senare</span></div></div>` : `<p class="hi">${ic("clock", 16)}<span>${esc(kickoff(g.starts))}–${esc(time(end))}</span></p>
     <p class="hi">${ic("mappin", 16)}<span>${esc(g.venue)}${g.address ? ", " + esc(g.address) : ""} · <a href="${maps}" target="_blank" rel="noreferrer">Karta</a></span></p></div>
-    <div class="stats"><div><b>${priceDrops(g) ? `<span class="hi-max">högst</span> ` : ""}${priceOf(g) ? `${priceOf(g)} kr` : "Gratis"}</b><span class="tiny si">${ic("coin", 13)}${!priceOf(g) ? "pris" : g.split && g.pitchCost ? `${g.pitchCost} kr / ${splitDivisor(g)}` : "per spelare"}</span></div>
+    <div class="stats"><div><b>${priceOf(g) ? `${priceOf(g)} kr` : "Gratis"}</b><span class="tiny si">${ic("coin", 13)}${!priceOf(g) ? "pris" : g.split && g.pitchCost ? `${g.pitchCost} kr / ${splitDivisor(g)}` : "per spelare"}</span></div>
       <div><b class="${conf.length >= Math.max(g.minPlayers || 0, 2) ? "ok" : "wn"}">${conf.length}${g.noMax ? "" : "/" + g.capacity}</b><span class="tiny si">${ic("users", 13)}${past ? "spelade" : g.noMax ? "anmälda" : left ? spotsText(left) : wait.length ? `Fullt · ${wait.length} väntar` : "Fullt"}</span></div>
       <div><b>${Math.max(g.minPlayers || 0, 2)}</b><span class="tiny si">${ic("user", 13)}minst</span></div></div>
     <div class="fill"><i style="width:${Math.min(100, (conf.length / (g.noMax ? Math.max(g.minPlayers || 2, conf.length) : g.capacity)) * 100)}%"></i></div>`}
