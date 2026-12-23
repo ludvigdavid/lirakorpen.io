@@ -9,7 +9,6 @@
 <meta property="og:description" content="Boka och anmäl dig till amatörfotboll: matcher, väntelista, Swish, chatt och planer i Göteborg.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="favicon.svg" id="favicon">
-<script>try { if (document.documentElement.dataset.mode === "live" && JSON.parse(localStorage.getItem("lk.settings") || "{}").lime) { document.documentElement.dataset.accent = "lime"; document.getElementById("favicon").href = "favicon-lime.svg"; } } catch (e) {}</script>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="theme-color" content="#0f3d29">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -23,8 +22,6 @@
 --warn:light-dark(#9a4a06,#f3b071);--warnbg:light-dark(#fff4e5,#3a2a14);--red:light-dark(#b42318,#ff9a90);--redbg:light-dark(#fdecea,#3a1916);
 --blue:light-dark(#1e4fae,#9cc0ff);--bluebg:light-dark(#e8f0ff,#172540);
 --sh1:light-dark(#0f2a1a14,#0000);--sh2:light-dark(#0f2a1a12,#0000);--field:light-dark(#c9d3cb,#33473b);--doodle:light-dark(#1b84521c,#8fe0b414)}
-[data-accent=lime] .p{background:#B8F05A;border-color:#B8F05A;color:#0F3D29}[data-accent=lime] .fill i{background:#B8F05A}[data-accent=lime] .tabs a.on span{background:#B8F05A;color:#0F3D29;border-radius:99px;padding:3px 16px;width:fit-content;margin:0 auto 3px}
-[data-accent=lime] .lkic rect{fill:#0F3D29;stroke:#B8F05A;stroke-width:44}[data-accent=lime] .lkic [fill="#FFFFFF"]{stroke:#0F3D29}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
@@ -326,9 +323,10 @@ form.banf input{flex:1 1 180px}form.banf select{width:auto}
 {
 // Bump on every change, together with version.json, so the update check finds it.
 const PUSH_ON = false; // pushnotiser pausade tills vidare
-const APP_VERSION = "1.37.0";
+const APP_VERSION = "1.37.1";
 const APP_BUILT = "2026-12-22";
 const CHANGELOG = [
+  ["1.37.1", "Limetemat är borttaget. Alla har den vanliga gröna looken."],
   ["1.37.0", "Grupper har förväntad nivå (Alla välkomna, Motion, Blandad, Seriös) och område, till exempel Göteborg eller Hisingen. Mockmatcherna skapas om när de tagit slut."],
   ["1.36.2", "Redigera match: välj vilken grupp matchen hör till, eller ingen grupp. En förfrågan kan sparas med ändringar utan att bestämmas."],
   ["1.36.1", "Appen öppnar alltid på Matcher när den startas, även om den senast stod på Inställningar."],
@@ -817,8 +815,8 @@ async function startSession(session) {
   if (fresh) toast(isSiteAdmin() ? `Välkommen ${me().name.split(" ")[0]}! Du var först och är admin.` : `Välkommen ${me().name.split(" ")[0]}!`);
 }
 const applyTheme = () => { const t = S.settings.theme; if (t === "system") delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t;
-  const lime = !DEMO && !!S.settings.lime; if (lime) document.documentElement.dataset.accent = "lime"; else delete document.documentElement.dataset.accent;
-  const fi = document.getElementById("favicon"); if (fi) fi.href = lime ? "favicon-lime.svg" : "favicon.svg"; };
+  // 1.37.1 (Ludvig): the lime trial theme is gone; clear it for anyone who had it on.
+  delete document.documentElement.dataset.accent; if (S.settings.lime) delete S.settings.lime; };
 
 // ---------- lookups ----------
 const player = (id) => S.players.find((p) => p.id === id);
@@ -1824,13 +1822,12 @@ function adminView() {
     stripMock(); try { return adminViewReal(); } finally { Object.assign(S, keep); } }
   return adminViewReal();
 }
-// 1.34.4: admin-only switches (lime, mock, beta) live on the Admin page, in their own fold.
+// 1.34.4: admin-only switches (mock, beta) live on the Admin page, in their own fold.
 function adminTools() {
   if (DEMO || !isSiteAdmin()) return "";
   const s = S.settings;
   const sw = (key, label, hint) => `<div class="set"><label for="s-${key}" style="flex:1"><b style="font-weight:600">${label}</b>${hint ? `<span class="tiny">${hint}</span>` : ""}</label><input type="checkbox" class="switch" id="s-${key}" data-s="${key}" ${s[key] ? "checked" : ""}></div>`;
   return `<details class="card sx" data-sx="Adminverktyg"${sxOpen("Adminverktyg")}><summary><h2>Inställningar för admin</h2>${ic("down", 18)}</summary>
-    ${sw("lime", "Limetema (test)", "Limegrön accentfärg och ikon i appen. Bara på den här enheten.")}
     ${schemaVer >= 21 ? `<div class="set"><label for="s-mockAll" style="flex:1"><b style="font-weight:600">Mockdata för alla</b><span class="tiny">Alla ser påhittade matcher och grupper märkta Exempel. Trycker någon på en får de veta att den inte är riktig, och de kan inte anmäla sig. Stäng av här för att dölja dem för alla.</span></label><input type="checkbox" class="switch" id="s-mockAll" ${S.mockAll ? "checked" : ""}></div>` : ""}
     ${S.mockAll ? "" : sw("mock", "Visa mockdata för mig", "Bara du ser dem, med Mock-märkning. Allt du gör med dem sparas bara på den här enheten.")}
     <div class="set"><span style="flex:1"><b style="font-weight:600">Betaläge</b><span class="tiny">Använd appen som en vanlig spelare, Bosse Bollström, utan adminrättigheter. Inget riktigt ändras.</span></span><button class="btn sm p" data-a="startBeta">Starta</button></div>
@@ -2551,7 +2548,7 @@ document.body.addEventListener("change", async (e) => {
   if (e.target.id === "vKindSel") { ui.venueKind = e.target.value; return render(); }
   const map = { fInout: "inout", fLevel: "level", fWhen: "when" };
   if (map[e.target.id]) { ui.filter[map[e.target.id]] = e.target.value; render(); }
-  if (e.target.dataset.s) { S.settings[e.target.dataset.s] = e.target.checked; if (e.target.dataset.s === "mock") { addMock(); render(); } if (e.target.dataset.s === "lime") applyTheme(); save(); toast(e.target.dataset.s === "mock" ? (e.target.checked ? "Mockdata visas" : "Mockdata dold") : "Sparat"); }
+  if (e.target.dataset.s) { S.settings[e.target.dataset.s] = e.target.checked; if (e.target.dataset.s === "mock") { addMock(); render(); } save(); toast(e.target.dataset.s === "mock" ? (e.target.checked ? "Mockdata visas" : "Mockdata dold") : "Sparat"); }
 });
 $("#app").addEventListener("input", (e) => {
   if (e.target.id === "vSearch") { const q = e.target.value.trim().toLowerCase(); for (const r of document.querySelectorAll(".vrow")) r.style.display = !q || r.dataset.q.includes(q) ? "" : "none"; return; }
