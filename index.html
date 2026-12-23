@@ -328,9 +328,10 @@ form.banf input{flex:1 1 180px}form.banf select{width:auto}
 {
 // Bump on every change, together with version.json, so the update check finds it.
 const PUSH_ON = false; // pushnotiser pausade tills vidare
-const APP_VERSION = "1.39.0";
+const APP_VERSION = "1.39.1";
 const APP_BUILT = "2026-12-22";
 const CHANGELOG = [
+  ["1.39.1", "Hitta positioner sparar nu alla planer den hittar, inte bara den första."],
   ["1.39.0", "Bara matchens spelare, gruppens medlemmar och arrangören ser vilka som är anmälda, andra ser antalet. Arrangörens mejladress visas inte längre. Ikoner för tid, plats och pris på fler ställen. Knappen heter Intresserad eller Anmäl mig. Grupper visar Alla nivåer och om de är öppna eller via förfrågan."],
   ["1.38.1", "Planernas positioner hämtas automatiskt. Knappen Hitta positioner säger till om sökningen inte fungerar."],
   ["1.38.0", "Karta under Planer: alla planer och hallar som nålar, med Boka-länk. Admin kan hitta positioner automatiskt eller sätta nålen själv."],
@@ -2323,7 +2324,8 @@ function pickVenuePos(ll) {
 const geoName = (n) => n.replace(/,.*$/, "").replace(/\s+(A och B|hall A och B)$/i, "").replace(/s?\s+(idrottshall(ar)?|sporthall(ar)?|fotbollshall)$/i, "").trim();
 async function geocodeVenues() {
   if (!isSiteAdmin() || ui.geoBusy || DEMO) return;
-  const todo = S.venues.filter((v) => !hasPos(v));
+  // Keep ids, not objects: every save pulls fresh venue objects from the database.
+  const todo = S.venues.filter((v) => !hasPos(v)).map((v) => ({ id: v.id, name: v.name, place: v.place, area: v.area }));
   ui.geoBusy = true; render();
   let found = 0, miss = 0, fails = 0;
   for (const v of todo) {
@@ -2336,9 +2338,12 @@ async function geocodeVenues() {
         if (!r.ok) { fails++; continue; } const j = await r.json(); if (j[0]) { hit = j[0]; break; }
       } catch { fails++; }
     }
-    if (hit) { Object.assign(v, { lat: +(+hit.lat).toFixed(6), lng: +(+hit.lon).toFixed(6), geo: "auto" }); found++; } else miss++;
-    save(); if (location.hash === "#venues") render();
+    const cur = S.venues.find((x) => x.id === v.id);
+    if (hit && cur && !hasPos(cur)) { Object.assign(cur, { lat: +(+hit.lat).toFixed(6), lng: +(+hit.lon).toFixed(6), geo: "auto" }); save(); if (location.hash === "#venues") render(); } else if (!hit) miss++;
   }
+  // Wait until every position is written, then count what the database really holds.
+  await queue.catch(() => {});
+  found = todo.filter((t) => hasPos(S.venues.find((x) => x.id === t.id) || {})).length; miss = todo.length - found;
   ui.geoBusy = false; vfitKey = ""; logAdmin(`Hittade positioner för ${found} planer`); save(); render();
   toast(fails && !found ? "Sökningen fungerade inte just nu. Försök igen senare." : `${found} planer hittades på kartan${miss ? `, ${miss} saknas fortfarande` : ""}`);
 }
