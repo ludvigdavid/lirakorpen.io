@@ -70,6 +70,8 @@ h3{font-size:15px;margin:14px 0 4px}
 .mine>.card{border:1.5px solid light-dark(#48b77f,#3fa06c);box-shadow:inset 0 -4px 0 light-dark(#1b8452,#5fd08f),0 1px 2px var(--sh1),0 6px 18px -6px var(--sh2)}
 .hi-max{font-size:.55em;font-weight:700;opacity:.75}
 .stageback{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px}.stageback .tiny{flex:1}
+.vmap{height:280px;margin-top:12px;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:var(--soft);position:relative;z-index:0}.vmap .leaflet-popup-content{font:14px/1.4 Figtree,system-ui,sans-serif;color:#16211b}.vmap .leaflet-popup-content a{color:#1b8452;font-weight:700}
+.linkbtn{background:none;border:0;padding:0;color:var(--g2);font:inherit;font-weight:700;text-decoration:underline;cursor:pointer}
 .homehd{display:flex;align-items:center;gap:10px;margin:2px 0 -2px}.homehd h1{margin:0;flex:1;font-size:26px}
 .list{display:flex;flex-direction:column;gap:10px}
 .gc{display:flex;gap:14px;align-items:center;text-decoration:none}@media(hover:hover){.gc:hover{border-color:#48b77f}}
@@ -326,9 +328,10 @@ form.banf input{flex:1 1 180px}form.banf select{width:auto}
 {
 // Bump on every change, together with version.json, so the update check finds it.
 const PUSH_ON = false; // pushnotiser pausade tills vidare
-const APP_VERSION = "1.37.8";
+const APP_VERSION = "1.38.0";
 const APP_BUILT = "2026-12-22";
 const CHANGELOG = [
+  ["1.38.0", "Karta under Planer: alla planer och hallar som nålar, med Boka-länk. Admin kan hitta positioner automatiskt eller sätta nålen själv."],
   ["1.37.8", "Arrangören kan backa ett steg under Redigera match: Bokad till Planerad, eller Planerad till Planeras. Den gröna kanten på Mina matcher och Mina grupper är tjockare i underkant."],
   ["1.37.7", "Priset visas utan \"högst\": det är vad det kostar med minsta antalet, och blir det fler blir det billigare."],
   ["1.37.6", "Delat pris visas som \"högst X kr\" tills matchen är full eller priset låst, eftersom det bara kan bli billigare."],
@@ -2072,6 +2075,7 @@ function render() {
   document.documentElement.lang = isEn() ? "en" : "sv";
   if (isEn()) { translateDom($("#app")); translateDom($("#headNav")); translateDom($("#tabs")); }
   const m = $("#msgs"); if (m) m.scrollTop = m.scrollHeight;
+  mountMap();
   if (!$("#chatcard") && ui.chatFull) { ui.chatFull = null; document.body.classList.remove("noscroll"); }
   document.body.classList.toggle("noscroll", !!$(".chatfull"));
   // Give focus back to a text field after a re-render, but never to a select or date picker: on iPhone that opens the list again.
@@ -2259,6 +2263,70 @@ const pushRow = () => {
 let prefillVenue = null;
 const KINDS = { turf: "Konstgräs", grass: "Gräs", indoor: "Inomhus" };
 const safeUrl = (u) => (/^(https?:|mailto:|tel:)/i.test(u || "") ? u : "");
+// 1.38.0 (Ludvig): a map of the pitches in Planer. Leaflet is served from this site (leaflet.js, leaflet.css); the map tiles come from
+// OpenStreetMap. Positions live in the venue's data (lat, lng). A site admin can look them up with OpenStreetMap's search (Nominatim,
+// one request a second, from the admin's own browser) or place a pin by hand.
+let LEAF = null, vmapEl = null, vmap = null, vlayer = null, vfitKey = "";
+const hasPos = (v) => Number.isFinite(v?.lat) && Number.isFinite(v?.lng);
+function loadLeaflet() {
+  if (!LEAF) LEAF = new Promise((ok, no) => {
+    const c = document.createElement("link"); c.rel = "stylesheet"; c.href = "leaflet.css"; document.head.append(c);
+    const sc = document.createElement("script"); sc.src = "leaflet.js"; sc.onload = () => ok(window.L); sc.onerror = () => { LEAF = null; no(new Error("leaflet")); }; document.head.append(sc);
+  });
+  return LEAF;
+}
+async function mountMap() {
+  const slot = $("#vmapSlot"); if (!slot) return;
+  if (!vmapEl) { vmapEl = document.createElement("div"); vmapEl.className = "vmap"; }
+  slot.replaceWith(vmapEl);
+  let L; try { L = await loadLeaflet(); } catch { vmapEl.innerHTML = `<p class="sub" style="padding:16px">Kartan kunde inte laddas.</p>`; return; }
+  if (!document.body.contains(vmapEl)) return;
+  if (!vmap) {
+    vmap = L.map(vmapEl, { scrollWheelZoom: false }).setView([57.7, 11.97], 10);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>' }).addTo(vmap);
+    vlayer = L.layerGroup().addTo(vmap);
+    vmap.on("click", (e) => pickVenuePos(e.latlng));
+  }
+  vmap.invalidateSize();
+  vlayer.clearLayers();
+  const list = ui.vlist || [], pts = list.filter(hasPos);
+  for (const v of pts) {
+    const book = safeUrl(v.book);
+    L.circleMarker([v.lat, v.lng], { radius: 8, weight: 2, color: "#fff", fillColor: v.kind === "indoor" ? "#2563eb" : "#1b8452", fillOpacity: 1 })
+      .bindPopup(`<b>${esc(v.name)}</b><br><span>${esc([v.place, KINDS[v.kind]].filter(Boolean).join(" · "))}</span>${book ? `<br><a href="${esc(book)}" target="_blank" rel="noreferrer">${isEn() ? "Book" : "Boka"}</a>` : ""}`)
+      .addTo(vlayer);
+  }
+  const key = list.map((v) => v.id + (hasPos(v) ? "+" : "")).join();
+  if (key !== vfitKey && pts.length) { vfitKey = key; vmap.fitBounds(L.latLngBounds(pts.map((v) => [v.lat, v.lng])), { padding: [24, 24], maxZoom: 15 }); }
+}
+function pickVenuePos(ll) {
+  const v = ui.venuePick && S.venues.find((x) => x.id === ui.venuePick); if (!v || !isSiteAdmin()) return;
+  Object.assign(v, { lat: +ll.lat.toFixed(6), lng: +ll.lng.toFixed(6), geo: "manual" }); delete v.geoMiss;
+  ui.venuePick = null; vfitKey = ""; save(); render(); toast(`${v.name} har fått en position`);
+}
+// The search name without "s idrottshall", "A och B" and the like: "Frölundaskolans idrottshall" -> "Frölundaskolan".
+const geoName = (n) => n.replace(/,.*$/, "").replace(/\s+(A och B|hall A och B)$/i, "").replace(/s?\s+(idrottshall(ar)?|sporthall(ar)?|fotbollshall)$/i, "").trim();
+async function geocodeVenues() {
+  if (!isSiteAdmin() || ui.geoBusy || DEMO) return;
+  const todo = S.venues.filter((v) => !hasPos(v));
+  ui.geoBusy = true; render();
+  let found = 0, miss = 0;
+  for (const v of todo) {
+    const qs = [...new Set([[v.name, v.place, v.area], [v.name, v.area], [geoName(v.name), v.place, v.area]].map((a) => a.filter(Boolean).join(", ")))];
+    let hit = null;
+    for (const q of qs) {
+      await new Promise((r) => setTimeout(r, 1100));
+      try {
+        const r = await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=se&bounded=1&viewbox=11.4,58.15,12.9,57.15&q=" + encodeURIComponent(q), { headers: { "Accept-Language": "sv" } });
+        const j = r.ok ? await r.json() : []; if (j[0]) { hit = j[0]; break; }
+      } catch {}
+    }
+    if (hit) { Object.assign(v, { lat: +(+hit.lat).toFixed(6), lng: +(+hit.lon).toFixed(6), geo: "auto" }); found++; } else miss++;
+    save(); if (location.hash === "#venues") render();
+  }
+  ui.geoBusy = false; vfitKey = ""; logAdmin(`Hittade positioner för ${found} planer`); save(); render();
+  toast(`${found} planer hittades på kartan${miss ? `, ${miss} saknas fortfarande` : ""}`);
+}
 function venueForm(x) {
   const k = x || { name: "", place: "", kind: "turf", sizes: "", book: "", info: "", note: "", area: ui.venueArea || "Göteborg" };
   return `<form class="stack card" data-f="venue" data-id="${x ? x.id : ""}" style="margin:10px 0"><h3 style="margin:0">${x ? "Ändra plan" : "Lägg till plan eller hall"}</h3>
@@ -2273,14 +2341,17 @@ function venuesView() {
   const area = areas.includes(ui.venueArea) ? ui.venueArea : areas.includes("Göteborg") ? "Göteborg" : areas[0];
   const kind = ui.venueKind || "";
   const list = S.venues.filter((x) => x.area === area && (!kind || x.kind === kind)).sort((a, b) => a.name.localeCompare(b.name, "sv"));
-  const admin = isSiteAdmin();
+  const admin = isSiteAdmin(); ui.vlist = list;
+  const missing = list.filter((x) => !hasPos(x)), allMissing = S.venues.filter((x) => !hasPos(x));
   const maps = (x) => "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(`${x.name}, ${x.place ? x.place + ", " : ""}${x.area}`);
   const row = (x) => ui.venueEdit === x.id ? venueForm(x) : `<div class="row vrow" data-q="${esc((x.name + " " + x.place + " " + x.sizes).toLowerCase())}"><div class="nm"><b style="font-weight:600">${esc(x.name)}</b>
       <div class="tiny">${[x.place, KINDS[x.kind], x.sizes].filter(Boolean).map(esc).join(" · ")}</div>${x.note ? `<div class="tiny">${esc(x.note)}</div>` : ""}
-      <div class="inline" style="margin-top:6px;gap:6px">${safeUrl(x.book) ? `<a class="btn sm p" href="${esc(safeUrl(x.book))}" target="_blank" rel="noreferrer">Boka ${ic("ext", 14)}</a>` : ""}<a class="btn sm" href="${esc(maps(x))}" target="_blank" rel="noreferrer">${ic("pin", 14)} Karta</a>${safeUrl(x.info) ? `<a class="btn sm" href="${esc(safeUrl(x.info))}" target="_blank" rel="noreferrer">Mer info</a>` : ""}<button class="btn sm" data-a="venueMatch" data-id="${x.id}">Skapa match</button>${admin ? `<button class="btn sm" data-a="venueEdit" data-id="${x.id}" aria-label="Ändra">${ic("pencil", 14)}</button>` : ""}</div></div></div>`;
+      <div class="inline" style="margin-top:6px;gap:6px">${safeUrl(x.book) ? `<a class="btn sm p" href="${esc(safeUrl(x.book))}" target="_blank" rel="noreferrer">Boka ${ic("ext", 14)}</a>` : ""}<a class="btn sm" href="${esc(maps(x))}" target="_blank" rel="noreferrer">${ic("pin", 14)} Karta</a>${safeUrl(x.info) ? `<a class="btn sm" href="${esc(safeUrl(x.info))}" target="_blank" rel="noreferrer">Mer info</a>` : ""}<button class="btn sm" data-a="venueMatch" data-id="${x.id}">Skapa match</button>${admin ? `<button class="btn sm" data-a="venueEdit" data-id="${x.id}" aria-label="Ändra">${ic("pencil", 14)}</button><button class="btn sm ${ui.venuePick === x.id ? "p" : ""}" data-a="venuePick" data-id="${x.id}">${ic("mappin", 14)} ${ui.venuePick === x.id ? "Tryck på kartan" : hasPos(x) ? "Flytta nål" : "Sätt på kartan"}</button>` : ""}</div></div></div>`;
   return `<section class="card"><h2>Planer och hallar</h2><p class="sub">Planer och hallar som går att boka. Boka planen där, och skapa sedan en match här så att andra kan anmäla sig.</p>
     <div class="grid"><label class="f">Område<select id="vAreaSel">${areas.map((a) => `<option ${a === area ? "selected" : ""}>${esc(a)}</option>`).join("")}</select></label>
     <label class="f">Typ<select id="vKindSel"><option value="">Alla</option>${Object.entries(KINDS).map(([a, l]) => `<option value="${a}" ${a === kind ? "selected" : ""}>${l}</option>`).join("")}</select></label></div>
+    <div id="vmapSlot" class="vmap"></div>
+    <p class="tiny" style="margin:6px 0 0">${list.length - missing.length} av ${list.length} på kartan.${missing.length && missing.length <= 12 ? ` Saknar position: ${missing.map((x) => esc(x.name)).join(", ")}.` : ""}${admin && allMissing.length ? ` <button class="linkbtn" data-a="geoVenues" ${ui.geoBusy ? "disabled" : ""}>${ui.geoBusy ? "Letar positioner…" : `Hitta positioner för ${allMissing.length} planer`}</button>` : ""}</p>
     <label class="f" style="margin-top:10px">Sök<input id="vSearch" type="search" placeholder="Namn eller stadsdel" autocomplete="off"></label>
     ${admin ? (ui.venueEdit === "new" ? venueForm(null) : `<button class="btn sm" data-a="venueNew" style="margin-top:10px">${ic("plus", 14)} Lägg till plan</button>`) : ""}
     <div style="margin-top:10px">${list.map(row).join("") || `<p class="sub">Inga planer här än.</p>`}</div>
@@ -2448,6 +2519,8 @@ document.body.addEventListener("click", async (e) => {
       go("#g-" + eg.code);
     }, id === "set" ? "Matchen är Planerad igen" : "Matchen planeras igen");
   }
+  if (a === "geoVenues") return geocodeVenues();
+  if (a === "venuePick") { ui.venuePick = ui.venuePick === id ? null : id; render(); if (ui.venuePick) { vmapEl?.scrollIntoView({ behavior: "smooth", block: "center" }); toast("Tryck på kartan där planen ligger"); } return; }
   if (a === "memMenu") { ui.memMenu = id || null; ui.grpKick = null; return render(); }
   if (a === "invite") { el.blur(); return copy(location.href.split("#")[0] + "#grp-" + currentGroup().code, "Inbjudningslänk kopierad"); }
   // 1.15: joining is a request; a group admin lets you in or says no.
@@ -2664,7 +2737,7 @@ $("#app").addEventListener("submit", async (e) => {
     const x = { id: id || uid(), area: val("vArea") || "Göteborg", name: val("vName"), place: val("vPlace"), kind: val("vKind"), sizes: val("vSizes"), book: val("vBook"), info: val("vInfo"), note: val("vNote") };
     if (!x.name) return;
     for (const k of ["book", "info"]) if (x[k] && !safeUrl(x[k])) x[k] = "https://" + x[k];
-    return act(() => { const i = S.venues.findIndex((v) => v.id === x.id); if (i >= 0) S.venues[i] = x; else S.venues.push(x); ui.venueEdit = null; ui.venueArea = x.area; ui.venueKind = ""; logAdmin(`${i >= 0 ? "Ändrade" : "Lade till"} planen ${x.name}`); }, "Sparat");
+    return act(() => { const i = S.venues.findIndex((v) => v.id === x.id); if (i >= 0) { const old = S.venues[i]; if (hasPos(old) && old.place === x.place && old.name === x.name) Object.assign(x, { lat: old.lat, lng: old.lng, geo: old.geo }); S.venues[i] = x; } else S.venues.push(x); ui.venueEdit = null; ui.venueArea = x.area; ui.venueKind = ""; logAdmin(`${i >= 0 ? "Ändrade" : "Lade till"} planen ${x.name}`); }, "Sparat");
   }
   if (f === "profile") {
     const p = me(), sw = $("#pSwish").value.replace(/\D/g, "");
