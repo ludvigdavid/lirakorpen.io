@@ -413,13 +413,21 @@ create policy lk_games_insert on public.lk_games for insert to authenticated wit
 create policy lk_games_update on public.lk_games for update to authenticated using (organiser = auth.uid() or public.lk_is_admin());
 create policy lk_games_delete on public.lk_games for delete to authenticated using (public.lk_is_admin());
 
-create policy lk_bookings_read on public.lk_bookings for select to authenticated using (true);
+-- 1.39: who is playing is visible only to the game's players, its organiser, the group's members and admins.
+-- Everyone else gets the numbers only, through lk_booking_counts().
+create or replace function public.lk_sees_players(p_game text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select lk_is_admin() or exists (select 1 from lk_games g where g.id = p_game and (g.organiser = auth.uid()
+      or (g.group_id is not null and exists (select 1 from lk_group_members m where m.group_id = g.group_id and m.user_id = auth.uid() and m.role <> 'pending'))))
+    or exists (select 1 from lk_bookings b where b.game_id = p_game and b.user_id = auth.uid() and b.status in ('confirmed', 'waitlisted'))
+$$;
+create policy lk_bookings_read on public.lk_bookings for select to authenticated using (user_id = auth.uid() or public.lk_sees_players(game_id));
 -- Only the organiser adding themself to a brand new game; everyone else joins through lk_join().
 create policy lk_bookings_insert on public.lk_bookings for insert to authenticated with check (
   user_id = auth.uid() and guest is null and status = 'confirmed' and public.lk_organises(game_id));
 create policy lk_bookings_update on public.lk_bookings for update to authenticated using (public.lk_organises(game_id) or public.lk_is_admin());
 
-create policy lk_messages_read on public.lk_messages for select to authenticated using (true);
+create policy lk_messages_read on public.lk_messages for select to authenticated using (game_id is null or public.lk_sees_players(game_id));
 create policy lk_messages_insert on public.lk_messages for insert to authenticated with check (
   user_id = auth.uid() and not public.lk_is_banned() and (not pin or public.lk_organises(game_id) or public.lk_is_admin()));
 create policy lk_messages_delete on public.lk_messages for delete to authenticated using (user_id = auth.uid() or public.lk_is_admin());
@@ -1148,7 +1156,66 @@ insert into public.lk_venues (id, area, data) values
   ('gbg-rosendal', 'Göteborg', '{"name": "Rosendalshallarna", "place": "Gamlestaden", "kind": "indoor", "sizes": "Sporthall", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": ""}'::jsonb),
   ('gbg-kvibergspark', 'Göteborg', '{"name": "Kvibergs Parks sporthall", "place": "Kviberg", "kind": "indoor", "sizes": "Sporthall", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": ""}'::jsonb)
 on conflict (id) do nothing;
-create or replace function public.lk_schema_version() returns int language sql immutable as $$ select 27 $$;
+-- 1.39: sign-ups without names, for games whose players you may not see.
+create or replace function public.lk_booking_counts() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object('id', b.id, 'game_id', b.game_id, 'role', b.role, 'status', b.status,
+      'guest', b.guest is not null, 'at', b.at, 'ok', b.data -> 'ok')), '[]')
+  from lk_bookings b join lk_games g on g.id = b.game_id
+  where auth.uid() is not null and b.status in ('confirmed', 'waitlisted') and b.user_id <> auth.uid()
+    and lk_can_see_game(g) and not lk_sees_players(b.game_id)
+$$;
+
+-- 1.39: profile statistics, counted over every game (players can no longer read every booking).
+-- No-shows and late cancellations only for the player, admins, and organisers the player has signed up with.
+create or replace function public.lk_player_stats() returns jsonb
+language sql stable security definer set search_path = public as $$
+  with done as (
+    select b.user_id u, b.id, (b.data ->> 'attended')::boolean att, coalesce((b.data ->> 'goals')::int, 0) goals,
+      coalesce((b.data ->> 'assists')::int, 0) assists, g.data gd, g.data ->> 'venue' venue
+    from lk_bookings b join lk_games g on g.id = b.game_id
+    where b.guest is null and b.status = 'confirmed' and g.recorded and g.starts + make_interval(mins => g.duration) < now()
+  ), res as (
+    select u, case when not coalesce(att, false) or gd -> 'result' is null or gd -> 'teams' is null then null
+      when gd -> 'teams' -> 'light' ? id then sign((gd -> 'result' ->> 'light')::numeric - (gd -> 'result' ->> 'dark')::numeric)
+      when gd -> 'teams' -> 'dark' ? id then sign((gd -> 'result' ->> 'dark')::numeric - (gd -> 'result' ->> 'light')::numeric) end r
+    from done
+  ), fav as (
+    select distinct on (u) u, venue from done where venue is not null group by u, venue order by u, count(*) desc, venue
+  ), peek as (
+    select p.id u, p.id = auth.uid() or lk_is_admin() or exists (select 1 from lk_bookings b join lk_games g on g.id = b.game_id
+      where b.user_id = p.id and g.organiser = auth.uid()) ok from lk_players p
+  )
+  select coalesce(jsonb_object_agg(p.id, jsonb_build_object(
+    'played', (select count(*) from done where u = p.id and att),
+    'noShows', case when k.ok then (select count(*) from done where u = p.id and att = false) else 0 end,
+    'late', case when k.ok then (select count(*) from lk_bookings b where b.user_id = p.id and b.guest is null and b.owes) else 0 end,
+    'goals', (select coalesce(sum(goals), 0) from done where u = p.id),
+    'assists', (select coalesce(sum(assists), 0) from done where u = p.id),
+    'w', (select count(*) from res where u = p.id and r > 0),
+    'd', (select count(*) from res where u = p.id and r = 0),
+    'l', (select count(*) from res where u = p.id and r < 0),
+    'fav', (select venue from fav where u = p.id),
+    'upcoming', (select count(*) from lk_bookings b join lk_games g on g.id = b.game_id where b.user_id = p.id and b.guest is null
+      and b.status = 'confirmed' and g.status <> 'cancelled' and g.starts + make_interval(mins => g.duration) >= now()))), '{}')
+  from lk_players p join peek k on k.u = p.id
+  where auth.uid() is not null
+$$;
+revoke execute on function public.lk_sees_players(text), public.lk_booking_counts(), public.lk_player_stats() from public, anon;
+grant execute on function public.lk_sees_players(text), public.lk_booking_counts(), public.lk_player_stats() to authenticated;
+
+-- 1.39: organisers' e-mail addresses are no longer handed out. Only your own, and everyone's for admins.
+create or replace function public.lk_contacts() returns table (id uuid, email text, swish text)
+language sql stable security definer set search_path = public as $$
+  select p.id,
+    case when p.id = auth.uid() or lk_is_admin() then p.email end,
+    case when p.id = auth.uid() or lk_is_admin() or (not lk_is_guest() and exists (
+      select 1 from lk_games g join lk_bookings b on b.game_id = g.id where g.organiser = p.id and b.user_id = auth.uid())) then c.swish end
+  from lk_players p left join lk_contact c on c.id = p.id
+  where auth.uid() is not null
+$$;
+
+create or replace function public.lk_schema_version() returns int language sql immutable as $$ select 28 $$;
 grant execute on function public.lk_schema_version() to authenticated, anon;
 
 -- ---------- live updates ----------
