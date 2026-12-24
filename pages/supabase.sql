@@ -1348,7 +1348,40 @@ end $$;
 drop trigger if exists lk_password_signup_guard on auth.users;
 create trigger lk_password_signup_guard before insert on auth.users for each row execute function public.lk_password_signup_guard();
 
-create or replace function public.lk_schema_version() returns int language sql immutable as $$ select 32 $$;
+-- 1.56: abusive words are stopped where players write to each other or name things (App Store guideline 1.2 asks for a filter
+-- besides reports and blocking). Only grave slurs and threats, whole words, so ordinary football swearing gets through.
+-- Messages to the admins and reports are left alone, so people can quote what someone wrote.
+create or replace function public.lk_text_ok(t text) returns boolean
+language sql immutable set search_path = public as $$
+  select coalesce(t, '') !~* ('(^|[^[:alnum:]åäöÅÄÖ])('
+    || 'neger|negern|negrer|negrerna|negerjävel|svartskalle|svartskallar|svartskallen|blattejävel|blattejävlar|bögjävel|bögjävlar|judejävel|judejävlar|muslimjävel|muslimjävlar'
+    || '|hora|horor|horan|horunge|horungar|horjävel|fitta|fittor|fittjävel|kuksugare|cp-unge|cpunge|mongojävel|våldta dig|våldta er'
+    || '|nigger|niggers|nigga|niggas|faggot|faggots|kike|kikes|wetback|tranny|cunt|cunts|whore|whores|rape you'
+    || '|ta livet av dig|jag ska döda dig|jag ska mörda dig|ska döda er|kill yourself|kys|heil hitler|sieg heil'
+    || ')($|[^[:alnum:]åäöÅÄÖ])')
+$$;
+create or replace function public.lk_text_guard() returns trigger
+language plpgsql set search_path = public as $$
+declare n jsonb := to_jsonb(new); o jsonb := case when tg_op = 'UPDATE' then to_jsonb(old) else '{}'::jsonb end; k text; v text;
+begin
+  if tg_table_name = 'lk_dms' and (n->>'thread') like 'support:%' then return new; end if;
+  if tg_table_name = 'lk_messages' and coalesce((n->>'sys')::boolean, false) then return new; end if;
+  foreach k in array array['name', 'body'] loop
+    v := n->>k; if v is distinct from (o->>k) and not lk_text_ok(v) then raise exception 'Texten innehåller ord som inte är tillåtna i Lirakorpen.'; end if;
+  end loop;
+  foreach k in array array['name', 'desc', 'title', 'notes', 'abbr', 'venue', 'area'] loop
+    v := n->'data'->>k; if v is distinct from (o->'data'->>k) and not lk_text_ok(v) then raise exception 'Texten innehåller ord som inte är tillåtna i Lirakorpen.'; end if;
+  end loop;
+  return new;
+end $$;
+do $$ declare t text; begin
+  foreach t in array array['lk_messages','lk_dms','lk_games','lk_groups','lk_polls','lk_players'] loop
+    execute format('drop trigger if exists lk_text on public.%I', t);
+    execute format('create trigger lk_text before insert or update on public.%I for each row execute function public.lk_text_guard()', t);
+  end loop;
+end $$;
+
+create or replace function public.lk_schema_version() returns int language sql immutable as $$ select 33 $$;
 grant execute on function public.lk_schema_version() to authenticated, anon;
 
 -- ---------- live updates ----------

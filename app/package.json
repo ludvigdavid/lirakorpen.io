@@ -10,7 +10,13 @@
     "@capacitor/app": "^9.0.3",
     "@capacitor/browser": "^9.0.3",
     "@capacitor/core": "^9.2.1",
-    "@capacitor/ios": "^9.2.1"
+    "@capacitor/haptics": "^9.0.0",
+    "@capacitor/ios": "^9.2.1",
+    "@capacitor/local-notifications": "^9.0.1",
+    "@fontsource/figtree": "^5.2.0",
+    "@supabase/supabase-js": "2.120.1",
+    "lk-native": "file:plugins/lk-native",
+    "qrcode-generator": "1.4.4"
   },
   "devDependencies": {
     "@capacitor/cli": "^9.2.1"

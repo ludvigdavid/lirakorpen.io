@@ -17,6 +17,18 @@ pb "Delete :CFBundleDisplayName"; pb "Add :CFBundleDisplayName string Lirakorpen
 pb "Delete :ITSAppUsesNonExemptEncryption"; pb "Add :ITSAppUsesNonExemptEncryption bool false"
 pb "Delete :UIStatusBarStyle"; pb "Add :UIStatusBarStyle string UIStatusBarStyleLightContent"
 pb "Delete :UIViewControllerBasedStatusBarAppearance"; pb "Add :UIViewControllerBasedStatusBarAppearance bool false"
+# Why the app asks. The camera and the photo library are only used for pictures the player picks (cover photo, booking proof),
+# and for saving an invitation picture. Without these texts iOS closes the app.
+say() { pb "Delete :$1"; pb "Add :$1 string $2"; }
+say NSCameraUsageDescription "Ta en bild till gruppen eller av din bokningsbekräftelse."
+say NSPhotoLibraryUsageDescription "Välj en bild till gruppen eller av din bokningsbekräftelse."
+say NSPhotoLibraryAddUsageDescription "Spara inbjudan med QR-kod bland dina bilder."
+say NSCalendarsUsageDescription "Lägg till matchen i din kalender."
+say CFBundleDevelopmentRegion sv
+pb "Delete :CFBundleLocalizations"; pb "Add :CFBundleLocalizations array"
+pb "Add :CFBundleLocalizations:0 string sv"; pb "Add :CFBundleLocalizations:1 string en"
+pb "Delete :UISupportedInterfaceOrientations"; pb "Add :UISupportedInterfaceOrientations array"
+pb "Add :UISupportedInterfaceOrientations:0 string UIInterfaceOrientationPortrait"
 pb "Delete :UIRequiresFullScreen"; pb "Add :UIRequiresFullScreen bool true"
 # App icon: one 1024 px image, no transparency.
 ICONSET=ios/App/App/Assets.xcassets/AppIcon.appiconset
