@@ -101,6 +101,7 @@ extension LirakorpenPlugin: ASAuthorizationControllerDelegate, ASAuthorizationCo
         }
         appleCall?.resolve([
             "identityToken": token,
+            "authorizationCode": credential.authorizationCode.flatMap { String(data: $0, encoding: .utf8) } ?? "",
             "givenName": credential.fullName?.givenName ?? "",
             "familyName": credential.fullName?.familyName ?? ""
         ])
