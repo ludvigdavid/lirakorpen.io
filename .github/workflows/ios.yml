@@ -5,6 +5,12 @@ name: iPhone app to TestFlight
 # Needs these repository secrets: APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (the whole .p8 file).
 on:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: Mac to build on (try another one if the job is stuck in the queue)
+        type: choice
+        default: macos-latest
+        options: [macos-latest, macos-26-intel]
 
 concurrency:
   group: ios
@@ -12,7 +18,7 @@ concurrency:
 
 jobs:
   testflight:
-    runs-on: macos-latest
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 45
     defaults:
       run:
