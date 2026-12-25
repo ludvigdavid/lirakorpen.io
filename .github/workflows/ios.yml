@@ -15,7 +15,7 @@ on:
         description: Mac to build on (try another one if the job is stuck in the queue)
         type: choice
         default: macos-latest
-        options: [macos-latest, macos-26-intel]
+        options: [macos-latest, macos-26-intel, xcode-27]
 
 concurrency:
   group: ios-${{ github.run_id }} # every run has its own build number, so a new one needn't wait
@@ -25,6 +25,7 @@ jobs:
   testflight:
     runs-on: ${{ inputs.runner }}
     timeout-minutes: 45
+    continue-on-error: ${{ inputs.mode == 'check' }} # a trial run should not send failure e-mails
     defaults:
       run:
         working-directory: app
