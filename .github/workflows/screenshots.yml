@@ -1,0 +1,44 @@
+name: App Store screenshots
+
+# Puts the screenshots in app/store/ on the App Store version that is being prepared. Never submits anything for review.
+# Uses the same App Store Connect key as the TestFlight workflow.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: look only shows what is there, upload adds the screenshots
+        type: choice
+        default: look
+        options: [look, upload]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: screenshots
+  cancel-in-progress: false
+
+jobs:
+  screenshots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Screenshots
+        env:
+          P8: ${{ secrets.ASC_KEY_P8 }}
+          KID: ${{ secrets.ASC_KEY_ID }}
+          ISS: ${{ secrets.ASC_ISSUER_ID }}
+          UPLOAD: ${{ inputs.mode == 'upload' && '1' || '' }}
+        run: |
+          export KEY_FILE="$RUNNER_TEMP/key.p8"
+          trap 'rm -f "$KEY_FILE"' EXIT
+          BODY=$(printf '%s' "$P8" | sed -E 's/-----(BEGIN|END) PRIVATE KEY-----//g' | tr -d '[:space:]')
+          { echo "-----BEGIN PRIVATE KEY-----"; printf '%s\n' "$BODY" | fold -w 64; echo "-----END PRIVATE KEY-----"; } > "$KEY_FILE"
+          node upload-screenshots.mjs
