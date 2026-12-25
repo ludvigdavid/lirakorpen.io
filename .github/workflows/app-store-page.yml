@@ -13,6 +13,9 @@ on:
       version:
         description: set-build only, for example 1.56.7. Empty means the version on the website
         default: ""
+      drop_keyword:
+        description: a search word to take off the page, with any mode
+        default: ""
 
 permissions:
   contents: read
@@ -43,6 +46,7 @@ jobs:
           INFO: ${{ inputs.mode == 'app-info' && '1' || '' }}
           FINISH: ${{ inputs.mode == 'finish' && '1' || '' }}
           VERSION: ${{ inputs.version }}
+          DROP_KEYWORD: ${{ inputs.drop_keyword }}
           SET_BUILD: ${{ inputs.mode == 'set-build' && '1' || '' }}
         run: |
           export KEY_FILE="$RUNNER_TEMP/key.p8"
@@ -53,4 +57,5 @@ jobs:
           node review-info.mjs
           node app-info.mjs
           if [ "$SET_BUILD" = 1 ]; then node set-build.mjs; fi
+          if [ -n "$DROP_KEYWORD" ]; then node drop-keyword.mjs; fi
           node finish.mjs
