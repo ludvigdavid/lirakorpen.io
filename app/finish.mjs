@@ -29,3 +29,13 @@ await step("Content rights", async () => {
 });
 await step("Version", async () => { const v = (await api(`appStoreVersions/${version.id}`)).data.attributes; return `copyright ${v.copyright ? "filled in" : "empty"}, release ${v.releaseType}, state ${v.appVersionState || v.appStoreState}`; });
 await step("Build", async () => { const b = (await api(`appStoreVersions/${version.id}/build`)).data?.attributes; return b ? `${b.version}, ${b.processingState}, expired ${b.expired}, non-exempt encryption ${b.usesNonExemptEncryption}` : "not chosen"; });
+await step("Reviewer details", async () => {
+  const d = (await api(`appStoreVersions/${version.id}/appStoreReviewDetail`)).data.attributes;
+  return `phone with country code ${/^\+\d[\d ]{7,}$/.test(d.contactPhone || "")}, e-mail looks right ${/^\S+@\S+\.\S+$/.test(d.contactEmail || "")}, username has spaces ${/\s/.test(d.demoAccountName || "")}, password has spaces ${/\s/.test(d.demoAccountPassword || "")}, sign-in required ${d.demoAccountRequired}`;
+});
+await step("Links", async () => {
+  const info = (await api(`apps/${app.id}/appInfos`)).data[0], l = (await api(`appInfos/${info.id}/appInfoLocalizations`)).data[0].attributes, v = (await api(`appStoreVersions/${version.id}/appStoreVersionLocalizations`)).data[0].attributes, out = [`subtitle ${l.subtitle}`];
+  for (const [k, u] of [["support", v.supportUrl], ["privacy", l.privacyPolicyUrl], ["marketing", v.marketingUrl]]) out.push(`${k} ${u || "empty"} ${u ? (await fetch(u)).status : ""}`);
+  return out.join(", ") + `, description ${v.description.length} characters, keywords ${v.keywords.length}`;
+});
+await step("Submissions", async () => (await api(`reviewSubmissions?filter[app]=${app.id}`)).data.map((s) => s.attributes.state).join(", ") || "none");
