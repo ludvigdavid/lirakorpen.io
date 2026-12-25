@@ -2,7 +2,7 @@
 import { createServer } from "http"; import { readFile } from "fs/promises"; import { chromium, webkit, devices } from "playwright";
 const types = { html: "text/html", js: "text/javascript", css: "text/css", json: "application/json", svg: "image/svg+xml", png: "image/png" };
 createServer(async (q, r) => { const f = new URL(q.url, "http://x").pathname.replace(/\/$/, "/index.html").slice(1); try { const b = await readFile("pages/" + f); r.writeHead(200, { "content-type": types[f.split(".").pop()] || "application/octet-stream" }); r.end(b); } catch { r.writeHead(404); r.end(); } }).listen(8099);
-const runs = [["dark-city", webkit, "dark", { lat: 57.7, lng: 11.96, zoom: 11 }], ["light-close", webkit, "light", { lat: 57.7, lng: 11.98, zoom: 14 }], ["chromium-dark", chromium, "dark", { lat: 57.69, lng: 11.97, zoom: 12.5 }]];
+const runs = [["dark-city", webkit, "dark", { lat: 57.7, lng: 11.96, zoom: 11 }], ["light-close", webkit, "light", { lat: 57.7, lng: 11.98, zoom: 14.2 }], ["chromium-dark", chromium, "dark", { lat: 57.69, lng: 11.97, zoom: 12.5 }]];
 for (const [name, eng, theme, view] of runs) {
   const b = await eng.launch(); const c = await b.newContext({ ...devices["iPhone 13"], defaultBrowserType: undefined, deviceScaleFactor: 2 }); const p = await c.newPage(); const errs = [];
   p.on("console", (m) => m.type() === "error" && errs.push(m.text().slice(0, 200))); p.on("pageerror", (e) => errs.push("PAGE " + e.message.slice(0, 200)));
