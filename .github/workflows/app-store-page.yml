@@ -1,25 +1,25 @@
-name: App Store screenshots
+name: App Store page
 
-# Puts the screenshots in app/store/ on the App Store version that is being prepared. Never submits anything for review.
+# Fills in the App Store version that is being prepared, from the files in app/store/. Never submits anything for review.
 # Uses the same App Store Connect key as the TestFlight workflow.
 on:
   workflow_dispatch:
     inputs:
       mode:
-        description: look only shows what is there, upload adds the screenshots
+        description: look only shows what is there, screenshots and review-notes fill in that part
         type: choice
         default: look
-        options: [look, upload]
+        options: [look, screenshots, review-notes]
 
 permissions:
   contents: read
 
 concurrency:
-  group: screenshots
+  group: app-store-page
   cancel-in-progress: false
 
 jobs:
-  screenshots:
+  page:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -30,15 +30,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Screenshots
+      - name: App Store page
         env:
           P8: ${{ secrets.ASC_KEY_P8 }}
           KID: ${{ secrets.ASC_KEY_ID }}
           ISS: ${{ secrets.ASC_ISSUER_ID }}
-          UPLOAD: ${{ inputs.mode == 'upload' && '1' || '' }}
+          UPLOAD: ${{ inputs.mode == 'screenshots' && '1' || '' }}
+          WRITE: ${{ inputs.mode == 'review-notes' && '1' || '' }}
         run: |
           export KEY_FILE="$RUNNER_TEMP/key.p8"
           trap 'rm -f "$KEY_FILE"' EXIT
           BODY=$(printf '%s' "$P8" | sed -E 's/-----(BEGIN|END) PRIVATE KEY-----//g' | tr -d '[:space:]')
           { echo "-----BEGIN PRIVATE KEY-----"; printf '%s\n' "$BODY" | fold -w 64; echo "-----END PRIVATE KEY-----"; } > "$KEY_FILE"
           node upload-screenshots.mjs
+          node review-info.mjs

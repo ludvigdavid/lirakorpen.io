@@ -1,32 +1,12 @@
 // Puts the five iPhone screenshots in app/store/ on the App Store version that is being prepared (Swedish texts).
 // Never touches texts, the header or anything already uploaded, and never submits for review. Without UPLOAD=1 it only looks.
 // The log is public, so it says whether a field is filled in, not what it says. Env: KEY_FILE, KID, ISS, UPLOAD.
-import { createHash, createPrivateKey, sign } from "node:crypto";
+import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
+import { api, draftVersion, link } from "./asc.mjs";
 
-const BUNDLE = "se.lirakorpen.app", SIZE = "APP_IPHONE_67"; // Apple's name for the 6.9" size too (1320 x 2868)
-const EDITABLE = ["PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED", "INVALID_BINARY"];
-const enc = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
-const now = Math.floor(Date.now() / 1000);
-const head = `${enc({ alg: "ES256", kid: process.env.KID, typ: "JWT" })}.${enc({ iss: process.env.ISS, iat: now, exp: now + 1100, aud: "appstoreconnect-v1" })}`;
-const jwt = `${head}.${sign("sha256", Buffer.from(head), { key: createPrivateKey(readFileSync(process.env.KEY_FILE)), dsaEncoding: "ieee-p1363" }).toString("base64url")}`;
-
-async function api(path, method = "GET", body) {
-  const r = await fetch("https://api.appstoreconnect.apple.com/v1/" + path, {
-    method, headers: { Authorization: `Bearer ${jwt}`, "Content-Type": "application/json" }, body: body && JSON.stringify(body),
-  });
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(`${method} ${path}: ${r.status} ${(j.errors || []).map((e) => `${e.code} ${e.detail || e.title}`).join("; ")}`);
-  return j;
-}
-const link = (type, id) => ({ data: { type, id } });
-
-const app = (await api(`apps?filter[bundleId]=${BUNDLE}`)).data.find((x) => x.attributes.bundleId === BUNDLE);
-if (!app) throw new Error("The app does not exist in App Store Connect");
-const versions = (await api(`apps/${app.id}/appStoreVersions?filter[platform]=IOS`)).data;
-for (const v of versions) console.log(`Version ${v.attributes.versionString}: ${v.attributes.appVersionState || v.attributes.appStoreState}`);
-const version = versions.find((v) => EDITABLE.includes(v.attributes.appVersionState || v.attributes.appStoreState));
-if (!version) throw new Error("No version can be edited right now");
+const SIZE = "APP_IPHONE_67"; // Apple's name for the 6.9" size too (1320 x 2868)
+const version = await draftVersion();
 const locs = (await api(`appStoreVersions/${version.id}/appStoreVersionLocalizations`)).data;
 for (const l of locs) console.log(`Language ${l.attributes.locale}: ` + ["description", "keywords", "promotionalText", "supportUrl"].map((k) => `${k} ${l.attributes[k] ? "filled in" : "empty"}`).join(", "));
 const loc = locs.find((l) => l.attributes.locale === "sv");
