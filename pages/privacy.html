@@ -61,12 +61,13 @@ nav{font-size:14px;margin-bottom:12px}
 <li><b>Google</b> sköter inloggningen när du väljer Logga in med Google.</li>
 <li><b>Apple</b> sköter inloggningen när du väljer Logga in med Apple i iPhone-appen.</li>
 <li><b>GitHub Pages</b> levererar själva webbsidan. Sidan hämtar även programbibliotek och typsnitt från jsDelivr, cdnjs och Google Fonts. Dessa tjänster ser din IP-adress när sidan laddas, som vid alla webbsidor.</li>
-<li><b>OpenStreetMap</b> visar kartan under Planer. När du öppnar kartan hämtas kartbilderna från OpenStreetMaps servrar, som då ser din IP-adress. Inga andra uppgifter skickas dit.</li>
+<li><b>OpenFreeMap</b> levererar kartan under Planer. När du använder kartan hämtas bilderna för det område du tittar på från deras servrar (via Cloudflare), som då ser din IP-adress och vilket område det gäller. Inga andra uppgifter skickas dit.</li>
 </ul>
 <p>Databasen och filerna ligger alltså inom EU. Leverantörerna (bland annat Supabase och Google, som är amerikanska företag) kan ändå i vissa fall behandla uppgifter utanför EU/EES, till exempel vid support eller drift. Det sker då med stöd av EU-kommissionens standardavtalsklausuler eller EU–US Data Privacy Framework.</p>
 
 <h2>Din plats</h2>
-<p>Trycker du på Nära mig frågar mobilen om appen får se din plats. Platsen används bara i din mobil för att räkna ut avstånd till matcher, grupper och planer. Den sparas inte, skickas inte till oss och visas inte för andra. Säger du nej kan du välja ett område i stället.</p>
+<p>Första gången du öppnar Planer, och när du trycker på Nära mig, frågar mobilen om appen får se din plats. Platsen används i din mobil för att visa var du är på kartan och räkna ut avstånd till matcher, grupper och planer. Den sparas inte, skickas inte till oss och visas inte för andra. När kartan visar trakten där du är hämtas kartbilder för det området från OpenFreeMap. Säger du nej kan du välja en stad eller ett område i stället.</p>
+<p>Kartan öppnas där du hade den senast. Det kartläget kan vara nära platsen där du var. Det sparas ungefärligt (inom cirka 100 meter) och bara i din mobil eller webbläsare.</p>
 
 <h2>I din webbläsare</h2>
 <p>Appen sparar din inloggning och dina inställningar (till exempel tema) i webbläsarens lokala lagring. Det används bara för att du ska förbli inloggad. Vi använder inga spårningskakor.</p>
@@ -107,9 +108,10 @@ nav{font-size:14px;margin-bottom:12px}
 <li>Other email addresses are visible only to yourself and to administrators.</li>
 <li>Administrators can see all data in order to run the service and stop abuse.</li>
 </ul>
-<p>We never sell data. Service providers: Supabase (database, file storage, sign-in; data is stored in the EU, in Ireland), Google and Apple (sign-in), GitHub Pages (hosting), and jsDelivr, cdnjs and Google Fonts (code libraries and fonts, which see your IP address when the page loads). The map under Pitches loads its map images from OpenStreetMap, whose servers see your IP address when you open the map; nothing else is sent there. The providers, including the US companies Supabase and Google, may in some cases process data outside the EU/EEA, for example for support or operations, under the EU Standard Contractual Clauses or the EU–US Data Privacy Framework.</p>
+<p>We never sell data. Service providers: Supabase (database, file storage, sign-in; data is stored in the EU, in Ireland), Google and Apple (sign-in), GitHub Pages (hosting), and jsDelivr, cdnjs and Google Fonts (code libraries and fonts, which see your IP address when the page loads). The map under Pitches is delivered by OpenFreeMap (through Cloudflare), whose servers see your IP address and which area of the map you look at; nothing else is sent there. The providers, including the US companies Supabase and Google, may in some cases process data outside the EU/EEA, for example for support or operations, under the EU Standard Contractual Clauses or the EU–US Data Privacy Framework.</p>
 <h2>Your location</h2>
-<p>If you press Near me, your phone asks whether the app may see your location. It is used only on your phone, to work out the distance to games, groups and pitches. It is not stored, not sent to us and not shown to anyone. If you say no, you can choose an area instead.</p>
+<p>The first time you open Pitches, and when you press Near me, your phone asks whether the app may see your location. It is used on your phone to show where you are on the map and to work out the distance to games, groups and pitches. It is not stored, not sent to us and not shown to anyone. When the map shows the area you are in, map images for that area are loaded from OpenFreeMap. If you say no, you can choose a town or an area instead.</p>
+<p>The map opens where you last had it. That view may be close to where you were. It is kept approximately (within about 100 metres) and only on your phone or in your browser.</p>
 <h2>Your browser</h2>
 <p>Your sign-in session and settings are kept in the browser's local storage so that you stay signed in. No tracking cookies.</p>
 <h2>Retention</h2>
