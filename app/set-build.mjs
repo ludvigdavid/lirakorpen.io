@@ -1,9 +1,9 @@
-// Puts the newest processed build of the version in pages/version.json on the App Store page, and gives the page that version number.
+// Puts the newest processed build of the wanted version (VERSION, else the one in pages/version.json) on the App Store page, and gives the page that version number.
 // Changes nothing once the app is sent for review. Never submits anything. Problems are written in the log and don't fail the run.
 import { readFileSync } from "node:fs";
 import { api, draftVersion, findApp, link } from "./asc.mjs";
 
-const wanted = JSON.parse(readFileSync("../pages/version.json", "utf8")).version;
+const wanted = process.env.VERSION || JSON.parse(readFileSync("../pages/version.json", "utf8")).version;
 try {
   const app = await findApp();
   const active = (await api(`reviewSubmissions?filter[app]=${app.id}`)).data.map((s) => s.attributes.state).filter((s) => s !== "COMPLETE");

@@ -10,6 +10,9 @@ on:
         type: choice
         default: look
         options: [look, screenshots, review-notes, app-info, finish, set-build]
+      version:
+        description: set-build only, for example 1.56.7. Empty means the version on the website
+        default: ""
 
 permissions:
   contents: read
@@ -39,6 +42,7 @@ jobs:
           WRITE: ${{ inputs.mode == 'review-notes' && '1' || '' }}
           INFO: ${{ inputs.mode == 'app-info' && '1' || '' }}
           FINISH: ${{ inputs.mode == 'finish' && '1' || '' }}
+          VERSION: ${{ inputs.version }}
           SET_BUILD: ${{ inputs.mode == 'set-build' && '1' || '' }}
         run: |
           export KEY_FILE="$RUNNER_TEMP/key.p8"
