@@ -16,8 +16,9 @@ async function countries() {
 await step("Countries", async () => {
   const now = await countries();
   if (now || !write) return now || "not chosen";
-  await api("v2/appAvailabilities", "POST", { data: { type: "appAvailabilities", attributes: { availableInNewTerritories: false }, relationships: { app: link("apps", app.id), territoryAvailabilities: { data: [{ type: "territoryAvailabilities", id: "${sweden}" }] } } },
-    included: [{ type: "territoryAvailabilities", id: "${sweden}", attributes: { available: true, preOrderEnabled: false }, relationships: { territory: link("territories", "SWE") } }] });
+  // Apple wants every country in the list, also those where the app isn't sold.
+  const list = (await api("territories?limit=200")).data.map(({ id }) => ({ type: "territoryAvailabilities", id: "${" + id + "}", attributes: { available: id === "SWE", preOrderEnabled: false }, relationships: { territory: link("territories", id) } }));
+  await api("v2/appAvailabilities", "POST", { data: { type: "appAvailabilities", attributes: { availableInNewTerritories: false }, relationships: { app: link("apps", app.id), territoryAvailabilities: { data: list.map(({ type, id }) => ({ type, id })) } } }, included: list });
   return "saved, " + (await countries());
 });
 // The app shows OpenStreetMap maps, which may be used with credit.
