@@ -1060,7 +1060,7 @@ alter table public.lk_messages add column if not exists sys boolean not null def
 alter table public.lk_messages drop constraint if exists lk_messages_sys_check;
 -- (the check itself is set further down, in 1.34, so re-running this file never trips on newer event lines)
 update public.lk_messages set sys = true where not sys and group_id is not null and body like '% gick med i gruppen';
--- App-wide switches set by the site admin, readable by everyone (signed-out visitors too). 'mock' = show example games and groups to all.
+-- App-wide switches set by the site admin, readable by everyone (signed-out visitors too): 'support', 'maintenance' and 'banner'.
 create table if not exists public.lk_config (key text primary key, value jsonb not null, at timestamptz not null default now());
 alter table public.lk_config enable row level security;
 grant select on public.lk_config to anon, authenticated;
@@ -1069,7 +1069,8 @@ drop policy if exists lk_config_read on public.lk_config;
 create policy lk_config_read on public.lk_config for select to anon, authenticated using (true);
 drop policy if exists lk_config_write on public.lk_config;
 create policy lk_config_write on public.lk_config for all to authenticated using (public.lk_is_admin()) with check (public.lk_is_admin());
-insert into public.lk_config (key, value) values ('mock', 'true'::jsonb) on conflict (key) do nothing;
+-- 1.60: the example games and groups are gone.
+delete from public.lk_config where key = 'mock';
 -- 1.31 (Ludvig): no member head start. The column stays for old clients but is always 0.
 alter table public.lk_groups alter column priority_hours set default 0;
 update public.lk_groups set priority_hours = 0 where priority_hours <> 0;
