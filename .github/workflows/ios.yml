@@ -18,7 +18,7 @@ on:
         options: [macos-latest, macos-26-intel]
 
 concurrency:
-  group: ios
+  group: ios-${{ github.run_id }} # every run has its own build number, so a new one needn't wait
   cancel-in-progress: false
 
 jobs:
