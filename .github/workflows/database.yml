@@ -44,3 +44,7 @@ jobs:
           psql "$DB_URL" -Atc "select 'Extensions: ' || coalesce(string_agg(extname, ', '), 'none') from pg_extension where extname in ('pg_net', 'pg_cron')"
           psql "$DB_URL" -Atc "select 'Scheduled job: ' || schedule from cron.job where jobname = 'lk-tick'" || echo "Scheduled job: missing"
           curl -s -m 20 https://ewpphazmmvgoazbuzzho.supabase.co/functions/v1/lk-push || true
+      - name: Pitches that are not on the map yet
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: psql "$DB_URL" -Atc "select 'NOPOS ' || id || ' | ' || area || ' | ' || (data->>'name') || ' | ' || coalesce(data->>'place','') from public.lk_venues where not (data ? 'lat') order by 1" -c "select 'WITHPOS ' || count(*) from public.lk_venues where data ? 'lat'"
