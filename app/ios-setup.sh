@@ -31,6 +31,22 @@ pb "Add :CFBundleLocalizations:0 string sv"; pb "Add :CFBundleLocalizations:1 st
 pb "Delete :UISupportedInterfaceOrientations"; pb "Add :UISupportedInterfaceOrientations array"
 pb "Add :UISupportedInterfaceOrientations:0 string UIInterfaceOrientationPortrait"
 pb "Delete :UIRequiresFullScreen"; pb "Add :UIRequiresFullScreen bool true"
+# Push: Apple gives the phone's address to the app delegate, which hands it on to the Capacitor plugin.
+DELEGATE=ios/App/App/AppDelegate.swift
+if ! grep -q capacitorDidRegisterForRemoteNotifications "$DELEGATE"; then
+  sed -i '' '$ d' "$DELEGATE" # the last line is the closing brace of the class
+  cat >> "$DELEGATE" <<'SWIFT'
+
+    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+        NotificationCenter.default.post(name: .capacitorDidRegisterForRemoteNotifications, object: deviceToken)
+    }
+
+    func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
+        NotificationCenter.default.post(name: .capacitorDidFailToRegisterForRemoteNotifications, object: error)
+    }
+}
+SWIFT
+fi
 # App icon: one 1024 px image, no transparency.
 ICONSET=ios/App/App/Assets.xcassets/AppIcon.appiconset
 for f in "$ICONSET"/*.png; do cp resources/icon.png "$f"; done

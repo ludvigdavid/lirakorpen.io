@@ -37,3 +37,10 @@ jobs:
         env:
           DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: echo "Schema version $(psql "$DB_URL" -Atc 'select public.lk_schema_version()')"
+      - name: Show what push needs
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          psql "$DB_URL" -Atc "select 'Extensions: ' || coalesce(string_agg(extname, ', '), 'none') from pg_extension where extname in ('pg_net', 'pg_cron')"
+          psql "$DB_URL" -Atc "select 'Scheduled job: ' || schedule from cron.job where jobname = 'lk-tick'" || echo "Scheduled job: missing"
+          curl -s -m 20 https://ewpphazmmvgoazbuzzho.supabase.co/functions/v1/lk-push || true

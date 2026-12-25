@@ -752,6 +752,52 @@ end $$;
 drop trigger if exists lk_notifs_push on public.lk_notifs;
 create trigger lk_notifs_push after insert on public.lk_notifs for each row execute function public.lk_notif_push();
 
+-- 1.72 (Ludvig): push to the iPhone app too. A phone is stored as 'apns:<device token>' in the same table.
+create or replace function public.lk_save_apns(p_token text) returns void
+language sql security definer set search_path = public as $$
+  insert into lk_push_subs (endpoint, user_id, p256dh, auth) select 'apns:' || lower(p_token), auth.uid(), '', ''
+    where auth.uid() is not null and p_token ~* '^[0-9a-f]{64,200}$'
+  on conflict (endpoint) do update set user_id = excluded.user_id
+$$;
+revoke execute on function public.lk_save_apns(text) from public, anon;
+grant execute on function public.lk_save_apns(text) to authenticated;
+-- Reminders 24 and 2 hours before a game. The iPhone app sets its own on the phone, so these are only for browsers with push on.
+alter table public.lk_push_subs add column if not exists remind24 boolean not null default true;
+alter table public.lk_push_subs add column if not exists remind2 boolean not null default true;
+create or replace function public.lk_push_prefs(p_endpoint text, p_24 boolean, p_2 boolean) returns void
+language sql security definer set search_path = public as $$
+  update lk_push_subs set remind24 = coalesce(p_24, true), remind2 = coalesce(p_2, true) where endpoint = p_endpoint and user_id = auth.uid()
+$$;
+revoke execute on function public.lk_push_prefs(text, boolean, boolean) from public, anon;
+grant execute on function public.lk_push_prefs(text, boolean, boolean) to authenticated;
+create table if not exists public.lk_reminded (booking_id text not null, starts timestamptz not null, hours int not null, primary key (booking_id, starts, hours));
+alter table public.lk_reminded enable row level security;
+revoke all on public.lk_reminded from anon, authenticated;
+create or replace function public.lk_remind() returns void
+language plpgsql security definer set search_path = public as $$
+declare r record;
+begin
+  delete from lk_reminded where starts < now() - interval '1 day';
+  for r in select b.id, b.user_id, g.starts, g.code, g.data ->> 'title' as title, h.hours
+      from lk_games g join lk_bookings b on b.game_id = g.id cross join (values (24), (2)) h(hours)
+      where g.status = 'open' and coalesce(g.data ->> 'stage', '') <> 'planning' and not coalesce((g.data ->> 'dateTbd')::boolean, false)
+        and b.status = 'confirmed' and b.guest is null
+        and g.starts <= now() + make_interval(hours => h.hours) and g.starts > now() + make_interval(hours => h.hours) - interval '20 minutes'
+        and exists (select 1 from lk_push_subs s where s.user_id = b.user_id and s.endpoint like 'https://%' and case when h.hours = 24 then s.remind24 else s.remind2 end) loop
+    insert into lk_reminded (booking_id, starts, hours) values (r.id, r.starts, r.hours) on conflict do nothing;
+    if found then
+      perform lk_notify(r.user_id, 'Påminnelse: ' || r.title || case when r.hours = 24
+        then ' börjar i morgon ' || to_char(r.starts at time zone 'Europe/Stockholm', 'HH24:MI') else ' börjar om två timmar' end, '#g-' || r.code);
+    end if;
+  end loop;
+end $$;
+revoke execute on function public.lk_remind() from public, anon, authenticated;
+-- Every five minutes: cancel games with too few players in time (before, this waited for somebody to open the app) and send reminders.
+do $$ begin
+  create extension if not exists pg_cron with schema pg_catalog;
+  perform cron.schedule('lk-tick', '*/5 * * * *', 'select public.lk_auto_cancel(); select public.lk_remind();');
+exception when others then raise notice 'pg_cron is not available: %', sqlerrm; end $$;
+
 revoke execute on function public.lk_promote(text), public.lk_notify(uuid, text, text) from public, anon, authenticated;
 grant execute on function public.lk_join(text, text, text), public.lk_leave(text), public.lk_remove(text), public.lk_set_capacity(text, int),
   public.lk_cancel_game(text, text), public.lk_auto_cancel(), public.lk_ban(uuid, int, text), public.lk_unban(uuid), public.lk_emails(),

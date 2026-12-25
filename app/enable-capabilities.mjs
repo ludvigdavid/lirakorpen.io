@@ -1,9 +1,9 @@
-// Turns on Sign in with Apple for the app's ID through the App Store Connect API, so nobody has to do it by hand.
+// Turns on Sign in with Apple and push notifications for the app's ID through the App Store Connect API, so nobody has to do it by hand.
 // Does nothing when it is already on. Env: KEY_FILE, KID, ISS.
 import { createPrivateKey, sign } from "node:crypto";
 import { readFileSync } from "node:fs";
 
-const BUNDLE = "se.lirakorpen.app", WANTED = ["APPLE_ID_AUTH"];
+const BUNDLE = "se.lirakorpen.app", WANTED = ["APPLE_ID_AUTH", "PUSH_NOTIFICATIONS"];
 const enc = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
 const now = Math.floor(Date.now() / 1000);
 const head = `${enc({ alg: "ES256", kid: process.env.KID, typ: "JWT" })}.${enc({ iss: process.env.ISS, iat: now, exp: now + 600, aud: "appstoreconnect-v1" })}`;
