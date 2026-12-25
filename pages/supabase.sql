@@ -831,7 +831,11 @@ language sql stable security definer set search_path = public as $$
     'bookings', coalesce((select jsonb_agg(jsonb_build_object('id', b.id, 'game_id', b.game_id, 'role', b.role, 'status', b.status, 'guest', b.guest is not null, 'at', b.at, 'ok', b.data -> 'ok'))
       from lk_bookings b join gs on gs.id = b.game_id where b.status in ('confirmed', 'waitlisted')), '[]'),
     'players', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.short_name)) from lk_players p where p.id in (select organiser from gs)), '[]'),
-    'groups', coalesce((select jsonb_agg(jsonb_build_object('id', gr.id, 'code', gr.code, 'data', gr.data, 'priority_hours', gr.priority_hours,
+    'groups', coalesce((select jsonb_agg(jsonb_build_object('id', gr.id, 'code', gr.code, 'priority_hours', gr.priority_hours,
+      -- 1.62.1 (Ludvig): the picture of a group you have to ask to join is only for its members.
+      'data', case when coalesce((gr.data ->> 'open')::boolean, false) then gr.data else gr.data - 'image' end,
+      'upcoming', (select count(*) from lk_games g where g.group_id = gr.id and g.status = 'open' and lk_starts(g) > now()
+        and coalesce(g.data ->> 'visibility', 'public') = 'public' and not coalesce((g.data ->> 'membersOnly')::boolean, false)),
       'members', (select count(*) from lk_group_members m where m.group_id = gr.id and m.role <> 'pending'))) from lk_groups gr where gr.code = p_code), '[]'));
 $$;
 revoke execute on function public.lk_public_item(text) from public;
