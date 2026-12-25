@@ -793,12 +793,14 @@ grant execute on function public.lk_delete_user(uuid) to authenticated;
 -- ---------- public view for visitors who aren't signed in ----------
 -- Games that aren't members-only (from two weeks back), spot counts without names, organiser names,
 -- groups with a member count, and the pitch list. Nothing else is readable without signing in.
--- Signed-out visitors only get a teaser: that games and groups exist, never what, where, who or the share codes.
+-- Signed-out visitors only get a teaser: that games and groups exist, never where, who or the share codes.
+-- 1.60.8 (Ludvig): the game's name is part of the teaser.
 create or replace function public.lk_public() returns jsonb
 language sql stable security definer set search_path = public as $$
   select jsonb_build_object(
     'games', coalesce((select jsonb_agg(jsonb_build_object(
         'day', to_char(g.starts at time zone 'Europe/Stockholm', 'YYYY-MM-DD'),
+        'title', nullif(btrim(g.data ->> 'title'), ''),
         'tbd', coalesce((g.data ->> 'dateTbd')::boolean, false),
         'inout', coalesce(g.data ->> 'inout', case when g.data ->> 'surface' = 'indoor' then 'indoor' else 'outdoor' end),
         'level', g.data ->> 'level',
