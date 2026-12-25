@@ -9,7 +9,7 @@ on:
         description: look only shows what is there, the others fill in that part
         type: choice
         default: look
-        options: [look, screenshots, review-notes, app-info]
+        options: [look, screenshots, review-notes, app-info, finish]
 
 permissions:
   contents: read
@@ -38,6 +38,7 @@ jobs:
           UPLOAD: ${{ inputs.mode == 'screenshots' && '1' || '' }}
           WRITE: ${{ inputs.mode == 'review-notes' && '1' || '' }}
           INFO: ${{ inputs.mode == 'app-info' && '1' || '' }}
+          FINISH: ${{ inputs.mode == 'finish' && '1' || '' }}
         run: |
           export KEY_FILE="$RUNNER_TEMP/key.p8"
           trap 'rm -f "$KEY_FILE"' EXIT
@@ -46,3 +47,4 @@ jobs:
           node upload-screenshots.mjs
           node review-info.mjs
           node app-info.mjs
+          node finish.mjs

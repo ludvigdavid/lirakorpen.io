@@ -10,7 +10,7 @@ const head = `${enc({ alg: "ES256", kid: process.env.KID, typ: "JWT" })}.${enc({
 const jwt = `${head}.${sign("sha256", Buffer.from(head), { key: createPrivateKey(readFileSync(process.env.KEY_FILE)), dsaEncoding: "ieee-p1363" }).toString("base64url")}`;
 
 export async function api(path, method = "GET", body) {
-  const r = await fetch("https://api.appstoreconnect.apple.com/v1/" + path, {
+  const r = await fetch("https://api.appstoreconnect.apple.com/" + (path.startsWith("v2/") ? "" : "v1/") + path, {
     method, headers: { Authorization: `Bearer ${jwt}`, "Content-Type": "application/json" }, body: body && JSON.stringify(body),
   });
   const j = await r.json().catch(() => ({}));
