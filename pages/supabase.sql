@@ -532,7 +532,7 @@ begin
   insert into lk_bookings (game_id, user_id, guest, role, status, pay, data)
     values (p_game, me.id, p_guest, p_role, st, 'unpaid', jsonb_build_object('ok', coalesce((g.data ->> 'terms')::int, 0))); -- 1.9.1: goalkeepers pay like everyone else
   if g.organiser <> me.id then
-    perform lk_notify(g.organiser, lk_short_name(coalesce(p_guest, me.name)) || case when st = 'confirmed' then ' anmälde sig till ' else ' ställde sig på väntelistan till ' end || (g.data ->> 'title'), '#g-' || g.code);
+    perform lk_notify(g.organiser, lk_short_name(coalesce(p_guest, me.name)) || case when coalesce(g.data ->> 'stage', '') = 'planning' then ' är intresserad av ' when st = 'confirmed' then ' anmälde sig till ' else ' ställde sig på väntelistan till ' end || (g.data ->> 'title'), '#g-' || g.code);
   end if;
   return st;
 end $$;
