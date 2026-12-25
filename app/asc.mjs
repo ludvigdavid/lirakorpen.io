@@ -3,7 +3,7 @@ import { createPrivateKey, sign } from "node:crypto";
 import { readFileSync } from "node:fs";
 
 const BUNDLE = "se.lirakorpen.app";
-const EDITABLE = ["PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED", "INVALID_BINARY"];
+export const EDITABLE = ["PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED", "INVALID_BINARY"];
 const enc = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
 const now = Math.floor(Date.now() / 1000);
 const head = `${enc({ alg: "ES256", kid: process.env.KID, typ: "JWT" })}.${enc({ iss: process.env.ISS, iat: now, exp: now + 1100, aud: "appstoreconnect-v1" })}`;
@@ -20,10 +20,15 @@ export async function api(path, method = "GET", body) {
 
 export const link = (type, id) => ({ data: { type, id } });
 
-// The version that is being prepared.
-export async function draftVersion() {
+export async function findApp() {
   const app = (await api(`apps?filter[bundleId]=${BUNDLE}`)).data.find((x) => x.attributes.bundleId === BUNDLE);
   if (!app) throw new Error("The app does not exist in App Store Connect");
+  return app;
+}
+
+// The version that is being prepared.
+export async function draftVersion() {
+  const app = await findApp();
   const versions = (await api(`apps/${app.id}/appStoreVersions?filter[platform]=IOS`)).data;
   for (const v of versions) console.log(`Version ${v.attributes.versionString}: ${v.attributes.appVersionState || v.attributes.appStoreState}`);
   const version = versions.find((v) => EDITABLE.includes(v.attributes.appVersionState || v.attributes.appStoreState));

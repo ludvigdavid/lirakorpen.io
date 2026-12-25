@@ -6,10 +6,10 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: look only shows what is there, screenshots and review-notes fill in that part
+        description: look only shows what is there, the others fill in that part
         type: choice
         default: look
-        options: [look, screenshots, review-notes]
+        options: [look, screenshots, review-notes, app-info]
 
 permissions:
   contents: read
@@ -37,6 +37,7 @@ jobs:
           ISS: ${{ secrets.ASC_ISSUER_ID }}
           UPLOAD: ${{ inputs.mode == 'screenshots' && '1' || '' }}
           WRITE: ${{ inputs.mode == 'review-notes' && '1' || '' }}
+          INFO: ${{ inputs.mode == 'app-info' && '1' || '' }}
         run: |
           export KEY_FILE="$RUNNER_TEMP/key.p8"
           trap 'rm -f "$KEY_FILE"' EXIT
@@ -44,3 +45,4 @@ jobs:
           { echo "-----BEGIN PRIVATE KEY-----"; printf '%s\n' "$BODY" | fold -w 64; echo "-----END PRIVATE KEY-----"; } > "$KEY_FILE"
           node upload-screenshots.mjs
           node review-info.mjs
+          node app-info.mjs
