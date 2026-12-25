@@ -23,6 +23,7 @@ say() { pb "Delete :$1"; pb "Add :$1 string $2"; }
 say NSCameraUsageDescription "Ta en bild till gruppen eller av din bokningsbekräftelse."
 say NSPhotoLibraryUsageDescription "Välj en bild till gruppen eller av din bokningsbekräftelse."
 say NSPhotoLibraryAddUsageDescription "Spara inbjudan med QR-kod bland dina bilder."
+say NSLocationWhenInUseUsageDescription "Visa matcher, grupper och planer nära dig. Platsen stannar i mobilen."
 say NSCalendarsUsageDescription "Lägg till matchen i din kalender."
 say CFBundleDevelopmentRegion sv
 pb "Delete :CFBundleLocalizations"; pb "Add :CFBundleLocalizations array"
