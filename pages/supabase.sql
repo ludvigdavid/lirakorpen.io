@@ -1377,6 +1377,29 @@ select v.id, v.area, v.data::jsonb from (values
   ('sth2-vintervikshallen', 'Stockholm', '{"name": "Vintervikshallen", "place": "Hägersten-Älvsjö, Vinterviksvägen 10", "kind": "indoor", "sizes": "20 × 40 m", "book": "https://idrottsportalen.stockholm.se/", "info": "https://foreningsservice.stockholm/hitta-idrottsanlaggningar-som-bokas/idrottsanlaggning/vintervikshallen", "note": ""}'),
   ('sth2-arvingehallen', 'Stockholm', '{"name": "Ärvingehallen", "place": "Järva, Kista, Köpenhamnsgatan 15", "kind": "indoor", "sizes": "20 × 40 m", "book": "https://idrottsportalen.stockholm.se/", "info": "https://foreningsservice.stockholm/hitta-idrottsanlaggningar-som-bokas/idrottsanlaggning/arvingehallen", "note": ""}')
 ) as v(id, area, data) where not exists (select 1 from public.lk_venues where id like 'sth2-%');
+-- 1.73 (Ludvig: some pitches weren't found on the map): street addresses for those, from the city's, the schools' and the halls' own pages.
+-- Berghalla lies in Bergsjön and Nygårdsskolan in Billdal, not in Västra Frölunda. Only touches a pitch whose place is still the old text, so an admin's change stays.
+update public.lk_venues v set data = v.data || jsonb_build_object('place', n.now)
+  || case when n.lat is not null and not (v.data ? 'lat') then jsonb_build_object('lat', n.lat, 'lng', n.lng, 'geo', 'auto') else '{}'::jsonb end
+from (values
+  ('gbg-berghalla', 'Västra Frölunda', 'Bergsjön, Bergsjödalen 59', null::numeric, null::numeric),
+  ('gbg-karljohan', 'Majorna', 'Majorna, Karl Johanstorget', null, null),
+  ('gbg-katrinelund', 'Katrinelund', 'Katrinelund, Skånegatan 14', null, null),
+  ('gbg-lillhag', 'Skogome', 'Skogome, Lillhagsparken', null, null),
+  ('gbg-lundbyskolan', 'Lundby', 'Lundby, Munkedalsgatan 30', null, null),
+  ('gbg-nygard', 'Västra Frölunda', 'Billdal, Äsebackevägen 2', 57.59102, 11.94622),
+  ('gbg-rosendal', 'Gamlestaden', 'Gamlestaden, Studiegången 2', null, null),
+  ('gbg-serneke', 'Kviberg, Krutvägen 2–4', 'Kviberg, Krutvägen 2', 57.738318, 12.035002),
+  ('gbg-vattnedal', 'Tynnered', 'Tynnered, Smaragdgatan 28', null, null),
+  ('kba-fjaras', 'Fjärås', 'Fjärås, Rossaredsvägen 626', null, null),
+  ('kba-frillesas', 'Frillesås', 'Frillesås, Frillesås Skolväg 10', null, null),
+  ('kba-skarby', 'Kungsbacka', 'Kungsbacka, Haramossevägen 5', null, null),
+  ('ler-flodanova', 'Floda', 'Floda, Älgvägen 31', null, null),
+  ('mol-eken', 'Kållered, Ekenleden 11', 'Kållered, Ekenleden 11', 57.606659, 12.042076),
+  ('sth1-granby-bollplan', 'Järva, Granbyvägen', 'Järva, Husby, Granbyvägen', null, null),
+  ('sth1-johannes-bollplan', 'Norra innerstaden, Cederdalsgatan 7', 'Norra innerstaden, Cedersdalsgatan 7', null, null),
+  ('sth2-hogdalens-idrottshall', 'Enskede-Årsta-Vantör', 'Enskede-Årsta-Vantör, Rangstaplan 2', null, null)
+) as n(id, was, now, lat, lng) where v.id = n.id and v.data ->> 'place' = n.was;
 -- 1.39: sign-ups without names, for games whose players you may not see.
 create or replace function public.lk_booking_counts() returns jsonb
 language sql stable security definer set search_path = public as $$
