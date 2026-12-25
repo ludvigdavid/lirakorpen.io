@@ -6,8 +6,8 @@ const SUBTITLE = "Hitta match och samla laget", PRIVACY = "https://ludvigdavid.g
 const CATEGORIES = { primaryCategory: "SPORTS", secondaryCategory: "SOCIAL_NETWORKING" };
 // Players write to each other and create public games. There is no feed with likes or shares, and only pitches have a location.
 const YES = ["messagingAndChat", "userGeneratedContent"];
-const NO = ["advertising", "gambling", "healthOrWellnessTopics", "lootBox", "parentalControls", "ageAssurance", "socialMedia", "sharedLocation", "unrestrictedWebAccess"];
-const NONE = ["alcoholTobaccoOrDrugUseOrReferences", "contests", "datingAndRelationships", "gamblingSimulated", "gunsOrOtherWeapons", "medicalOrTreatmentInformation", "profanityOrCrudeHumor",
+const NO = ["advertising", "datingAndRelationships", "gambling", "healthOrWellnessTopics", "lootBox", "parentalControls", "ageAssurance", "socialMedia", "sharedLocation", "unrestrictedWebAccess"];
+const NONE = ["alcoholTobaccoOrDrugUseOrReferences", "contests", "gamblingSimulated", "gunsOrOtherWeapons", "medicalOrTreatmentInformation", "profanityOrCrudeHumor",
   "sexualContentGraphicAndNudity", "sexualContentOrNudity", "horrorOrFearThemes", "matureOrSuggestiveThemes", "violenceCartoonOrFantasy", "violenceRealisticProlongedGraphicOrSadistic", "violenceRealistic"];
 
 const app = await findApp();
@@ -19,7 +19,8 @@ async function look() {
   for (const l of (await api(`appInfos/${info.id}/appInfoLocalizations`)).data) console.log(`Info ${l.attributes.locale}: name ${l.attributes.name}, subtitle ${l.attributes.subtitle || "empty"}, privacy policy ${l.attributes.privacyPolicyUrl || "empty"}`);
   for (const k of ["primaryCategory", "secondaryCategory"]) console.log(`${k}: ${(await try404(api(`appInfos/${info.id}/${k}`))).data?.id || "empty"}`);
   const age = (await try404(api(`appInfos/${info.id}/ageRatingDeclaration`))).data;
-  console.log("Age rating: " + JSON.stringify(age?.attributes));
+  const now = (await api(`appInfos/${info.id}`)).data.attributes;
+  console.log("Age rating: " + JSON.stringify(age?.attributes) + ` gives ${now.appStoreAgeRating}`);
   console.log("Content rights: " + app.attributes.contentRightsDeclaration);
   const price = (await try404(api(`apps/${app.id}/appPriceSchedule`))).data;
   const prices = price && (await try404(api(`appPriceSchedules/${price.id}/manualPrices?include=appPricePoint`)));
