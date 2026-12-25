@@ -76,7 +76,9 @@ jobs:
           xcrun simctl launch "$DEV" se.lirakorpen.app
           mkdir -p "$RUNNER_TEMP/shots"; sleep 25
           xcrun simctl io "$DEV" screenshot "$RUNNER_TEMP/shots/start.png"
-          xcrun simctl spawn "$DEV" launchctl list | grep -q se.lirakorpen.app && echo "The app is still running" || { echo "::error::The app has stopped"; exit 1; }
+          # Through a file: "grep -q" on a pipe stops the list early, which pipefail then takes for a failure.
+          xcrun simctl spawn "$DEV" launchctl list > "$RUNNER_TEMP/running.txt"
+          grep -q se.lirakorpen.app "$RUNNER_TEMP/running.txt" && echo "The app is still running" || { echo "::error::The app has stopped"; exit 1; }
 
       - uses: actions/upload-artifact@v4
         if: inputs.mode == 'check'
@@ -129,8 +131,9 @@ jobs:
           xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/App.xcarchive" -exportOptionsPlist "$RUNNER_TEMP/ExportFile.plist" \
             -exportPath "$RUNNER_TEMP/ipa" "${AUTH[@]}" > "$RUNNER_TEMP/export.log" 2>&1 || { show "$RUNNER_TEMP/export.log"; tail -n 80 "$RUNNER_TEMP/export.log"; exit 1; }
           unzip -q "$RUNNER_TEMP"/ipa/*.ipa -d "$RUNNER_TEMP/unpacked"
-          codesign -d --entitlements - --xml "$RUNNER_TEMP/unpacked/Payload/App.app" 2>/dev/null | grep -q applesignin || { echo "::error::Sign in with Apple is missing from the signed app"; exit 1; }
-          codesign -d --entitlements - --xml "$RUNNER_TEMP/unpacked/Payload/App.app" 2>/dev/null | grep -q aps-environment || { echo "::error::Push notifications are missing from the signed app"; exit 1; }
+          codesign -d --entitlements - --xml "$RUNNER_TEMP/unpacked/Payload/App.app" > "$RUNNER_TEMP/entitlements.xml" 2>/dev/null
+          grep -q applesignin "$RUNNER_TEMP/entitlements.xml" || { echo "::error::Sign in with Apple is missing from the signed app"; exit 1; }
+          grep -q aps-environment "$RUNNER_TEMP/entitlements.xml" || { echo "::error::Push notifications are missing from the signed app"; exit 1; }
           echo "Entitlements OK"
           xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/App.xcarchive" -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
             -exportPath "$RUNNER_TEMP/export" "${AUTH[@]}" > "$RUNNER_TEMP/export.log" 2>&1 || { show "$RUNNER_TEMP/export.log"; tail -n 80 "$RUNNER_TEMP/export.log"; exit 1; }
