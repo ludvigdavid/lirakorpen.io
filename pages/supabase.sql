@@ -58,6 +58,11 @@ alter table public.lk_players add column if not exists guest boolean not null de
 -- Added in 1.1: an admin's check of the organiser's booking confirmation.
 alter table public.lk_games add column if not exists proof_verified boolean not null default false;
 
+-- Added in 1.59: when a game starts. A request without a decided day has a made-up date in starts, so it never starts, closes or drops out of the lists by itself.
+create or replace function public.lk_starts(g public.lk_games) returns timestamptz language sql immutable set search_path = public as $$
+  select case when coalesce((g.data ->> 'dateTbd')::boolean, false) then 'infinity'::timestamptz else g.starts end
+$$;
+
 -- Added in 1.6: Swish numbers live in their own tables, which no player can read directly.
 -- lk_contacts() and lk_game_swish() below hand them out only to the people who may see them.
 create table if not exists public.lk_contact (
@@ -509,7 +514,7 @@ begin
   select * into g from lk_games where id = p_game for update;
   if not found then raise exception 'Matchen finns inte.'; end if;
   if g.status <> 'open' then raise exception 'Matchen är inställd.'; end if;
-  if g.starts <= now() then raise exception 'Matchen har redan börjat.'; end if;
+  if lk_starts(g) <= now() then raise exception 'Matchen har redan börjat.'; end if;
   if p_role not in ('field', 'gk') then raise exception 'Okänd roll.'; end if;
   if not lk_can_see_game(g) then raise exception 'Matchen är bara för gruppens medlemmar.'; end if;
   -- 1.31: group members no longer get a head start; a game open to all is open to all at once.
@@ -546,7 +551,7 @@ begin
   end if;
   -- 1.15: the late-cancel rule starts once the pitch is booked (proof uploaded) and only for players who accepted the terms.
   -- 1.37.4: a game set up less than 24 hours before kick-off (free_cancel 0) is free to leave until the pitch is booked.
-  late := g.status = 'open' and (case when g.free_cancel = 0 then g.data ? 'proof' else now() > g.starts - make_interval(hours => g.free_cancel)
+  late := g.status = 'open' and (case when g.free_cancel = 0 then g.data ? 'proof' else now() > lk_starts(g) - make_interval(hours => g.free_cancel)
     and (not (g.data ? 'stage') or g.data ? 'proof') end) and coalesce((b.data ->> 'ok')::int, 0) >= coalesce((g.data ->> 'terms')::int, 0);
   update lk_bookings set status = 'cancelled' where id = b.id;
   perform lk_promote(g.id);
@@ -608,7 +613,7 @@ declare g lk_games; b record;
 begin
   -- 1.15: players who never accepted changed terms lose their spot at the cancel deadline.
   for b in select bk.id, bk.user_id, bk.guest, bk.game_id, gm.code, gm.data ->> 'title' as title from lk_bookings bk join lk_games gm on gm.id = bk.game_id
-      where gm.status = 'open' and gm.starts > now() and now() > gm.starts - make_interval(hours => gm.free_cancel)
+      where gm.status = 'open' and gm.starts > now() and now() > lk_starts(gm) - make_interval(hours => gm.free_cancel)
         and bk.status in ('confirmed', 'waitlisted') and bk.user_id <> gm.organiser
         and coalesce((bk.data ->> 'ok')::int, 0) < coalesce((gm.data ->> 'terms')::int, 0) loop
     update lk_bookings set status = 'removed', owes = false where id = b.id;
@@ -664,7 +669,7 @@ begin
   until_ms := case when coalesce(p_days, 0) > 0 then (extract(epoch from now() + make_interval(days => p_days)) * 1000)::bigint end;
   update lk_players set ban = jsonb_build_object('until', until_ms, 'reason', nullif(trim(p_reason), ''), 'by', auth.uid(), 'at', (extract(epoch from now()) * 1000)::bigint) where id = p_user;
   for b in select bk.id, bk.game_id, bk.guest, g.organiser, g.code, g.data ->> 'title' as title from lk_bookings bk join lk_games g on g.id = bk.game_id
-      where bk.user_id = p_user and bk.status in ('confirmed', 'waitlisted') and g.status = 'open' and g.starts > now() loop
+      where bk.user_id = p_user and bk.status in ('confirmed', 'waitlisted') and g.status = 'open' and lk_starts(g) > now() loop
     update lk_bookings set status = 'removed' where id = b.id;
     n := n + 1;
     if b.guest is null then perform lk_notify(b.organiser, p.short_name || ' är avstängd och togs bort från ' || b.title, '#g-' || b.code); end if;
@@ -775,7 +780,7 @@ begin
     end if;
   end loop;
   for b in select distinct bk.user_id, g.code, g.data ->> 'title' as title from lk_bookings bk join lk_games g on g.id = bk.game_id
-      where g.organiser = p_user and g.status = 'open' and g.starts > now() and bk.user_id <> p_user and bk.status in ('confirmed', 'waitlisted') loop
+      where g.organiser = p_user and g.status = 'open' and lk_starts(g) > now() and bk.user_id <> p_user and bk.status in ('confirmed', 'waitlisted') loop
     perform lk_notify(b.user_id, b.title || ' är inställd: arrangören finns inte längre', '#');
   end loop;
   insert into lk_audit (text) values (case when p_user = auth.uid() then 'Raderade sitt eget konto: ' else 'Tog bort användaren ' end || p.name || coalesce(' (' || p.email || ')', ''));
@@ -801,13 +806,13 @@ language sql stable security definer set search_path = public as $$
         'area', (select v.area from lk_venues v where v.data ->> 'name' = g.data ->> 'venue' limit 1),
         'capacity', g.capacity, 'min', g.min_players, 'nomax', coalesce((g.data ->> 'noMax')::boolean, false),
         'signed', (select count(*) from lk_bookings b where b.game_id = g.id and b.status = 'confirmed'))
-      order by g.starts)
+      order by lk_starts(g), g.starts)
       from lk_games g
-      where g.status = 'open' and g.starts > now() and coalesce(g.data ->> 'visibility', 'public') = 'public'
+      where g.status = 'open' and lk_starts(g) > now() and coalesce(g.data ->> 'visibility', 'public') = 'public'
         and not coalesce((g.data ->> 'membersOnly')::boolean, false)), '[]'),
     'groups', coalesce((select jsonb_agg(jsonb_build_object(
         'members', (select count(*) from lk_group_members m where m.group_id = gr.id and m.role <> 'pending'),
-        'upcoming', (select count(*) from lk_games g where g.group_id = gr.id and g.status = 'open' and g.starts > now())) order by gr.created_at)
+        'upcoming', (select count(*) from lk_games g where g.group_id = gr.id and g.status = 'open' and lk_starts(g) > now())) order by gr.created_at)
       from lk_groups gr), '[]'),
     'venues', coalesce((select jsonb_agg(jsonb_build_object('id', v.id, 'area', v.area, 'data', v.data) order by v.created_at) from lk_venues v), '[]'));
 $$;
@@ -1205,7 +1210,7 @@ language sql stable security definer set search_path = public as $$
     'l', (select count(*) from res where u = p.id and r < 0),
     'fav', (select venue from fav where u = p.id),
     'upcoming', (select count(*) from lk_bookings b join lk_games g on g.id = b.game_id where b.user_id = p.id and b.guest is null
-      and b.status = 'confirmed' and g.status <> 'cancelled' and g.starts + make_interval(mins => g.duration) >= now()))), '{}')
+      and b.status = 'confirmed' and g.status <> 'cancelled' and lk_starts(g) + make_interval(mins => g.duration) >= now()))), '{}')
   from lk_players p join peek k on k.u = p.id
   where auth.uid() is not null
 $$;
@@ -1381,7 +1386,7 @@ do $$ declare t text; begin
   end loop;
 end $$;
 
-create or replace function public.lk_schema_version() returns int language sql immutable as $$ select 33 $$;
+create or replace function public.lk_schema_version() returns int language sql immutable as $$ select 34 $$;
 grant execute on function public.lk_schema_version() to authenticated, anon;
 
 -- ---------- live updates ----------
