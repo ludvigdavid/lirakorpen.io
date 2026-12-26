@@ -2,7 +2,7 @@
 // App privacy, the EU trader question, content rights and countries are answered by hand in App Store Connect.
 import { api, findApp, link, EDITABLE } from "./asc.mjs";
 
-const SUBTITLE = "Hitta match och samla laget", PRIVACY = "https://ludvigdavid.github.io/lirakorpen.io/privacy.html";
+const SUBTITLE = "Fotboll utan krångel", PRIVACY = "https://ludvigdavid.github.io/lirakorpen.io/privacy.html";
 const CATEGORIES = { primaryCategory: "SPORTS", secondaryCategory: "SOCIAL_NETWORKING" };
 // Players write to each other and create public games. There is no feed with likes or shares, and only pitches have a location.
 const YES = ["messagingAndChat", "userGeneratedContent"];
