@@ -866,7 +866,7 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke execute on function public.lk_public() from public;
 grant execute on function public.lk_public() to anon, authenticated;
--- Someone who has a game's or group's own link (shared in a forum or chat) sees that one, without names of who has signed up.
+-- Someone who has a game's or group's own link (shared in a forum or chat) sees all about that one.
 create or replace function public.lk_public_item(p_code text) returns jsonb
 language sql stable security definer set search_path = public as $$
   with gs as (
@@ -877,14 +877,18 @@ language sql stable security definer set search_path = public as $$
   )
   select jsonb_build_object(
     'games', coalesce((select jsonb_agg(to_jsonb(gs) - 'created_at') from gs), '[]'),
-    'bookings', coalesce((select jsonb_agg(jsonb_build_object('id', b.id, 'game_id', b.game_id, 'role', b.role, 'status', b.status, 'guest', b.guest is not null, 'at', b.at, 'ok', b.data -> 'ok'))
+    'bookings', coalesce((select jsonb_agg(jsonb_build_object('id', b.id, 'game_id', b.game_id, 'user_id', b.user_id, 'role', b.role, 'status', b.status, 'guest', b.guest is not null, 'at', b.at, 'ok', b.data -> 'ok') order by b.at)
       from lk_bookings b join gs on gs.id = b.game_id where b.status in ('confirmed', 'waitlisted')), '[]'),
-    'players', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.short_name)) from lk_players p where p.id in (select organiser from gs)), '[]'),
+    'players', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.short_name)) from lk_players p where p.id in (select organiser from gs)
+      -- 1.75.5 (Ludvig): the link also shows who is playing and who is in the group, by short name ("Anders M"). A brought friend is only "Gäst".
+      or p.id in (select b.user_id from lk_bookings b join gs on gs.id = b.game_id where b.status in ('confirmed', 'waitlisted'))
+      or p.id in (select m.user_id from lk_group_members m join lk_groups gr on gr.id = m.group_id where gr.code = p_code and m.role <> 'pending')), '[]'),
     'groups', coalesce((select jsonb_agg(jsonb_build_object('id', gr.id, 'code', gr.code, 'priority_hours', gr.priority_hours,
       -- 1.75.2 (Ludvig): the group's own link shows its picture. From a game's link a group you have to ask to join comes without it.
       'data', case when gr.code = p_code or coalesce((gr.data ->> 'open')::boolean, false) then gr.data else gr.data - 'image' end,
       'upcoming', (select count(*) from lk_games g where g.group_id = gr.id and g.status = 'open' and lk_starts(g) > now()
         and coalesce(g.data ->> 'visibility', 'public') = 'public' and not coalesce((g.data ->> 'membersOnly')::boolean, false)),
+      'people', case when gr.code = p_code then (select jsonb_agg(jsonb_build_object('user', m.user_id, 'role', m.role)) from lk_group_members m where m.group_id = gr.id and m.role <> 'pending') end,
       'members', (select count(*) from lk_group_members m where m.group_id = gr.id and m.role <> 'pending'))) from lk_groups gr where gr.code = p_code or gr.id in (select group_id from gs)), '[]'));
 $$;
 revoke execute on function public.lk_public_item(text) from public;
