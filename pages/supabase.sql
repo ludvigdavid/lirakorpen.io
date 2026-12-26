@@ -885,17 +885,18 @@ language sql stable security definer set search_path = public as $$
       -- 1.75.5 (Ludvig): the link also shows who is playing and who is in the group, by short name ("Anders M"). A brought friend is only "Gäst".
       or p.id in (select b.user_id from lk_bookings b join gs on gs.id = b.game_id where b.status in ('confirmed', 'waitlisted'))
       or p.id in (select m.user_id from lk_group_members m join lk_groups gr on gr.id = m.group_id where gr.code = p_code and m.role <> 'pending')), '[]'),
-    'groups', coalesce((select jsonb_agg(jsonb_build_object('id', gr.id, 'code', gr.code, 'priority_hours', gr.priority_hours,
-      -- 1.75.2 (Ludvig): the group's own link shows its picture. From a game's link a group you have to ask to join comes without it.
-      'data', case when gr.code = p_code or coalesce((gr.data ->> 'open')::boolean, false) then gr.data else gr.data - 'image' end,
-      'upcoming', (select count(*) from lk_games g where g.group_id = gr.id and g.status = 'open' and lk_starts(g) > now()
+    'groups', coalesce((select jsonb_agg(jsonb_build_object('id', gr.id,
+      -- 1.82.1 (Ludvig: a link gives everything about that game or group, but nothing outside it): from a game's link only the group's name.
+      'code', case when gr.code = p_code then gr.code end, 'priority_hours', gr.priority_hours,
+      'data', case when gr.code = p_code then gr.data else jsonb_build_object('name', gr.data -> 'name', 'abbr', gr.data -> 'abbr') end,
+      'upcoming', (select count(*) from lk_games g where gr.code = p_code and g.group_id = gr.id and g.status = 'open' and lk_starts(g) > now()
         and coalesce(g.data ->> 'visibility', 'public') = 'public' and not coalesce((g.data ->> 'membersOnly')::boolean, false)),
       'people', case when gr.code = p_code then (select jsonb_agg(jsonb_build_object('user', m.user_id,
         -- 1.80 (Ludvig): the owner is shown, but not who runs the whole app.
         'role', case when p.role = 'admin' and m.user_id is distinct from gr.created_by then 'member' else m.role end))
         from lk_group_members m join lk_players p on p.id = m.user_id where m.group_id = gr.id and m.role <> 'pending') end,
       'owner', case when gr.code = p_code then gr.created_by end,
-      'members', (select count(*) from lk_group_members m where m.group_id = gr.id and m.role <> 'pending'))) from lk_groups gr where gr.code = p_code or gr.id in (select group_id from gs)), '[]'));
+      'members', (select count(*) from lk_group_members m where gr.code = p_code and m.group_id = gr.id and m.role <> 'pending'))) from lk_groups gr where gr.code = p_code or gr.id in (select group_id from gs)), '[]'));
 $$;
 revoke execute on function public.lk_public_item(text) from public;
 grant execute on function public.lk_public_item(text) to anon, authenticated;
@@ -1508,7 +1509,6 @@ $$;
 create or replace function public.lk_guest_sees_group(p_group text) returns boolean
 language sql stable security definer set search_path = public as $$
   select exists (select 1 from lk_group_members where group_id = p_group and user_id = auth.uid())
-    or exists (select 1 from lk_bookings b join lk_games g on g.id = b.game_id where g.group_id = p_group and b.user_id = auth.uid())
 $$;
 -- The people a guest has something to do with: same game (or its organiser), same group, or a conversation.
 create or replace function public.lk_guest_knows(p uuid) returns boolean
