@@ -1,7 +1,7 @@
 {
-  "name": "Lirakorpen",
-  "short_name": "Lirakorpen",
-  "description": "Boka och anmäl dig till amatörfotboll.",
+  "name": "Lirafotboll",
+  "short_name": "Lirafotboll",
+  "description": "Fotboll utan krångel. Hitta en match och anmäl dig.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
