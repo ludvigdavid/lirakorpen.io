@@ -871,10 +871,9 @@ create or replace function public.lk_public_item(p_code text) returns jsonb
 language sql stable security definer set search_path = public as $$
   with gs as (
     -- 1.75.1 (Ludvig): the link shows all about the game, also one that is only for a group's members. Joining still takes a member (lk_join).
-    -- 1.75.2: a group's link also brings its coming games, except private ones and those only for members.
+    -- 1.75.4 (Ludvig): a group's link also brings all its coming games.
     select * from lk_games g where g.code = p_code
-      or (g.group_id in (select id from lk_groups where code = p_code) and g.status = 'open' and lk_starts(g) > now()
-        and coalesce(g.data ->> 'visibility', 'public') = 'public' and not coalesce((g.data ->> 'membersOnly')::boolean, false))
+      or (g.group_id in (select id from lk_groups where code = p_code) and g.status = 'open' and lk_starts(g) > now())
   )
   select jsonb_build_object(
     'games', coalesce((select jsonb_agg(to_jsonb(gs) - 'created_at') from gs), '[]'),
