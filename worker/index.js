@@ -12,9 +12,10 @@ async function invite(url) {
   // The code only: a group's invite key never leaves the link.
   const code = (url.search.match(/^\?([A-Za-z0-9_-]{4,40})/) || [])[1];
   if (!page.ok || !code) return page;
-  let html = await page.text();
+  let html = await page.text(), status = "";
   try {
-    const res = await fetch(`${CARD}?c=${code}&t=json`, { signal: AbortSignal.timeout(2500) });
+    const res = await fetch(`${CARD}?c=${code}&t=json`, { signal: AbortSignal.timeout(5000) });
+    status = res.status + (res.ok ? "" : " " + (await res.clone().text()).slice(0, 120));
     if (res.ok) {
       const card = await res.json(), image = `${url.origin}/card.png?c=${code}&v=${card.v}`;
       const set = (key, value) => { html = html.replace(new RegExp(`(<meta (?:property|name)="${key}" content=")[^"]*`), (_, start) => start + esc(value)); };
@@ -23,7 +24,8 @@ async function invite(url) {
       set("og:image", image);
       html = html.replace(/<title>[^<]*/, () => "<title>" + esc(card.title));
     }
-  } catch (err) { console.warn("no preview", err.message); }
+  } catch (err) { status += " " + err.name + ": " + err.message; }
+  if (status !== "200") { console.warn("no preview", status); html = html.replace("</head>", () => `<meta name="preview-status" content="${esc(status)}">\n</head>`); }
   return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
 }
 
