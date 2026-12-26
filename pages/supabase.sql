@@ -1,4 +1,4 @@
--- Lirakorpen: database for the static app on GitHub Pages.
+-- Lirafotboll (called Lirakorpen until 2026-12-26; the bucket and @lirakorpen.invalid keep the old name because accounts and files use it): database for the static app on GitHub Pages.
 -- Run the whole file once in Supabase > SQL Editor. Running it again is safe.
 -- All tables start with lk_ so they never collide with other apps in the same project.
 -- Booking rules (spots, waitlist, late cancels, bans) run here, in the database,
@@ -1009,11 +1009,11 @@ begin
     other := substr(new.thread, 9)::uuid;
     if new.sender = other then
       for a in select id from lk_players where role = 'admin' and id <> new.sender loop
-        perform lk_notify(a, 'Nytt meddelande till Lirakorpen från ' || nm, '#dm-' || new.thread);
+        perform lk_notify(a, 'Nytt meddelande till Lirafotboll från ' || nm, '#dm-' || new.thread);
       end loop;
       delete from lk_dm_state where thread = new.thread;
     else
-      perform lk_notify(other, 'Lirakorpen har svarat på ditt meddelande', '#dm-' || new.thread);
+      perform lk_notify(other, 'Lirafotboll har svarat på ditt meddelande', '#dm-' || new.thread);
       insert into lk_dm_state (thread, handled_at) values (new.thread, now()) on conflict (thread) do update set handled_at = now();
     end if;
   else
@@ -1176,7 +1176,7 @@ alter table public.lk_messages drop constraint if exists lk_messages_sys_check;
 alter table public.lk_messages add constraint lk_messages_sys_check check (not sys or (group_id is not null and char_length(body) <= 300 and body ~ '^.{1,80} (gick med i gruppen|startade en omröstning: .+|skapade matchen .+|bekräftade matchen .+|bokade planen för .+|ställde in matchen .+)$'));
 -- 1.34.5 (Ludvig): indoor halls in the Göteborg area. Added once by id; admins edit or remove them in the app.
 insert into public.lk_venues (id, area, data) values
-  ('gbg-lundbystrand', 'Göteborg', '{"name": "Lundbystrandshallen", "place": "Lundby", "kind": "indoor", "sizes": "Sporthall", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": "Används av Korpen för inomhusfotboll"}'::jsonb),
+  ('gbg-lundbystrand', 'Göteborg', '{"name": "Lundbystrandshallen", "place": "Lundby", "kind": "indoor", "sizes": "Sporthall", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": "Inomhusfotboll"}'::jsonb),
   ('gbg-lundbyskolan', 'Göteborg', '{"name": "Lundbyskolans sporthallar", "place": "Lundby", "kind": "indoor", "sizes": "Sporthall", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": "Två fullstora hallar, öppnade 2024"}'::jsonb),
   ('gbg-valhallahall', 'Göteborg', '{"name": "Valhalla sporthallar", "place": "Johanneberg", "kind": "indoor", "sizes": "Sporthall", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": ""}'::jsonb),
   ('gbg-angeredarena', 'Göteborg', '{"name": "Angered Arena, idrottshallar", "place": "Angered", "kind": "indoor", "sizes": "Sporthall", "book": "https://bokningochbidrag.goteborg.se/gbg_login/login.html", "info": "", "note": ""}'::jsonb),
@@ -1805,7 +1805,7 @@ revoke execute on function public.lk_sees_members(text), public.lk_member_counts
 grant execute on function public.lk_sees_members(text), public.lk_member_counts() to authenticated;
 
 -- 1.50 (beta): username accounts need "Confirm email" off, which covers the whole Supabase project (shared with other apps).
--- So password sign-ups are only allowed for Lirakorpen usernames; nobody can claim a real e-mail address with a password.
+-- So password sign-ups are only allowed for Lirafotboll usernames; nobody can claim a real e-mail address with a password.
 -- Usernames live at the reserved .invalid domain, which nobody can register, so reset mails can never reach anyone.
 create or replace function public.lk_password_signup_guard() returns trigger
 language plpgsql security definer set search_path = public as $$
@@ -1892,3 +1892,8 @@ create policy lk_proof_insert on storage.objects for insert to authenticated wit
   and (public.lk_organises((storage.foldername(name))[2]) or public.lk_is_admin()));
 create policy lk_proof_delete on storage.objects for delete to authenticated using (
   bucket_id = 'lirakorpen' and (owner = auth.uid() or public.lk_is_admin()));
+
+-- 1.84.0: the app is now called Lirafotboll. The word filter's message keeps the old name until the iPhone app 1.58.1 is replaced
+-- (it only knows the English text for that one); the page shows the new name.
+update public.lk_notifs set text = replace(text, 'Lirakorpen', 'Lirafotboll') where text like '%Lirakorpen%';
+update public.lk_venues set data = jsonb_set(data, '{note}', '"Inomhusfotboll"') where id = 'gbg-lundbystrand' and data->>'note' = 'Används av Korpen för inomhusfotboll';

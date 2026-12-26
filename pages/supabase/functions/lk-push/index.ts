@@ -1,4 +1,4 @@
-// Lirakorpen push sender (Supabase Edge Function "lk-push").
+// Lirafotboll push sender (Supabase Edge Function "lk-push").
 // The database calls it with {"id": <notification id>} each time a notification is created. It sends the notification once
 // to every browser (web push) and iPhone app (Apple's push service, APNs) where that player turned push on.
 // Open the function's address in a browser to see whether the setup works; the app asks the same before it offers push.
@@ -49,7 +49,7 @@ async function sendApple(device: string, text: string, link: string, id: string)
     method: "POST",
     headers: { authorization: "bearer " + (await apnsJwt()), "apns-topic": APP_ID, "apns-push-type": "alert", "apns-priority": "10",
       "apns-expiration": String(Math.floor(Date.now() / 1000) + 86400), "apns-collapse-id": id.slice(0, 64) },
-    body: JSON.stringify({ aps: { alert: { title: "Lirakorpen", body: text }, sound: "default" }, link }),
+    body: JSON.stringify({ aps: { alert: { title: "Lirafotboll", body: text }, sound: "default" }, link }),
   });
   if (res.ok) { await res.body?.cancel(); return ""; }
   return ((await res.json().catch(() => ({}))).reason as string) ?? "HTTP " + res.status;
@@ -79,7 +79,7 @@ async function send(id: unknown) {
   const { data: n } = await sb.from("lk_notifs").update({ pushed: true }).eq("id", id).eq("pushed", false).select().maybeSingle();
   if (!n) return reply({ sent: 0 });
   const { data: subs } = await sb.from("lk_push_subs").select("endpoint, p256dh, auth").eq("user_id", n.user_id);
-  const link = n.link || "", payload = JSON.stringify({ title: "Lirakorpen", body: n.text, link, tag: n.id });
+  const link = n.link || "", payload = JSON.stringify({ title: "Lirafotboll", body: n.text, link, tag: n.id });
   let sent = 0;
   await Promise.all((subs ?? []).map(async (s) => {
     let gone = false;

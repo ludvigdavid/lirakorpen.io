@@ -1,6 +1,6 @@
 name: iPhone app to TestFlight
 
-# Builds Lirakorpen as an iPhone app on a GitHub Mac and uploads it to App Store Connect (TestFlight).
+# Builds Lirafotboll as an iPhone app on a GitHub Mac and uploads it to App Store Connect (TestFlight).
 # Start it by hand under Actions > "iPhone app to TestFlight" > Run workflow.
 # Needs these repository secrets: APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (the whole .p8 file).
 on:

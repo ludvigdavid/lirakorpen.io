@@ -1,4 +1,4 @@
-// Lirakorpen: breaks the link to Apple when a player deletes their account (Supabase Edge Function "apple-revoke").
+// Lirafotboll: breaks the link to Apple when a player deletes their account (Supabase Edge Function "apple-revoke").
 // The iPhone app posts {"code": <fresh authorization code from Apple>} with the player's own session, just before the deletion.
 // Nothing is stored. Open the function's address in a browser to see whether the setup works.
 // Secrets needed (Edge Functions > Secrets): APPLE_TEAM_ID, APPLE_KEY_ID, APPLE_KEY_P8 (a key with Sign in with Apple turned on).
