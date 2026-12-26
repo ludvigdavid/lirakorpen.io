@@ -1,5 +1,5 @@
 // lirafotboll.se (Cloudflare Worker). Serves the app from GitHub Pages and gives every invite link its own preview in chats:
-//   /m/?CODE and /g/?CODE.KEY  the small invite pages, with day, time and pitch filled in
+//   /m/CODE and /g/CODE.KEY    (also /m/?CODE and /g/?CODE.KEY, the older form) the small invite pages, with day, time and pitch filled in
 //   /card.png?c=CODE           the picture, made by the Supabase Edge Function "lk-card"
 // Everything else is passed on as it is. If the preview can't be made the general one is used, so a link always opens.
 const PAGES = "https://ludvigdavid.github.io/lirakorpen.io";
@@ -10,9 +10,11 @@ async function invite(url) {
   const folder = url.pathname.slice(0, 3); // "/m/" or "/g/"
   const page = await fetch(PAGES + folder);
   // The code only: a group's invite key never leaves the link.
-  const code = (url.search.match(/^\?([A-Za-z0-9_-]{4,40})/) || [])[1];
+  const inPath = url.pathname.slice(3), code = ((inPath || url.search.slice(1)).match(/^([A-Za-z0-9_-]{4,40})/) || [])[1];
   if (!page.ok || !code) return page;
   let html = await page.text(), status = "";
+  // The page reads what follows the "?"; here it stands in the path.
+  if (inPath) html = html.replace("location.search", "location.pathname.slice(3)");
   try {
     const res = await fetch(`${CARD}?c=${code}&t=json`, { signal: AbortSignal.timeout(5000) });
     status = res.status + (res.ok ? "" : " " + (await res.clone().text()).slice(0, 120));
@@ -42,7 +44,7 @@ export default {
     if (url.hostname.startsWith("www.")) { url.hostname = url.hostname.slice(4); return Response.redirect(url.href, 301); }
     if (request.method !== "GET" && request.method !== "HEAD") return new Response("Method not allowed", { status: 405 });
     if (url.pathname === "/m" || url.pathname === "/g") { url.pathname += "/"; return Response.redirect(url.href, 301); }
-    if (url.pathname === "/m/" || url.pathname === "/g/") return invite(url);
+    if (/^\/[mg]\/[A-Za-z0-9_.-]*$/.test(url.pathname) && !url.pathname.endsWith("index.html")) return invite(url);
     if (url.pathname === "/card.png") return picture(url);
     const headers = new Headers();
     for (const h of ["If-None-Match", "If-Modified-Since", "Range"]) if (request.headers.has(h)) headers.set(h, request.headers.get(h));
