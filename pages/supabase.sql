@@ -876,7 +876,9 @@ language sql stable security definer set search_path = public as $$
       or (g.group_id in (select id from lk_groups where code = p_code) and g.status = 'open' and lk_starts(g) > now())
   )
   select jsonb_build_object(
-    'games', coalesce((select jsonb_agg(to_jsonb(gs) - 'created_at') from gs), '[]'),
+    'games', coalesce((select jsonb_agg(to_jsonb(gs) - 'created_at'
+      -- Only that there is a booking confirmation, not its file.
+      || case when gs.data ? 'proof' then jsonb_build_object('data', gs.data || jsonb_build_object('proof', jsonb_build_object('at', gs.data -> 'proof' -> 'at'))) else '{}' end) from gs), '[]'),
     'bookings', coalesce((select jsonb_agg(jsonb_build_object('id', b.id, 'game_id', b.game_id, 'user_id', b.user_id, 'role', b.role, 'status', b.status, 'guest', b.guest is not null, 'at', b.at, 'ok', b.data -> 'ok') order by b.at)
       from lk_bookings b join gs on gs.id = b.game_id where b.status in ('confirmed', 'waitlisted')), '[]'),
     'players', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.short_name)) from lk_players p where p.id in (select organiser from gs)
@@ -1703,7 +1705,7 @@ do $$ declare t text; begin
 end $$;
 
 -- ---------- booking confirmations (files) ----------
--- Private bucket: signed-in players can view, only the game's organiser (or an admin) can upload.
+-- Private bucket: those in the game can view, only the game's organiser (or an admin) can upload.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('lirakorpen', 'lirakorpen', false, 5242880, array['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/gif', 'application/pdf'])
 on conflict (id) do update set public = false, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
@@ -1711,7 +1713,16 @@ on conflict (id) do update set public = false, file_size_limit = excluded.file_s
 drop policy if exists lk_proof_read on storage.objects;
 drop policy if exists lk_proof_insert on storage.objects;
 drop policy if exists lk_proof_delete on storage.objects;
-create policy lk_proof_read on storage.objects for select to authenticated using (bucket_id = 'lirakorpen');
+-- 1.75.6 (Ludvig): the booking confirmation is only for those in the game, its organiser and admins. Files are named proofs/<game id>/<file>.
+create or replace function public.lk_sees_proof(p_name text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select lk_is_admin()
+    or exists (select 1 from lk_games g where g.id = split_part(p_name, '/', 2) and g.organiser = auth.uid())
+    or exists (select 1 from lk_bookings b where b.game_id = split_part(p_name, '/', 2) and b.user_id = auth.uid() and b.guest is null and b.status = 'confirmed')
+$$;
+revoke execute on function public.lk_sees_proof(text) from public, anon;
+grant execute on function public.lk_sees_proof(text) to authenticated;
+create policy lk_proof_read on storage.objects for select to authenticated using (bucket_id = 'lirakorpen' and (owner = auth.uid() or public.lk_sees_proof(name)));
 create policy lk_proof_insert on storage.objects for insert to authenticated with check (
   bucket_id = 'lirakorpen' and (storage.foldername(name))[1] = 'proofs'
   and (public.lk_organises((storage.foldername(name))[2]) or public.lk_is_admin()));
