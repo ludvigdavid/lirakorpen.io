@@ -7,7 +7,7 @@ self.addEventListener("push", (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data ? e.data.text() : "" }; }
   const base = self.registration.scope;
-  e.waitUntil(self.registration.showNotification(d.title || "Lirafotboll", {
+  e.waitUntil(self.registration.showNotification((d.title || "Lirafotboll").replace("Lirakorpen", "Lirafotboll"), {
     body: d.body || "",
     icon: base + "icon-192.png",
     badge: base + "badge-72.png",
