@@ -48,3 +48,9 @@ jobs:
         env:
           DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: psql "$DB_URL" -Atc "select 'NOPOS ' || id || ' | ' || area || ' | ' || (data->>'name') || ' | ' || coalesce(data->>'place','') from public.lk_venues where not (data ? 'lat') order by 1" -c "select 'WITHPOS ' || count(*) from public.lk_venues where data ? 'lat'"
+      - name: Group roles (counts only, no names)
+        continue-on-error: true
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          psql "$DB_URL" -Atc "select 'GROUP members=' || count(*) || ' owner_in_group=' || coalesce(bool_or(m.user_id = g.created_by), false) || ' owner_runs_app=' || coalesce(bool_or(m.user_id = g.created_by and p.role = 'admin'), false) || ' app_admin_stored_as=' || coalesce(string_agg(m.role, ',') filter (where p.role = 'admin'), '-') from public.lk_groups g join public.lk_group_members m on m.group_id = g.id join public.lk_players p on p.id = m.user_id group by g.id order by 1"

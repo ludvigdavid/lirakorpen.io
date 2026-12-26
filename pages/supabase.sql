@@ -890,7 +890,11 @@ language sql stable security definer set search_path = public as $$
       'data', case when gr.code = p_code or coalesce((gr.data ->> 'open')::boolean, false) then gr.data else gr.data - 'image' end,
       'upcoming', (select count(*) from lk_games g where g.group_id = gr.id and g.status = 'open' and lk_starts(g) > now()
         and coalesce(g.data ->> 'visibility', 'public') = 'public' and not coalesce((g.data ->> 'membersOnly')::boolean, false)),
-      'people', case when gr.code = p_code then (select jsonb_agg(jsonb_build_object('user', m.user_id, 'role', m.role)) from lk_group_members m where m.group_id = gr.id and m.role <> 'pending') end,
+      'people', case when gr.code = p_code then (select jsonb_agg(jsonb_build_object('user', m.user_id,
+        -- 1.80 (Ludvig): the owner is shown, but not who runs the whole app.
+        'role', case when p.role = 'admin' and m.user_id is distinct from gr.created_by then 'member' else m.role end))
+        from lk_group_members m join lk_players p on p.id = m.user_id where m.group_id = gr.id and m.role <> 'pending') end,
+      'owner', case when gr.code = p_code then gr.created_by end,
       'members', (select count(*) from lk_group_members m where m.group_id = gr.id and m.role <> 'pending'))) from lk_groups gr where gr.code = p_code or gr.id in (select group_id from gs)), '[]'));
 $$;
 revoke execute on function public.lk_public_item(text) from public;
