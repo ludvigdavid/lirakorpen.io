@@ -2,5 +2,7 @@
   // The routes for the domain are added here once it is active in Cloudflare.
   "name": "lirafotboll",
   "main": "index.js",
-  "compatibility_date": "2026-12-01"
+  "compatibility_date": "2026-12-01",
+  // The workers.dev address is only for testing until lirafotboll.se is active. Then set it to false.
+  "workers_dev": true
 }
