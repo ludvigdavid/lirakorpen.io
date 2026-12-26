@@ -871,7 +871,10 @@ create or replace function public.lk_public_item(p_code text) returns jsonb
 language sql stable security definer set search_path = public as $$
   with gs as (
     -- 1.75.1 (Ludvig): the link shows all about the game, also one that is only for a group's members. Joining still takes a member (lk_join).
+    -- 1.75.2: a group's link also brings its coming games, except private ones and those only for members.
     select * from lk_games g where g.code = p_code
+      or (g.group_id in (select id from lk_groups where code = p_code) and g.status = 'open' and lk_starts(g) > now()
+        and coalesce(g.data ->> 'visibility', 'public') = 'public' and not coalesce((g.data ->> 'membersOnly')::boolean, false))
   )
   select jsonb_build_object(
     'games', coalesce((select jsonb_agg(to_jsonb(gs) - 'created_at') from gs), '[]'),
@@ -879,8 +882,8 @@ language sql stable security definer set search_path = public as $$
       from lk_bookings b join gs on gs.id = b.game_id where b.status in ('confirmed', 'waitlisted')), '[]'),
     'players', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.short_name)) from lk_players p where p.id in (select organiser from gs)), '[]'),
     'groups', coalesce((select jsonb_agg(jsonb_build_object('id', gr.id, 'code', gr.code, 'priority_hours', gr.priority_hours,
-      -- 1.62.1 (Ludvig): the picture of a group you have to ask to join is only for its members.
-      'data', case when coalesce((gr.data ->> 'open')::boolean, false) then gr.data else gr.data - 'image' end,
+      -- 1.75.2 (Ludvig): the group's own link shows its picture. From a game's link a group you have to ask to join comes without it.
+      'data', case when gr.code = p_code or coalesce((gr.data ->> 'open')::boolean, false) then gr.data else gr.data - 'image' end,
       'upcoming', (select count(*) from lk_games g where g.group_id = gr.id and g.status = 'open' and lk_starts(g) > now()
         and coalesce(g.data ->> 'visibility', 'public') = 'public' and not coalesce((g.data ->> 'membersOnly')::boolean, false)),
       'members', (select count(*) from lk_group_members m where m.group_id = gr.id and m.role <> 'pending'))) from lk_groups gr where gr.code = p_code or gr.id in (select group_id from gs)), '[]'));
