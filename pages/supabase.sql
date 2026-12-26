@@ -845,23 +845,23 @@ create or replace function public.lk_public() returns jsonb
 language sql stable security definer set search_path = public as $$
   select jsonb_build_object(
     'games', coalesce((select jsonb_agg(jsonb_build_object(
-        'day', to_char(g.starts at time zone 'Europe/Stockholm', 'YYYY-MM-DD'),
+        -- 1.82 (Ludvig): not even in the data. The iPhone app 1.58.1 needs a date to work; with tbd it shows a question mark instead of a day.
+        'day', to_char(now() at time zone 'Europe/Stockholm', 'YYYY-MM-DD'), 'tbd', true,
         'title', nullif(btrim(g.data ->> 'title'), ''),
-        'tbd', coalesce((g.data ->> 'dateTbd')::boolean, false),
         'inout', coalesce(g.data ->> 'inout', case when g.data ->> 'surface' = 'indoor' then 'indoor' else 'outdoor' end),
         'level', g.data ->> 'level',
         'planning', g.data ->> 'stage' = 'planning',
-        'area', (select v.area from lk_venues v where v.data ->> 'name' = g.data ->> 'venue' limit 1),
         'capacity', g.capacity, 'min', g.min_players, 'nomax', coalesce((g.data ->> 'noMax')::boolean, false),
         'signed', (select count(*) from lk_bookings b where b.game_id = g.id and b.status = 'confirmed'))
       order by lk_starts(g), g.starts)
       from lk_games g
       where g.status = 'open' and lk_starts(g) > now() and coalesce(g.data ->> 'visibility', 'public') = 'public'
-        and not coalesce((g.data ->> 'membersOnly')::boolean, false)), '[]'),
+        and not coalesce((g.data ->> 'membersOnly')::boolean, false)
+        and not exists (select 1 from lk_bookings b where b.game_id = g.id and b.user_id = auth.uid() and b.status in ('confirmed', 'waitlisted'))), '[]'),
     'groups', coalesce((select jsonb_agg(jsonb_build_object(
         'members', (select count(*) from lk_group_members m where m.group_id = gr.id and m.role <> 'pending'),
         'upcoming', (select count(*) from lk_games g where g.group_id = gr.id and g.status = 'open' and lk_starts(g) > now())) order by gr.created_at)
-      from lk_groups gr), '[]'),
+      from lk_groups gr where not exists (select 1 from lk_group_members m where m.group_id = gr.id and m.user_id = auth.uid())), '[]'),
     'venues', coalesce((select jsonb_agg(jsonb_build_object('id', v.id, 'area', v.area, 'data', v.data) order by v.created_at) from lk_venues v), '[]'));
 $$;
 revoke execute on function public.lk_public() from public;
@@ -1215,12 +1215,18 @@ insert into public.lk_venues (id, area, data) values
   ('ler-flodanova', 'Lerum', '{"name": "Floda Nova, hall A och B", "place": "Floda", "kind": "indoor", "sizes": "", "book": "https://lerum.rbok.se/", "info": "", "note": ""}'::jsonb)
 on conflict (id) do nothing;
 -- 1.35 (Ludvig): a group is either open (anyone joins straight away) or by request (admins let people in). lk_groups.data.open = true means open.
+create or replace function public.lk_open_group(g text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from lk_groups where id = g and coalesce((data ->> 'open')::boolean, false))
+$$;
+revoke execute on function public.lk_open_group(text) from public, anon;
+grant execute on function public.lk_open_group(text) to authenticated;
 drop policy if exists lk_members_insert on public.lk_group_members;
 create policy lk_members_insert on public.lk_group_members for insert to authenticated with check (
   public.lk_is_admin() or public.lk_group_admin(group_id)
   or (user_id = auth.uid() and not public.lk_is_banned() and (role = 'pending'
       or exists (select 1 from public.lk_groups g where g.id = group_id and g.created_by = auth.uid())
-      or (role = 'member' and exists (select 1 from public.lk_groups g where g.id = group_id and coalesce((g.data->>'open')::boolean, false))))));
+      or (role = 'member' and public.lk_open_group(group_id)))));
 -- 1.36.2 (Ludvig): the organiser can move a game into a group afterwards, but only into a group they belong to.
 create or replace function public.lk_game_group_guard() returns trigger language plpgsql security definer set search_path = public as $$
 begin
@@ -1487,6 +1493,54 @@ from (values
   ('sth1-johannes-bollplan', 'Norra innerstaden, Cederdalsgatan 7', 'Norra innerstaden, Cedersdalsgatan 7', null, null),
   ('sth2-hogdalens-idrottshall', 'Enskede-Årsta-Vantör', 'Enskede-Årsta-Vantör, Rangstaplan 2', null, null)
 ) as n(id, was, now, lat, lng) where v.id = n.id and v.data ->> 'place' = n.was;
+-- 1.82 (Ludvig: sensitive information is hidden by default, also in the database). Who gets which rows:
+--   signed out: only lk_public() (no day, place, price or people) and what they have a link to (lk_public_item).
+--   guest sign-in: the same, plus the games and groups they are in, and the people there.
+--   signed in: public games and the list of groups. Games by link only when they are in it, in the group, or through the link itself.
+--   group members: the group's chat, members and games. Organisers and admins as before.
+create or replace function public.lk_reads_game(g public.lk_games) returns boolean
+language sql stable security definer set search_path = public as $$
+  select lk_can_see_game(g) and (g.organiser = auth.uid() or lk_is_admin()
+    or (not lk_is_guest() and coalesce(g.data ->> 'visibility', 'public') = 'public')
+    or exists (select 1 from lk_bookings b where b.game_id = g.id and b.user_id = auth.uid())
+    or (g.group_id is not null and exists (select 1 from lk_group_members m where m.group_id = g.group_id and m.user_id = auth.uid() and m.role <> 'pending')))
+$$;
+create or replace function public.lk_guest_sees_group(p_group text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from lk_group_members where group_id = p_group and user_id = auth.uid())
+    or exists (select 1 from lk_bookings b join lk_games g on g.id = b.game_id where g.group_id = p_group and b.user_id = auth.uid())
+$$;
+-- The people a guest has something to do with: same game (or its organiser), same group, or a conversation.
+create or replace function public.lk_guest_knows(p uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select p = auth.uid()
+    or exists (select 1 from lk_bookings b join lk_games g on g.id = b.game_id where b.user_id = auth.uid() and (g.organiser = p
+      or exists (select 1 from lk_bookings o where o.game_id = b.game_id and o.user_id = p and b.status in ('confirmed', 'waitlisted'))))
+    or exists (select 1 from lk_group_members a join lk_group_members b on b.group_id = a.group_id where a.user_id = auth.uid() and a.role <> 'pending' and b.user_id = p and b.role <> 'pending')
+    or exists (select 1 from lk_dms d where d.sender = p and lk_thread_mine(d.thread) and not lk_is_admin())
+$$;
+revoke execute on function public.lk_reads_game(public.lk_games), public.lk_guest_sees_group(text), public.lk_guest_knows(uuid) from public, anon;
+grant execute on function public.lk_reads_game(public.lk_games), public.lk_guest_sees_group(text), public.lk_guest_knows(uuid) to authenticated;
+drop policy if exists lk_games_read on public.lk_games;
+create policy lk_games_read on public.lk_games for select to authenticated using (public.lk_reads_game(lk_games));
+drop policy if exists lk_groups_read on public.lk_groups;
+create policy lk_groups_read on public.lk_groups for select to authenticated using (not public.lk_is_guest() or public.lk_guest_sees_group(id));
+drop policy if exists lk_players_read on public.lk_players;
+create policy lk_players_read on public.lk_players for select to authenticated using (not public.lk_is_guest() or id = auth.uid() or public.lk_guest_knows(id));
+drop policy if exists lk_ratings_read on public.lk_ratings;
+create policy lk_ratings_read on public.lk_ratings for select to authenticated using (not public.lk_is_guest() or auth.uid() in (by_user, to_user));
+drop policy if exists lk_messages_read on public.lk_messages;
+create policy lk_messages_read on public.lk_messages for select to authenticated using (
+  case when game_id is not null then public.lk_sees_players(game_id) when group_id is not null then public.lk_in_group(group_id) or public.lk_is_admin() else public.lk_is_admin() end);
+-- A guest doesn't know who runs the app, so the database tells the admins about a guest's report (lk_dm_notify already does for messages).
+create or replace function public.lk_guest_report() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if lk_is_guest() then perform lk_notify(p.id, 'Ny rapport från en gäst', '#admin') from lk_players p where p.role = 'admin'; end if;
+  return new;
+end $$;
+drop trigger if exists lk_guest_report on public.lk_reports;
+create trigger lk_guest_report after insert on public.lk_reports for each row execute function public.lk_guest_report();
 -- 1.39: sign-ups without names, for games whose players you may not see.
 create or replace function public.lk_booking_counts() returns jsonb
 language sql stable security definer set search_path = public as $$
@@ -1494,7 +1548,7 @@ language sql stable security definer set search_path = public as $$
       'guest', b.guest is not null, 'at', b.at, 'ok', b.data -> 'ok')), '[]')
   from lk_bookings b join lk_games g on g.id = b.game_id
   where auth.uid() is not null and b.status in ('confirmed', 'waitlisted') and b.user_id <> auth.uid()
-    and lk_can_see_game(g) and not lk_sees_players(b.game_id)
+    and lk_reads_game(g) and not lk_sees_players(b.game_id)
 $$;
 
 -- 1.39: profile statistics, counted over every game (players can no longer read every booking).
@@ -1530,7 +1584,7 @@ language sql stable security definer set search_path = public as $$
     'upcoming', (select count(*) from lk_bookings b join lk_games g on g.id = b.game_id where b.user_id = p.id and b.guest is null
       and b.status = 'confirmed' and g.status <> 'cancelled' and lk_starts(g) + make_interval(mins => g.duration) >= now()))), '{}')
   from lk_players p join peek k on k.u = p.id
-  where auth.uid() is not null
+  where auth.uid() is not null and (not lk_is_guest() or lk_guest_knows(p.id))
 $$;
 revoke execute on function public.lk_sees_players(text), public.lk_booking_counts(), public.lk_player_stats() from public, anon;
 grant execute on function public.lk_sees_players(text), public.lk_booking_counts(), public.lk_player_stats() to authenticated;
@@ -1623,7 +1677,7 @@ create trigger lk_groups_owner_guard before update on public.lk_groups for each 
 create or replace function public.lk_sees_members(g text) returns boolean
 language sql stable security definer set search_path = public as $$
   select public.lk_is_admin()
-    or exists (select 1 from lk_groups where id = g and coalesce((data ->> 'open')::boolean, false))
+    or (not lk_is_guest() and exists (select 1 from lk_groups where id = g and coalesce((data ->> 'open')::boolean, false)))
     or exists (select 1 from lk_group_members where group_id = g and user_id = auth.uid() and role <> 'pending')
 $$;
 drop policy if exists lk_members_read on public.lk_group_members;
