@@ -2,7 +2,7 @@
   "name": "lk-native",
   "version": "1.0.0",
   "private": true,
-  "description": "Lirakorpen's own iPhone parts: Sign in with Apple, the share sheet and the calendar sheet.",
+  "description": "Lirafotboll's own iPhone parts: Sign in with Apple, the share sheet and the calendar sheet.",
   "files": ["ios", "Package.swift"],
   "capacitor": { "ios": { "src": "ios" } }
 }

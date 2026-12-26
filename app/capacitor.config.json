@@ -1,11 +1,11 @@
 {
   "appId": "se.lirakorpen.app",
-  "appName": "Lirakorpen",
+  "appName": "Lirafotboll",
   "webDir": "www",
   "backgroundColor": "#0f3d29",
   "ios": {
     "contentInset": "never",
     "backgroundColor": "#0f3d29",
-    "scheme": "Lirakorpen"
+    "scheme": "Lirafotboll"
   }
 }

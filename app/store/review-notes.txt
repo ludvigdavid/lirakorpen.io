@@ -1,4 +1,4 @@
-Lirakorpen helps amateur footballers in Gothenburg, Sweden, find and organise games.
+Lirafotboll helps amateur footballers in Gothenburg, Sweden, find and organise games.
 
 HOW TO SIGN IN: open the app, tap "Logga in och kom igång", type the username and password above and tap "Logga in". The app is in Swedish; choose "In English" below the sign-in form for English.
 

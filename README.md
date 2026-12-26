@@ -1,4 +1,4 @@
-# Kickoff
+# Lirafotboll
 
 A booking app for amateur football. An organiser creates a game, shares one link in a forum or group chat, and players join, pay with Swish and chat inside the game.
 

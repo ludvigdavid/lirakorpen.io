@@ -5,7 +5,7 @@ import EventKitUI
 import Foundation
 import UIKit
 
-/// The parts of Lirakorpen that a web page can't do on an iPhone. Called from pages/index.html as Capacitor.Plugins.Lirakorpen.
+/// The parts of Lirafotboll that a web page can't do on an iPhone. Called from pages/index.html as Capacitor.Plugins.Lirakorpen.
 @objc(LirakorpenPlugin)
 public class LirakorpenPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "LirakorpenPlugin"
@@ -40,7 +40,7 @@ public class LirakorpenPlugin: CAPPlugin, CAPBridgedPlugin {
         var fileURL: URL?
         if let base64 = call.getString("file") {
             guard let data = Data(base64Encoded: base64) else { return call.reject("Bad file") }
-            let name = (call.getString("name") ?? "lirakorpen").replacingOccurrences(of: "/", with: "-")
+            let name = (call.getString("name") ?? "lirafotboll").replacingOccurrences(of: "/", with: "-")
             let url = FileManager.default.temporaryDirectory.appendingPathComponent(name)
             do { try data.write(to: url, options: .atomic) } catch { return call.reject("Could not write the file") }
             fileURL = url

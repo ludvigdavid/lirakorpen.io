@@ -1,7 +1,7 @@
 {
-  "name": "lirakorpen-app",
+  "name": "lirafotboll-app",
   "private": true,
-  "description": "Lirakorpen as an iPhone app (Capacitor). The web app in ../pages is copied into www/ at build time.",
+  "description": "Lirafotboll as an iPhone app (Capacitor). The web app in ../pages is copied into www/ at build time.",
   "scripts": {
     "www": "bash prepare-www.sh",
     "ios": "bash prepare-www.sh && bash ios-setup.sh"
