@@ -19,8 +19,8 @@
 <meta name="theme-color" content="#0f3d29">
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0f3d29;font:600 18px system-ui,sans-serif}a{color:#fff}</style>
 <script>
-// Only here to give the link its own preview in chats. ?CODE opens the app at #grp-CODE.
-var code = ((location.search + location.hash).match(/[A-Za-z0-9_-]+/) || [""])[0];
+// Only here to give the link its own preview in chats. ?CODE opens the app at #grp-CODE, ?CODE.KEY lets people straight in for 24 hours.
+var code = ((location.search + location.hash).match(/[A-Za-z0-9_-]+(\.[A-Za-z0-9]+)?/) || [""])[0];
 location.replace("../" + (code ? "#grp-" + code : ""));
 </script>
 </head>

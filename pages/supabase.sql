@@ -949,6 +949,8 @@ language sql stable security definer set search_path = public as $$
   select lk_shares_group(p_other)
     or exists (select 1 from lk_games g where g.organiser = p_other and g.status = 'open' and lk_starts(g) > now())
     or exists (select 1 from lk_games g join lk_bookings b on b.game_id = g.id where g.organiser = p_other and b.user_id = auth.uid())
+    -- 1.81 (Ludvig): and the owner of a group, also before you are in it.
+    or exists (select 1 from lk_groups where created_by = p_other)
     or exists (select 1 from lk_dms d where d.sender = p_other and d.thread = 'dm:' || least(p_other::text, auth.uid()::text) || ':' || greatest(p_other::text, auth.uid()::text))
 $$;
 revoke execute on function public.lk_may_dm(uuid) from public, anon;
@@ -1646,6 +1648,63 @@ begin
 end $$;
 drop trigger if exists lk_join_request_notify on public.lk_group_members;
 create trigger lk_join_request_notify after insert on public.lk_group_members for each row execute function public.lk_join_request_notify();
+-- 1.81 (Ludvig): a group's invite link lets people straight in for 24 hours, also when others have to ask. The key in the link is not readable
+-- from the group itself (its code is), only made here for members. Removing someone or saying no ends the group's links.
+create table if not exists public.lk_group_invites (
+  key text primary key, group_id text not null references public.lk_groups (id) on delete cascade,
+  made_by uuid references public.lk_players (id) on delete cascade, at timestamptz not null default now());
+alter table public.lk_group_invites enable row level security;
+revoke all on public.lk_group_invites from anon, authenticated;
+create or replace function public.lk_group_invite(p_group text) returns text
+language plpgsql security definer set search_path = public as $$
+declare k text;
+begin
+  if auth.uid() is null or lk_is_banned() or not (lk_is_admin()
+      or exists (select 1 from lk_group_members where group_id = p_group and user_id = auth.uid() and role <> 'pending')) then
+    raise exception 'Bara gruppens medlemmar kan bjuda in.';
+  end if;
+  delete from lk_group_invites where at < now() - interval '24 hours';
+  select key into k from lk_group_invites where group_id = p_group and made_by = auth.uid() and at > now() - interval '5 minutes' order by at desc limit 1;
+  if k is null then
+    k := substr(replace(gen_random_uuid()::text, '-', ''), 1, 12) || substr(replace(gen_random_uuid()::text, '-', ''), 1, 6);
+    insert into lk_group_invites (key, group_id, made_by) values (k, p_group, auth.uid());
+  end if;
+  return k;
+end $$;
+-- Until when a key lets people in, or null.
+create or replace function public.lk_invite_till(p_code text, p_key text) returns timestamptz
+language sql stable security definer set search_path = public as $$
+  select i.at + interval '24 hours' from lk_group_invites i join lk_groups g on g.id = i.group_id
+    where i.key = p_key and g.code = p_code and i.at > now() - interval '24 hours'
+$$;
+create or replace function public.lk_join_invite(p_code text, p_key text) returns void
+language plpgsql security definer set search_path = public as $$
+declare gr lk_groups; who text;
+begin
+  if auth.uid() is null then raise exception 'Logga in för att gå med.'; end if;
+  if lk_is_banned() then raise exception 'Ditt konto är avstängt.'; end if;
+  if lk_invite_till(p_code, p_key) is null then raise exception 'Länken gäller inte längre. Be om att gå med i stället.'; end if;
+  select * into gr from lk_groups where code = p_code;
+  if exists (select 1 from lk_group_members where group_id = gr.id and user_id = auth.uid() and role <> 'pending') then return; end if;
+  insert into lk_group_members (group_id, user_id, role) values (gr.id, auth.uid(), 'member')
+    on conflict (group_id, user_id) do update set role = 'member' where lk_group_members.role = 'pending';
+  select short_name into who from lk_players where id = auth.uid();
+  insert into lk_messages (id, group_id, user_id, body, sys) values (replace(gen_random_uuid()::text, '-', ''), gr.id, auth.uid(), coalesce(who, 'En ny spelare') || ' gick med i gruppen', true);
+  perform lk_notify(m.user_id, coalesce(who, 'Någon') || ' gick med i ' || coalesce(gr.data ->> 'name', 'gruppen'), '#grp-' || gr.code)
+    from lk_group_members m where m.group_id = gr.id and m.role = 'admin' and m.user_id <> auth.uid();
+end $$;
+create or replace function public.lk_invites_end() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is not null and auth.uid() <> old.user_id then delete from lk_group_invites where group_id = old.group_id; end if;
+  return old;
+end $$;
+drop trigger if exists lk_invites_end on public.lk_group_members;
+create trigger lk_invites_end after delete on public.lk_group_members for each row execute function public.lk_invites_end();
+revoke execute on function public.lk_group_invite(text), public.lk_join_invite(text, text) from public, anon;
+grant execute on function public.lk_group_invite(text), public.lk_join_invite(text, text) to authenticated;
+revoke execute on function public.lk_invite_till(text, text) from public;
+grant execute on function public.lk_invite_till(text, text) to anon, authenticated;
 create or replace function public.lk_member_counts() returns jsonb
 language sql stable security definer set search_path = public as $$
   select coalesce(jsonb_object_agg(group_id, n), '{}') from (
