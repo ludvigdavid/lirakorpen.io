@@ -1,0 +1,6 @@
+{
+  // The routes for the domain are added here once it is active in Cloudflare.
+  "name": "lirafotboll",
+  "main": "index.js",
+  "compatibility_date": "2026-12-01"
+}

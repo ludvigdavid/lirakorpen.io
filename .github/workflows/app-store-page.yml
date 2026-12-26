@@ -1,0 +1,61 @@
+name: App Store page
+
+# Fills in the App Store version that is being prepared, from the files in app/store/. Never submits anything for review.
+# Uses the same App Store Connect key as the TestFlight workflow.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: look only shows what is there, the others fill in that part
+        type: choice
+        default: look
+        options: [look, screenshots, review-notes, app-info, finish, set-build]
+      version:
+        description: set-build only, for example 1.56.7. Empty means the version on the website
+        default: ""
+      drop_keyword:
+        description: a search word to take off the page, with any mode
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-store-page
+  cancel-in-progress: false
+
+jobs:
+  page:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: App Store page
+        env:
+          P8: ${{ secrets.ASC_KEY_P8 }}
+          KID: ${{ secrets.ASC_KEY_ID }}
+          ISS: ${{ secrets.ASC_ISSUER_ID }}
+          UPLOAD: ${{ inputs.mode == 'screenshots' && '1' || '' }}
+          WRITE: ${{ inputs.mode == 'review-notes' && '1' || '' }}
+          INFO: ${{ inputs.mode == 'app-info' && '1' || '' }}
+          FINISH: ${{ inputs.mode == 'finish' && '1' || '' }}
+          VERSION: ${{ inputs.version }}
+          DROP_KEYWORD: ${{ inputs.drop_keyword }}
+          SET_BUILD: ${{ inputs.mode == 'set-build' && '1' || '' }}
+        run: |
+          export KEY_FILE="$RUNNER_TEMP/key.p8"
+          trap 'rm -f "$KEY_FILE"' EXIT
+          BODY=$(printf '%s' "$P8" | sed -E 's/-----(BEGIN|END) PRIVATE KEY-----//g' | tr -d '[:space:]')
+          { echo "-----BEGIN PRIVATE KEY-----"; printf '%s\n' "$BODY" | fold -w 64; echo "-----END PRIVATE KEY-----"; } > "$KEY_FILE"
+          node upload-screenshots.mjs
+          node review-info.mjs
+          node app-info.mjs
+          if [ "$SET_BUILD" = 1 ]; then node set-build.mjs; fi
+          if [ -n "$DROP_KEYWORD" ]; then node drop-keyword.mjs; fi
+          node finish.mjs

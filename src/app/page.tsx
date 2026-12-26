@@ -1,69 +1,115 @@
-import Image from "next/image";
+import Link from "next/link";
+import { getDict } from "@/lib/lang";
+import { getUser } from "@/lib/supabase/server";
+import { GameCard } from "@/components/GameCard";
+import { nowMs } from "@/lib/format";
+import type { Game } from "@/lib/types";
 
-export default function Home() {
+type Row = Game & { bookings: { status: string; user_id: string; guest_name: string | null }[] };
+
+export default async function Home() {
+  const { lang, t } = await getDict();
+  const { supabase, user } = await getUser();
+  const since = new Date(nowMs() - 2 * 3_600_000).toISOString();
+
+  const { data: publicGames } = await supabase
+    .from("games")
+    .select("*, bookings(status, user_id, guest_name)")
+    .eq("visibility", "public")
+    .eq("status", "open")
+    .gte("starts_at", since)
+    .order("starts_at")
+    .limit(30)
+    .returns<Row[]>();
+
+  let mine: Row[] = [];
+  if (user) {
+    const { data: myBookings } = await supabase
+      .from("bookings")
+      .select("game_id")
+      .eq("user_id", user.id)
+      .in("status", ["confirmed", "waitlisted"]);
+    const ids = [...new Set((myBookings ?? []).map((b) => b.game_id as string))];
+    const { data } = await supabase
+      .from("games")
+      .select("*, bookings(status, user_id, guest_name)")
+      .gte("starts_at", since)
+      .or(`organiser_id.eq.${user.id}${ids.length ? `,id.in.(${ids.join(",")})` : ""}`)
+      .order("starts_at")
+      .returns<Row[]>();
+    mine = data ?? [];
+  }
+
+  const count = (g: Row, s: string) => g.bookings.filter((b) => b.status === s).length;
+  const mineIds = new Set(mine.map((g) => g.id));
+  const others = (publicGames ?? []).filter((g) => !mineIds.has(g.id));
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <div className="flex flex-col gap-8">
+      {!user && (
+        <section className="rounded-3xl bg-gradient-to-br from-pitch-700 to-pitch-900 p-6 text-white sm:p-8">
+          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{t.appTagline}</h1>
+          <p className="mt-2 max-w-md text-pitch-100">{t.homeIntro}</p>
+          <Link href="/new" className="btn mt-5 bg-white text-pitch-900 hover:bg-pitch-50">
+            {t.homeCreateCta}
+          </Link>
+        </section>
+      )}
+
+      {mine.length > 0 && (
+        <section>
+          <h2 className="mb-3 text-lg font-semibold">{t.homeMine}</h2>
+          <div className="flex flex-col gap-3">
+            {mine.map((g) => {
+              const status = g.bookings.find((b) => b.user_id === user?.id && !b.guest_name)?.status;
+              const badge =
+                g.organiser_id === user?.id
+                  ? t.organiser
+                  : status === "waitlisted"
+                    ? t.waitlistTitle
+                    : undefined;
+              return (
+                <GameCard
+                  key={g.id}
+                  game={g}
+                  confirmed={count(g, "confirmed")}
+                  waitlisted={count(g, "waitlisted")}
+                  lang={lang}
+                  t={t}
+                  badge={badge}
+                />
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      <section>
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-lg font-semibold">{t.homePublic}</h2>
+          {user && (
+            <Link href="/new" className="btn-primary py-2">
+              {t.navNew}
+            </Link>
+          )}
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+        {others.length === 0 ? (
+          <p className="card text-sm text-neutral-600">{t.homeEmpty}</p>
+        ) : (
+          <div className="flex flex-col gap-3">
+            {others.map((g) => (
+              <GameCard
+                key={g.id}
+                game={g}
+                confirmed={count(g, "confirmed")}
+                waitlisted={count(g, "waitlisted")}
+                lang={lang}
+                t={t}
+              />
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   );
 }

@@ -1,0 +1,9 @@
+Lirafotboll helps amateur footballers in Gothenburg, Sweden, find and organise games.
+
+HOW TO SIGN IN: open the app, tap "Logga in och kom igång", type the username and password above and tap "Logga in". The app is in Swedish; choose "In English" below the sign-in form for English.
+
+WHAT TO TRY: Matcher (games) lists upcoming games. Open one and tap "Anmäl mig" to join; the app then asks to send reminders before kick-off. "Lägg till i kalendern" opens the iOS calendar sheet. Grupper (groups) has group chat, polls and QR invitations.
+
+PAYMENTS: the app sells nothing and takes no payments. Players split the real-world cost of renting a pitch and pay the organiser directly with Swish, a Swedish bank app. This is a physical service used outside the app (guideline 3.1.3(e)).
+
+USER CONTENT: abusive words are filtered on the server, players can be reported from their profile and blocked in a conversation, administrators remove content and ban accounts. Terms are accepted at sign-in. Accounts are deleted in the app under Inställningar > Konto > Radera mitt konto.
