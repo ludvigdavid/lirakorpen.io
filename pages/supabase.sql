@@ -939,6 +939,16 @@ language sql stable security definer set search_path = public as $$
     where a.user_id = auth.uid() and b.user_id = other and a.role <> 'pending' and b.role <> 'pending')
 $$;
 -- Who may write in a thread: support = the player or an admin; direct = the two players, if they share a group and the other hasn't blocked you.
+-- 1.76 (Ludvig): besides players in the same group you can write to whoever organises an open coming game or a game you signed up for, and answer whoever wrote to you.
+create or replace function public.lk_may_dm(p_other uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select lk_shares_group(p_other)
+    or exists (select 1 from lk_games g where g.organiser = p_other and g.status = 'open' and lk_starts(g) > now())
+    or exists (select 1 from lk_games g join lk_bookings b on b.game_id = g.id where g.organiser = p_other and b.user_id = auth.uid())
+    or exists (select 1 from lk_dms d where d.sender = p_other and d.thread = 'dm:' || least(p_other::text, auth.uid()::text) || ':' || greatest(p_other::text, auth.uid()::text))
+$$;
+revoke execute on function public.lk_may_dm(uuid) from public, anon;
+grant execute on function public.lk_may_dm(uuid) to authenticated;
 create or replace function public.lk_can_post(t text) returns boolean
 language plpgsql stable security definer set search_path = public as $$
 declare other uuid;
@@ -948,7 +958,7 @@ begin
   other := case when split_part(t, ':', 2) = auth.uid()::text then split_part(t, ':', 3) else split_part(t, ':', 2) end;
   if exists (select 1 from lk_blocks where user_id = other and blocked = auth.uid()) then return false; end if;
   if exists (select 1 from lk_blocks where user_id = auth.uid() and blocked = other) then return false; end if;
-  return lk_is_admin() or lk_is_guest() is false and lk_shares_group(other);
+  return lk_is_admin() or lk_is_guest() is false and lk_may_dm(other);
 end $$;
 
 alter table public.lk_dms enable row level security;
