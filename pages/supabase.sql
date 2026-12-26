@@ -870,7 +870,8 @@ grant execute on function public.lk_public() to anon, authenticated;
 create or replace function public.lk_public_item(p_code text) returns jsonb
 language sql stable security definer set search_path = public as $$
   with gs as (
-    select * from lk_games g where g.code = p_code and not coalesce((g.data ->> 'membersOnly')::boolean, false)
+    -- 1.75.1 (Ludvig): the link shows all about the game, also one that is only for a group's members. Joining still takes a member (lk_join).
+    select * from lk_games g where g.code = p_code
   )
   select jsonb_build_object(
     'games', coalesce((select jsonb_agg(to_jsonb(gs) - 'created_at') from gs), '[]'),
@@ -882,7 +883,7 @@ language sql stable security definer set search_path = public as $$
       'data', case when coalesce((gr.data ->> 'open')::boolean, false) then gr.data else gr.data - 'image' end,
       'upcoming', (select count(*) from lk_games g where g.group_id = gr.id and g.status = 'open' and lk_starts(g) > now()
         and coalesce(g.data ->> 'visibility', 'public') = 'public' and not coalesce((g.data ->> 'membersOnly')::boolean, false)),
-      'members', (select count(*) from lk_group_members m where m.group_id = gr.id and m.role <> 'pending'))) from lk_groups gr where gr.code = p_code), '[]'));
+      'members', (select count(*) from lk_group_members m where m.group_id = gr.id and m.role <> 'pending'))) from lk_groups gr where gr.code = p_code or gr.id in (select group_id from gs)), '[]'));
 $$;
 revoke execute on function public.lk_public_item(text) from public;
 grant execute on function public.lk_public_item(text) to anon, authenticated;
