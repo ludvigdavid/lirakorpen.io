@@ -6,6 +6,5 @@
     { "pattern": "lirafotboll.se", "custom_domain": true },
     { "pattern": "www.lirafotboll.se", "custom_domain": true }
   ],
-  // The workers.dev address is only for testing until lirafotboll.se is active. Then set it to false.
-  "workers_dev": true
+  "workers_dev": false
 }

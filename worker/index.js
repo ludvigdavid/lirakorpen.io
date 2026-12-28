@@ -41,7 +41,7 @@ async function picture(url) {
 export default {
   async fetch(request) {
     const url = new URL(request.url);
-    if (url.hostname.startsWith("www.")) { url.hostname = url.hostname.slice(4); return Response.redirect(url.href, 301); }
+    if (url.hostname.startsWith("www.") || url.protocol === "http:") { url.hostname = url.hostname.replace(/^www\./, ""); url.protocol = "https:"; return Response.redirect(url.href, 301); }
     if (request.method !== "GET" && request.method !== "HEAD") return new Response("Method not allowed", { status: 405 });
     if (url.pathname === "/m" || url.pathname === "/g") { url.pathname += "/"; return Response.redirect(url.href, 301); }
     if (/^\/[mg]\/[A-Za-z0-9_.-]*$/.test(url.pathname) && !url.pathname.endsWith("index.html")) return invite(url);
