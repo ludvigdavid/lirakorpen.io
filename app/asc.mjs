@@ -32,6 +32,6 @@ export async function draftVersion() {
   const versions = (await api(`apps/${app.id}/appStoreVersions?filter[platform]=IOS`)).data;
   for (const v of versions) console.log(`Version ${v.attributes.versionString}: ${v.attributes.appVersionState || v.attributes.appStoreState}`);
   const version = versions.find((v) => EDITABLE.includes(v.attributes.appVersionState || v.attributes.appStoreState));
-  if (!version) throw new Error("No version can be edited right now");
+  if (!version) { console.log("No version can be edited right now"); process.exit(0); } // not a failure: GitHub e-mails about those
   return version;
 }

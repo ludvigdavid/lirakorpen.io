@@ -16,7 +16,7 @@ show(detail);
 if (process.env.WRITE !== "1") process.exit(0);
 
 const notes = readFileSync("store/review-notes.txt", "utf8").trim();
-if (detail?.attributes.notes && detail.attributes.notes.trim() !== notes) throw new Error("There are other notes already. Nothing was changed.");
+if (process.env.REPLACE !== "1" && detail?.attributes.notes && detail.attributes.notes.trim() !== notes) throw new Error("There are other notes already. Nothing was changed.");
 const save = (attributes) => detail
   ? api(`appStoreReviewDetails/${detail.id}`, "PATCH", { data: { type: "appStoreReviewDetails", id: detail.id, attributes } })
   : api("appStoreReviewDetails", "POST", { data: { type: "appStoreReviewDetails", attributes, relationships: { appStoreVersion: link("appStoreVersions", version.id) } } });

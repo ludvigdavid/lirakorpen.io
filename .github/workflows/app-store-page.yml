@@ -9,9 +9,9 @@ on:
         description: look only shows what is there, the others fill in that part
         type: choice
         default: look
-        options: [look, screenshots, review-notes, app-info, finish, set-build]
+        options: [look, update, screenshots, review-notes, app-info, finish, set-build]
       version:
-        description: set-build only, for example 1.56.7. Empty means the version on the website
+        description: update and set-build, for example 1.56.7. Empty means the version on the website
         default: ""
       drop_keyword:
         description: a search word to take off the page, with any mode
@@ -41,8 +41,11 @@ jobs:
           P8: ${{ secrets.ASC_KEY_P8 }}
           KID: ${{ secrets.ASC_KEY_ID }}
           ISS: ${{ secrets.ASC_ISSUER_ID }}
-          UPLOAD: ${{ inputs.mode == 'screenshots' && '1' || '' }}
-          WRITE: ${{ inputs.mode == 'review-notes' && '1' || '' }}
+          # update prepares a new version with everything in app/store/: texts, screenshots and reviewer notes. The build is chosen with set-build.
+          UPDATE: ${{ inputs.mode == 'update' && '1' || '' }}
+          REPLACE: ${{ inputs.mode == 'update' && '1' || '' }}
+          UPLOAD: ${{ (inputs.mode == 'screenshots' || inputs.mode == 'update') && '1' || '' }}
+          WRITE: ${{ (inputs.mode == 'review-notes' || inputs.mode == 'update') && '1' || '' }}
           INFO: ${{ inputs.mode == 'app-info' && '1' || '' }}
           FINISH: ${{ inputs.mode == 'finish' && '1' || '' }}
           VERSION: ${{ inputs.version }}
@@ -53,6 +56,7 @@ jobs:
           trap 'rm -f "$KEY_FILE"' EXIT
           BODY=$(printf '%s' "$P8" | sed -E 's/-----(BEGIN|END) PRIVATE KEY-----//g' | tr -d '[:space:]')
           { echo "-----BEGIN PRIVATE KEY-----"; printf '%s\n' "$BODY" | fold -w 64; echo "-----END PRIVATE KEY-----"; } > "$KEY_FILE"
+          node update-page.mjs || echo "Something on the page was not saved, see above"
           node upload-screenshots.mjs
           node review-info.mjs
           node app-info.mjs

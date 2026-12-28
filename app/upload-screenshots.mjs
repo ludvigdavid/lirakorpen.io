@@ -1,6 +1,6 @@
 // Puts the five iPhone screenshots in app/store/ on the App Store version that is being prepared (Swedish texts).
-// Never touches texts, the header or anything already uploaded, and never submits for review. Without UPLOAD=1 it only looks.
-// The log is public, so it says whether a field is filled in, not what it says. Env: KEY_FILE, KID, ISS, UPLOAD.
+// Never touches texts or the header, and never submits for review. Without UPLOAD=1 it only looks. REPLACE=1 first takes away the ones that are there.
+// The log is public, so it says whether a field is filled in, not what it says. Env: KEY_FILE, KID, ISS, UPLOAD, REPLACE.
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import { api, draftVersion, link } from "./asc.mjs";
@@ -19,7 +19,11 @@ if (process.env.UPLOAD !== "1") process.exit(0);
 
 let set = sets.find((s) => s.attributes.screenshotDisplayType === SIZE);
 const files = readdirSync("store").filter((f) => f.endsWith(".png")).sort();
-const before = set ? await shotsOf(set) : [];
+let before = set ? await shotsOf(set) : [];
+if (process.env.REPLACE === "1") { // an update: the pictures of the version before were copied to this one
+  for (const x of before) await api(`appScreenshots/${x.id}`, "DELETE");
+  before = [];
+}
 const foreign = before.filter((x) => !files.includes(x.attributes.fileName));
 if (foreign.length) throw new Error(`There are other screenshots already: ${foreign.map((x) => x.attributes.fileName).join(", ")}. Nothing was changed.`);
 set ||= (await api("appScreenshotSets", "POST", { data: { type: "appScreenshotSets", attributes: { screenshotDisplayType: SIZE }, relationships: { appStoreVersionLocalization: link("appStoreVersionLocalizations", loc.id) } } })).data;
