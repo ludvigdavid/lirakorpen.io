@@ -16,5 +16,7 @@ for (const [name, eng, theme, view] of runs) {
 const b = await webkit.launch(), c = await b.newContext({ viewport: { width: 440, height: 880 }, deviceScaleFactor: 2.6, isMobile: true, hasTouch: true }), p = await c.newPage();
 await p.addInitScript(() => { localStorage.setItem("lk.settings", JSON.stringify({ theme: "light", lang: "sv" })); localStorage.setItem("lk.mapasked", "1"); localStorage.setItem("lk.mapview", JSON.stringify({ lat: 57.695, lng: 11.965, zoom: 12.4 })); });
 await p.goto("http://localhost:8099/#venues"); await p.waitForTimeout(5000); await p.evaluate(() => { location.hash = "#venues"; }); await p.waitForTimeout(12000);
-console.log("SHOT store " + (await p.screenshot({ type: "jpeg", quality: 92 })).toString("base64"));
+// A log line holds about 65 000 characters, so the picture comes in parts.
+for (const part of (await p.screenshot({ type: "jpeg", quality: 92 })).toString("base64").match(/.{1,50000}/g)) console.log("STORE " + part);
+await new Promise((ok) => setTimeout(ok, 1000));
 process.exit(0);
