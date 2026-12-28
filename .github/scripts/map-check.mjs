@@ -13,8 +13,10 @@ for (const [name, eng, theme, view] of runs) {
   console.log("SHOT " + name + " " + (await p.screenshot({ type: "jpeg", quality: 45 })).toString("base64")); await b.close();
 }
 // The map picture for the App Store page (the same size as the other pictures there).
-const b = await webkit.launch(), c = await b.newContext({ viewport: { width: 440, height: 880 }, deviceScaleFactor: 2.6, isMobile: true, hasTouch: true }), p = await c.newPage();
-await p.addInitScript(() => { localStorage.setItem("lk.settings", JSON.stringify({ theme: "light", lang: "sv" })); localStorage.setItem("lk.mapasked", "1"); localStorage.setItem("lk.mapview", JSON.stringify({ lat: 57.695, lng: 11.965, zoom: 12.4 })); });
+const b = await webkit.launch(), c = await b.newContext({ viewport: { width: 440, height: 930 }, deviceScaleFactor: 2.6, isMobile: true, hasTouch: true }), p = await c.newPage();
+// As on a phone: room for the clock at the top and the line at the bottom.
+await c.route((u) => u.pathname === "/", async (r) => { const res = await r.fetch(); await r.fulfill({ response: res, body: (await res.text()).replaceAll("env(safe-area-inset-top)", "54px").replaceAll("env(safe-area-inset-bottom)", "22px") }); });
+await p.addInitScript(() => { localStorage.setItem("lk.settings", JSON.stringify({ theme: "light", lang: "sv" })); localStorage.setItem("lk.mapasked", "1"); localStorage.setItem("lk.mapview", JSON.stringify({ lat: 57.698, lng: 11.965, zoom: 11.7 })); });
 await p.goto("http://localhost:8099/#venues"); await p.waitForTimeout(5000); await p.evaluate(() => { location.hash = "#venues"; }); await p.waitForTimeout(12000);
 // A log line holds about 65 000 characters, so the picture comes in parts.
 for (const part of (await p.screenshot({ type: "jpeg", quality: 92 })).toString("base64").match(/.{1,50000}/g)) console.log("STORE " + part);
