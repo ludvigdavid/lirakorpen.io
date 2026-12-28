@@ -24,6 +24,8 @@ say NSCameraUsageDescription "Ta en bild till gruppen eller av din bokningsbekr�
 say NSPhotoLibraryUsageDescription "V채lj en bild till gruppen eller av din bokningsbekr채ftelse."
 say NSPhotoLibraryAddUsageDescription "Spara inbjudan med QR-kod bland dina bilder."
 say NSLocationWhenInUseUsageDescription "Visa matcher, grupper och planer n채ra dig. Platsen stannar i mobilen."
+# Never asked for, but Apple wants the text because the location plugin mentions it (ITMS-90683).
+say NSLocationAlwaysAndWhenInUseUsageDescription "Visa matcher, grupper och planer n채ra dig. Platsen stannar i mobilen."
 say NSCalendarsUsageDescription "L채gg till matchen i din kalender."
 say CFBundleDevelopmentRegion sv
 pb "Delete :CFBundleLocalizations"; pb "Add :CFBundleLocalizations array"
