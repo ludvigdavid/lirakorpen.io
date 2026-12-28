@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Integritetspolicy – Lirafotboll</title>
+<meta name="description" content="Så hanterar Lirafotboll dina personuppgifter.">
+<style>
+:root{--ink:#16211b;--mute:#5b6b62;--line:#dfe7e2;--bg:#f6f8f6;--card:#fff;--acc:#1b8452}
+@media (prefers-color-scheme:dark){:root{--ink:#e8efe9;--mute:#a3b3aa;--line:#2b3a32;--bg:#0f1712;--card:#16211b;--acc:#4cc38a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{background:linear-gradient(140deg,#1b8452,#0f3d29);color:#fff;padding:22px 20px}
+header a{color:#fff;text-decoration:none;font-weight:700;font-size:20px}
+main{max-width:760px;margin:0 auto;padding:20px}
+section{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:8px 22px 18px;margin-bottom:18px}
+h1{font-size:26px;margin:16px 0 4px}h2{font-size:18px;margin:22px 0 6px}
+p,li{color:var(--ink)}.mute{color:var(--mute);font-size:14px}
+a{color:var(--acc)}
+table{border-collapse:collapse;width:100%;font-size:15px}td,th{border-top:1px solid var(--line);padding:8px 6px;text-align:left;vertical-align:top}
+nav{font-size:14px;margin-bottom:12px}
+</style>
+</head>
+<body>
+<header><a href="./">Lirafotboll</a></header>
+<main>
+<nav><a href="#sv">Svenska</a> · <a href="#en">English</a></nav>
+
+<section id="sv" lang="sv">
+<h1>Integritetspolicy</h1>
+<p class="mute">Gäller från 26 december 2026.</p>
+<p>Lirafotboll (tidigare Lirakorpen) är en webbapp där amatörspelare skapar och anmäler sig till fotbollsmatcher. Lirafotboll är ett privat hobbyprojekt och personuppgiftsansvarig är den som driver tjänsten (se Kontakt nedan). Här beskriver vi vilka uppgifter vi sparar, varför, vem som ser dem och hur du får dem raderade.</p>
+
+<h2>Vilka uppgifter vi sparar</h2>
+<table>
+<tr><th>Uppgift</th><th>Varifrån</th></tr>
+<tr><td>Namn och e-postadress</td><td>Från ditt Google- eller Apple-konto när du loggar in med det. Vi får inte ditt lösenord och läser inget annat från kontot. Med Apple kan du välja att dölja din e-post, då får vi bara en vidarebefordringsadress. Skapar du konto med användarnamn sparas användarnamnet och namnet du skriver in, ingen e-postadress. Lösenordet lagras krypterat (hashat) hos Supabase.</td></tr>
+<tr><td>Namn (gästkonto)</td><td>Det namn du skriver in när du loggar in som gäst.</td></tr>
+<tr><td>Profil</td><td>Det du själv fyller i: nivå, position och Swish-nummer.</td></tr>
+<tr><td>Matcher och anmälningar</td><td>Matcher du skapar, anmälningar, väntelista, avbokningar, närvaro, mål, betyg du ger andra och betalningsstatus (betalt/obetalt som arrangören markerar).</td></tr>
+<tr><td>Chatt och grupper</td><td>Meddelanden du skriver i match- och gruppchattar, direktmeddelanden till andra spelare, meddelanden till Lirafotboll, meddelanden när du ber om att gå med i en grupp, vilka du har blockerat och vilka grupper du är med i.</td></tr>
+<tr><td>Bokningsbekräftelser</td><td>Bilder eller PDF:er som en arrangör laddar upp som bevis på att planen är bokad.</td></tr>
+<tr><td>Aviseringar</td><td>Meddelanden till dig i appen, till exempel att du fått en plats från väntelistan.</td></tr>
+<tr><td>Pushnotiser</td><td>Om du slår på dem: den adress som din webbläsare eller iPhone ger oss för att ta emot notiser. Den tas bort när du slår av notiserna eller loggar ut.</td></tr>
+</table>
+<p>Vi tar inte emot några betalningar. Swish-betalningar sker direkt mellan dig och arrangören i Swish-appen, och vi ser inga kortuppgifter eller kontouppgifter. Vi använder inga annonser, ingen spårning och inga analysverktyg.</p>
+
+<h2>Varför</h2>
+<p>Uppgifterna används bara för att tjänsten ska fungera: så att du kan logga in, så att arrangörer vet vem som kommer och vem som har betalat, och så att spelare kan prata med varandra inför en match. Den rättsliga grunden är att fullgöra avtalet med dig när du använder tjänsten (artikel 6.1 b i GDPR).</p>
+
+<h2>Vem som ser vad</h2>
+<ul>
+<li><b>Utan inloggning, eller inloggad som gäst,</b> ser man att det finns matcher och grupper, men inte dag, plats, pris eller vilka som är med. En gäst ser också det som hen själv är med i.</li>
+<li><b>Alla inloggade</b> ser ditt namn i kort form, din nivå och position (om du inte döljer nivån) och din statistik.</li>
+<li><b>De som är med i samma match eller grupp</b> ser att du är med och det du skriver i den chatten.</li>
+<li><b>Den som har länken</b> till en match du är anmäld till, eller till en grupp du är med i, ser att du är med och ditt namn i kort form (till exempel Anders M), även utan att logga in. Kompisar du tar med visas som Gäst.</li>
+<li><b>Bokningsbekräftelser</b> du laddar upp visas bara för de som är med i matchen och för administratörer.</li>
+<li><b>Ditt Swish-nummer</b> visas bara för spelare som loggat in med Google och anmält sig till en match du arrangerar.</li>
+<li><b>Övriga e-postadresser</b> visas bara för dig själv och för administratörer.</li>
+<li><b>Pålitlighet och no-shows</b> syns bara för dig, för arrangörer av matcher du anmält dig till och för administratörer.</li>
+<li><b>Administratörer</b> kan se alla uppgifter för att hantera tjänsten och stoppa missbruk.</li>
+</ul>
+<p>Vi säljer aldrig uppgifter och lämnar inte ut dem till någon annan, utöver de tjänsteleverantörer som behövs för att driva appen:</p>
+<ul>
+<li><b>Supabase</b> lagrar databasen och filerna och sköter inloggningen. Datan lagras inom EU, i Supabases datacenter på Irland.</li>
+<li><b>Google</b> sköter inloggningen när du väljer Logga in med Google.</li>
+<li><b>Apple</b> sköter inloggningen när du väljer Logga in med Apple i iPhone-appen.</li>
+<li><b>Pushnotiser</b> levereras av Apple i iPhone-appen och av webbläsarens egen tjänst på webben (till exempel Google, Mozilla eller Apple). Notisens text passerar dem.</li>
+<li><b>GitHub Pages</b> levererar själva webbsidan. Sidan hämtar även programbibliotek och typsnitt från jsDelivr, cdnjs och Google Fonts. Dessa tjänster ser din IP-adress när sidan laddas, som vid alla webbsidor.</li>
+<li><b>OpenFreeMap</b> levererar kartan under Planer. När du använder kartan hämtas bilderna för det område du tittar på från deras servrar (via Cloudflare), som då ser din IP-adress och vilket område det gäller. Inga andra uppgifter skickas dit.</li>
+</ul>
+<p>Databasen och filerna ligger alltså inom EU. Leverantörerna (bland annat Supabase och Google, som är amerikanska företag) kan ändå i vissa fall behandla uppgifter utanför EU/EES, till exempel vid support eller drift. Det sker då med stöd av EU-kommissionens standardavtalsklausuler eller EU–US Data Privacy Framework.</p>
+
+<h2>Din plats</h2>
+<p>Första gången du använder appen, och när du trycker på Nära mig, får du frågan om appen får se din plats. Säger du ja är Nära mig på tills du stänger av det. Platsen används i din mobil för att visa var du är på kartan och räkna ut avstånd till matcher, grupper och planer. Den sparas inte, skickas inte till oss och visas inte för andra. När kartan visar trakten där du är hämtas kartbilder för det området från OpenFreeMap. Säger du nej kan du välja en stad eller ett område i stället.</p>
+<p>Kartan öppnas där du hade den senast. Det kartläget kan vara nära platsen där du var. Det sparas ungefärligt (inom cirka 100 meter) och bara i din mobil eller webbläsare.</p>
+
+<h2>I din webbläsare</h2>
+<p>Appen sparar din inloggning och dina inställningar (till exempel tema) i webbläsarens lokala lagring. Det används bara för att du ska förbli inloggad. Vi använder inga spårningskakor.</p>
+
+<h2>Hur länge</h2>
+<p>Vi sparar uppgifterna så länge du har ett konto. Ett gästkonto finns bara i den webbläsare där du skapade det. Du kan själv radera ditt konto under Inställningar &gt; Konto &gt; Radera mitt konto. Då tas profilen, anmälningarna, meddelandena och matcherna du arrangerar bort direkt. Du kan också be oss radera kontot, så gör vi det inom 30 dagar. Bokningsbekräftelser du laddat upp tas bort på begäran.</p>
+
+<h2>Dina rättigheter</h2>
+<p>Du har rätt att få veta vilka uppgifter vi har om dig, att få dem rättade eller raderade, att invända mot behandlingen och att få ut dina uppgifter. Under Inställningar &gt; Mina data kan du ladda ner dina uppgifter direkt. Du kan också när som helst ta bort Lirafotbolls åtkomst i ditt Google-konto under <a href="https://myaccount.google.com/permissions" rel="noreferrer">Tredjepartsappar med kontoåtkomst</a>. Om du tycker att vi hanterar dina uppgifter fel kan du klaga hos Integritetsskyddsmyndigheten (<a href="https://www.imy.se" rel="noreferrer">imy.se</a>).</p>
+
+<h2>Kontakt</h2>
+<p>Frågor, eller om du vill att vi raderar ditt konto: mejla <a href="mailto:ludvigcorneliusson@gmail.com">ludvigcorneliusson@gmail.com</a>.</p>
+<p class="mute">Ändras policyn uppdaterar vi datumet överst på sidan.</p>
+</section>
+
+<section id="en" lang="en">
+<h1>Privacy policy</h1>
+<p class="mute">Effective 26 December 2026.</p>
+<p>Lirafotboll (formerly Lirakorpen) is a web app where amateur players create and sign up for football games. It is a private hobby project, and the person who runs it is the data controller (see Contact). This page explains what we store, why, who can see it and how to get it deleted.</p>
+<h2>What we store</h2>
+<ul>
+<li><b>Name and email address</b> from your Google or Apple account when you sign in with it. We never receive your password and read nothing else from the account. With Apple you can hide your e-mail, and we then only get a relay address. If you create an account with a username we store the username and the name you type, no e-mail address. The password is stored hashed by Supabase.</li>
+<li><b>Name</b> you type when you sign in as a guest.</li>
+<li><b>Profile</b> details you add yourself: level, position and Swish number.</li>
+<li><b>Games and sign-ups</b>: games you create, sign-ups, waitlist, cancellations, attendance, goals, ratings you give, and payment status (paid/unpaid, marked by the organiser).</li>
+<li><b>Chat and groups</b>: messages you write in chats, direct messages to other players, messages to Lirafotboll, notes when you ask to join a group, who you have blocked and the groups you belong to.</li>
+<li><b>Booking confirmations</b>: images or PDFs an organiser uploads as proof that the pitch is booked.</li>
+<li><b>Notifications</b> shown to you in the app.</li>
+<li><b>Push notifications</b>, if you turn them on: the address your browser or iPhone gives us for receiving them. It is removed when you turn them off or sign out. Apple (iPhone app) or your browser's own service delivers them, and their text passes through it.</li>
+</ul>
+<p>We do not process payments. Swish payments go directly between you and the organiser. We use no ads, tracking or analytics.</p>
+<h2>Why</h2>
+<p>Only to run the service: signing you in, letting organisers see who is coming and who has paid, and letting players talk before a game. The legal basis is performance of a contract (GDPR Art. 6(1)(b)).</p>
+<h2>Who sees what</h2>
+<ul>
+<li>Signed-in users see your name, level and position (unless you hide your level), the games you joined and your messages in chats you take part in.</li>
+<li>An organiser's email address is shown to signed-in players.</li>
+<li>Anyone with the link to a game you have joined, or to a group you are in, sees that you are in it and your name in short form (such as Anders M), also without signing in. Friends you bring are shown as Guest.</li>
+<li>Booking confirmations you upload are shown only to those in the game and to administrators.</li>
+<li>Your Swish number is shown only to players signed in with Google who joined a game you organise.</li>
+<li>Other email addresses are visible only to yourself and to administrators.</li>
+<li>Administrators can see all data in order to run the service and stop abuse.</li>
+</ul>
+<p>We never sell data. Service providers: Supabase (database, file storage, sign-in; data is stored in the EU, in Ireland), Google and Apple (sign-in), GitHub Pages (hosting), and jsDelivr, cdnjs and Google Fonts (code libraries and fonts, which see your IP address when the page loads). The map under Pitches is delivered by OpenFreeMap (through Cloudflare), whose servers see your IP address and which area of the map you look at; nothing else is sent there. The providers, including the US companies Supabase and Google, may in some cases process data outside the EU/EEA, for example for support or operations, under the EU Standard Contractual Clauses or the EU–US Data Privacy Framework.</p>
+<h2>Your location</h2>
+<p>The first time you use the app, and when you press Near me, you are asked whether the app may see your location. If you say yes, Near me stays on until you turn it off. It is used on your phone to show where you are on the map and to work out the distance to games, groups and pitches. It is not stored, not sent to us and not shown to anyone. When the map shows the area you are in, map images for that area are loaded from OpenFreeMap. If you say no, you can choose a town or an area instead.</p>
+<p>The map opens where you last had it. That view may be close to where you were. It is kept approximately (within about 100 metres) and only on your phone or in your browser.</p>
+<h2>Your browser</h2>
+<p>Your sign-in session and settings are kept in the browser's local storage so that you stay signed in. No tracking cookies.</p>
+<h2>Retention</h2>
+<p>We keep your data while you have an account. You can delete your account yourself under Settings &gt; Account &gt; Delete my account, which removes your profile, sign-ups, messages and the games you organise right away. You can also ask us to delete it, and we do so within 30 days. Booking confirmations you uploaded are removed on request.</p>
+<h2>Your rights</h2>
+<p>You may access, correct, delete or export your data and object to processing. Download your data under Settings &gt; My data, or revoke access in your Google account at <a href="https://myaccount.google.com/permissions" rel="noreferrer">myaccount.google.com/permissions</a>. You can complain to the Swedish Authority for Privacy Protection (<a href="https://www.imy.se" rel="noreferrer">imy.se</a>).</p>
+<h2>Contact</h2>
+<p>Questions or deletion requests: email <a href="mailto:ludvigcorneliusson@gmail.com">ludvigcorneliusson@gmail.com</a>.</p>
+</section>
+<p class="mute"><a href="./">Till Lirafotboll</a> · <a href="terms.html">Användarvillkor</a></p>
+</main>
+</body>
+</html>

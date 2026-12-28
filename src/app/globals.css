@@ -1,26 +1,55 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+@theme {
+  --color-pitch-50: #effaf3;
+  --color-pitch-100: #d8f3e2;
+  --color-pitch-200: #b3e6c8;
+  --color-pitch-300: #7fd2a6;
+  --color-pitch-400: #48b77f;
+  --color-pitch-500: #259b63;
+  --color-pitch-600: #187d4f;
+  --color-pitch-700: #146442;
+  --color-pitch-800: #134f36;
+  --color-pitch-900: #10412e;
+  --color-pitch-950: #082519;
+  --color-chalk: #f6f7f4;
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-chalk);
+  color: #18211c;
+}
+
+@utility card {
+  @apply rounded-2xl bg-white p-4 shadow-sm ring-1 ring-black/5 sm:p-5;
+}
+
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50;
+}
+@utility btn-primary {
+  @apply btn bg-pitch-600 text-white hover:bg-pitch-700;
+}
+@utility btn-secondary {
+  @apply btn bg-white text-pitch-900 ring-1 ring-black/10 hover:bg-pitch-50;
+}
+@utility btn-danger {
+  @apply btn bg-white text-red-700 ring-1 ring-red-200 hover:bg-red-50;
+}
+@utility btn-swish {
+  @apply btn bg-[#232323] text-white hover:bg-black;
+}
+
+@utility field {
+  @apply flex flex-col gap-1.5 text-sm font-medium text-neutral-800;
+}
+@utility input {
+  @apply w-full rounded-xl border-0 bg-white px-3 py-2.5 text-base font-normal text-neutral-900 ring-1 ring-black/15 outline-none placeholder:text-neutral-400 focus:ring-2 focus:ring-pitch-500 sm:text-sm;
+}
+@utility hint {
+  @apply text-xs font-normal text-neutral-500;
+}
+@utility chip {
+  @apply inline-flex items-center rounded-full bg-pitch-50 px-2.5 py-0.5 text-xs font-medium text-pitch-800 ring-1 ring-pitch-200;
 }

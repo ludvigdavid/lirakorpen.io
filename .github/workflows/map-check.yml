@@ -1,0 +1,17 @@
+name: Look at the map
+# Started by hand: shows Planer with the real map tiles. Reads only what a signed-out visitor sees.
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: cp .github/scripts/map-check.mjs look.mjs && npm i --no-save --no-package-lock --legacy-peer-deps playwright && npx playwright install --with-deps chromium webkit
+      - run: node look.mjs
