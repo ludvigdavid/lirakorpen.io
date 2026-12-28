@@ -12,4 +12,9 @@ for (const [name, eng, theme, view] of runs) {
   console.log(name, "tiles", tiles, "fonts", fonts, "panel", (await p.locator("#vcount").textContent({ timeout: 2000 }).catch(() => "-")), "failed", await p.locator("#vmapNo").count(), JSON.stringify([...new Set(errs)].slice(0, 5)));
   console.log("SHOT " + name + " " + (await p.screenshot({ type: "jpeg", quality: 45 })).toString("base64")); await b.close();
 }
+// The map picture for the App Store page (the same size as the other pictures there).
+const b = await webkit.launch(), c = await b.newContext({ viewport: { width: 440, height: 880 }, deviceScaleFactor: 2.6, isMobile: true, hasTouch: true }), p = await c.newPage();
+await p.addInitScript(() => { localStorage.setItem("lk.settings", JSON.stringify({ theme: "light", lang: "sv" })); localStorage.setItem("lk.mapasked", "1"); localStorage.setItem("lk.mapview", JSON.stringify({ lat: 57.695, lng: 11.965, zoom: 12.4 })); });
+await p.goto("http://localhost:8099/#venues"); await p.waitForTimeout(5000); await p.evaluate(() => { location.hash = "#venues"; }); await p.waitForTimeout(12000);
+console.log("SHOT store " + (await p.screenshot({ type: "jpeg", quality: 92 })).toString("base64"));
 process.exit(0);
