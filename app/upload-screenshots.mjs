@@ -1,4 +1,4 @@
-// Puts the five iPhone screenshots in app/store/ on the App Store version that is being prepared (Swedish texts).
+// Puts the iPhone screenshots in app/store/ on the App Store version that is being prepared (Swedish texts).
 // Never touches texts or the header, and never submits for review. Without UPLOAD=1 it only looks. REPLACE=1 first takes away the ones that are there.
 // The log is public, so it says whether a field is filled in, not what it says. Env: KEY_FILE, KID, ISS, UPLOAD, REPLACE.
 import { createHash } from "node:crypto";
