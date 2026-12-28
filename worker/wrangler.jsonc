@@ -6,5 +6,7 @@
     { "pattern": "lirafotboll.se", "custom_domain": true },
     { "pattern": "www.lirafotboll.se", "custom_domain": true }
   ],
-  "workers_dev": false
+  "workers_dev": false,
+  "durable_objects": { "bindings": [{ "name": "VISITS", "class_name": "Visits" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Visits"] }]
 }
